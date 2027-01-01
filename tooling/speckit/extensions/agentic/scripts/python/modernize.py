@@ -1245,14 +1245,14 @@ def listing(commands: list[str], warning: str) -> str:
 def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str], main: str) -> list[str]:
     """What the person who merges has to know, because no check can judge it."""
     lines = [text for (side, key), text in UNSET.items() if side in config and not config[side].get(key)]
-    settled: dict[tuple[str, str], list[str]] = {}
+    settled: dict[str, dict[str, list[str]]] = {}
     for entry in [*({**case["decision"], "where": f"`{case['id']}`"} for case in cases if by_rule(case)),
                   *config.get("settled", [])]:
-        settled.setdefault((entry["rule"], entry["reason"]), []).append(entry["where"])
+        settled.setdefault(entry["rule"], {}).setdefault(entry["reason"], []).append(entry["where"])
     if settled:
         lines.insert(0, "**Settled by rule, without asking a person.** To change one, say so before the merge:" + "".join(
-            f"\n  - {SETTLED[rule]}: {', '.join(where)}. {reason}" for (rule, reason), where in
-            sorted(settled.items(), key=lambda item: list(SETTLED).index(item[0][0]))))
+            f"\n  - {SETTLED[rule]}." + "".join(f"\n    - {', '.join(where)}: {reason}" for reason, where in settled[rule].items())
+            for rule in SETTLED if rule in settled))
     source, target = config.get("source", {}), config["target"]
     if source.get("run"):
         lines.append(f"The old code ran with `{source['language']}`. If another version runs in production, it can behave "

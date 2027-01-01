@@ -707,8 +707,8 @@ class ComparisonTest(Repository):
         self.cases[0]["expect"]["stdout"] = self.cases[0]["expect"]["stdout"].replace("full", "normal")
         self.cases[0]["decision"] = {"rule": "kept-data", "reason": "A cut-off file loses an amount."}
         self.config["settled"] = [
-            {"rule": "kept-data", "where": "two runs at once", "reason": "A cut-off file loses an amount."},
-            {"rule": "unused-feature", "where": "`CALC_PATH`", "reason": "Only the runtime's manual names it."}]
+            {"rule": "unused-feature", "where": "`CALC_PATH`", "reason": "Only the runtime's manual names it."},
+            {"rule": "kept-data", "where": "two runs at once", "reason": "A cut-off file loses an amount."}]
         passed, text = self.check()
         self.assertFalse(passed)
         self.assertIn("legacy/calc.py: no case reaches line 3, 6, or only some of its branches", text)
@@ -717,9 +717,10 @@ class ComparisonTest(Repository):
         passed, text = self.check()
         self.assertTrue(passed, text)
         listed = text.split("**Settled by rule, without asking a person.**")[1].splitlines()
-        self.assertEqual([line.partition(":")[0] for line in listed[1:4]], ["  - Kept data", "  - Unused feature of the old runtime or platform", "- No `[source] build`"])
-        self.assertIn("`calc/small`, two runs at once. A cut-off file loses an amount.", listed[1])
-        self.assertIn("`CALC_PATH`. Only the runtime's manual names it.", listed[2])
+        self.assertEqual([line.partition(":")[0] for line in listed[1:6:2]],
+                         ["  - Kept data", "  - Unused feature of the old runtime or platform", "- No `[source] build`"])
+        self.assertEqual(listed[2:5:2], ["    - `calc/small`, two runs at once: A cut-off file loses an amount.",
+                                         "    - `CALC_PATH`: Only the runtime's manual names it."])
         self.cases[0]["expect"]["stdout"] = "full 5\n"
         self.assertIn("the old code does this, too, so remove its `decision`", self.check()[1])
         self.cases = self.cases[:1]
