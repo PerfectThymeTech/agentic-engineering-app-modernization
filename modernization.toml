@@ -1,0 +1,54 @@
+# How each command is run and measured: docs/modernization.md, "The config file".
+spec = "specs/011-move-the-water-billing"
+
+# The first argument of each case is the name of the program: lwbill, lwsumm or lwdatx.
+[source]
+path = "samples/cobol-water-billing"
+language = "COBOL (GnuCOBOL 3.2)"
+setup = ["sudo apt-get update", "sudo apt-get install -y gnucobol3 gcc make"]
+# The old Makefile builds into its own folder, so it works in a copy.
+build = ["mkdir -p build && cp -r samples/cobol-water-billing build/old", "make -C build/old"]
+test = ["make -C build/old test"]
+run = '''sh -c 'exec "$0/$1"' {root}/build/old/build/bin'''
+
+# The same Makefile, with gcov switched on. Each program gets a copy of its own, because two of them contain LWDATE.
+[source.coverage]
+before = ["""
+mkdir -p build/coverage && for program in lwbill lwsumm lwdatx; do
+  folder=build/coverage/$program
+  cp -r samples/cobol-water-billing $folder && mkdir -p $folder/build/c &&
+  make -C $folder build/bin/$program \
+    COBFLAGS='-x -std=default -Wall -save-temps=build/c -A --coverage -Q --coverage' || exit 1
+done"""]
+run = '''sh -c 'exec "$0/$1/build/bin/$1"' {root}/build/coverage'''
+after = ["python3 modernization/cobol_coverage.py build/coverage build/coverage/cobol.info"]
+report = "build/coverage/cobol.info"
+format = "lcov"
+without_code = ["samples/cobol-water-billing/copy/*.cpy"]   # record layouts, call parameters and texts
+
+[target]
+path = "water-billing"
+language = "Rust 1.101"
+setup = [
+  "rustup toolchain install 1.101.0 --profile minimal --component rustfmt,clippy",
+  # Only a nightly toolchain measures branches. It is used for nothing else.
+  "rustup toolchain install nightly-2027-01-01 --profile minimal --component llvm-tools-preview",
+  """
+curl -fsSL -o /tmp/cargo-llvm-cov.tar.gz \
+  https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.4/cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz &&
+echo "d01fe75620737e7319bedcee93cd3a44d312ed0c0702cff6d4ea3e1a1f98b482  /tmp/cargo-llvm-cov.tar.gz" | sha256sum --check &&
+tar -xzf /tmp/cargo-llvm-cov.tar.gz -C "${CARGO_HOME:-$HOME/.cargo}/bin\"""",
+]
+build = ["cd water-billing && cargo build --release --locked"]
+lint = ["cd water-billing && cargo fmt --check", "cd water-billing && cargo clippy --all-targets --locked -- -D warnings"]
+test = ["cd water-billing && cargo test --locked"]
+run = '''sh -c 'exec "$0/$1"' {root}/water-billing/target/release'''
+
+[target.coverage]
+command = ["""
+mkdir -p build && cd water-billing &&
+cargo +nightly-2027-01-01 llvm-cov --locked --branch --lcov --output-path ../build/water-billing.info"""]
+report = "build/water-billing.info"
+format = "lcov"
+files = ["water-billing/src/**/*.rs"]
+tests = ["water-billing/tests/**/*.rs"]

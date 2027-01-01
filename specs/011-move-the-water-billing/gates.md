@@ -1,0 +1,40 @@
+---
+kind: modernize
+modernization: 011-move-the-water-billing
+issue: 11
+awaiting: human
+understand: pending
+step: understand
+step_state: in-progress
+updated: 2027-01-01
+---
+
+# Modernization ledger: 011-move-the-water-billing
+
+This file records the modernization for one issue. `/speckit-agentic-modernize`
+updates the front matter with
+`.specify/extensions/agentic/scripts/python/gates.py`. The modules and their
+state are in `modules.json`.
+
+A modernization has no approval before the implementation. That holds only on
+its branch `modernization/<NNN>-<slug>`: `SDD gates` rejects this kind of ledger
+anywhere else.
+
+| Key | Meaning |
+| --- | --- |
+| `understand` | The old code is inventoried: `spec.md`, `modules.json` and `modernization.toml` are complete |
+| `step` | What the current pull request delivers: `understand`, or the name of one module |
+| `step_state` | `in-progress`, or `done` when the pull request can be reviewed and merged into the modernization branch |
+| `awaiting` | Who must act next: `human` (open questions), `agent`, or `none` |
+
+## History
+
+- 2027-01-01 — the old programs build and pass their 8 tests with GnuCOBOL 3.2 on Ubuntu 26.04
+- 2027-01-01 — agent decision: GnuCOBOL 3.2 is the reference, not 3.1 — the README installs Ubuntu's package, which is 3.2 on the current LTS and in CI; the versions differ only for damaged files
+- 2027-01-01 — agent decision: three modules, one for each program — a case is then a run of a real program, without a driver
+- 2027-01-01 — agent decision: gcov measures the C code that cobc generates, and modernization/cobol_coverage.py assigns it to the COBOL lines — so lines and branches of the old code are measured
+- 2027-01-01 — agent decision: only Rust's standard library — everything that the app uses from GnuCOBOL's runtime has an equivalent there or is small
+- 2027-01-01 — agent decision: File::try_lock instead of fcntl locks — a second run is still kept away, but old and new programs don't see each other's locks
+- 2027-01-01 — agent decision: GnuCOBOL's own settings (COB_*) and special file names aren't part of the app — its documentation mentions none of them
+- 2027-01-01 — described the old code (spec.md), planned the new one (plan.md, modules.json), and recorded 11 cases from the old tests
+- 2027-01-01 — asked 4 questions in one round: late charge on the support scheme, cut-off customer file, full disk at the end, numbers that are too large

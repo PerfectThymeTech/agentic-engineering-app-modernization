@@ -1,0 +1,86 @@
+{
+  "modules": [
+    {
+      "name": "dates",
+      "source": [
+        "samples/cobol-water-billing/src/LWDATE.cob",
+        "samples/cobol-water-billing/src/LWDATX.cob",
+        "samples/cobol-water-billing/copy/LWDATEP.cpy"
+      ],
+      "target": [
+        "water-billing/src/lib.rs",
+        "water-billing/src/files.rs",
+        "water-billing/src/fields.rs",
+        "water-billing/src/dates.rs",
+        "water-billing/src/date_utility.rs",
+        "water-billing/src/bin/lwdatx.rs"
+      ],
+      "status": "pending"
+    },
+    {
+      "name": "summary",
+      "source": [
+        "samples/cobol-water-billing/src/LWSUMM.cob",
+        "samples/cobol-water-billing/copy/LWBILR.cpy"
+      ],
+      "target": [
+        "water-billing/src/summary.rs",
+        "water-billing/src/picture.rs",
+        "water-billing/src/bin/lwsumm.rs"
+      ],
+      "depends_on": ["dates"],
+      "status": "pending"
+    },
+    {
+      "name": "billing",
+      "source": [
+        "samples/cobol-water-billing/src/LWBILL.cob",
+        "samples/cobol-water-billing/src/LWEDIT.cob",
+        "samples/cobol-water-billing/src/LWTARF.cob",
+        "samples/cobol-water-billing/src/LWCALC.cob",
+        "samples/cobol-water-billing/copy/LWBILR.cpy",
+        "samples/cobol-water-billing/copy/LWCALCP.cpy",
+        "samples/cobol-water-billing/copy/LWCUST.cpy",
+        "samples/cobol-water-billing/copy/LWEDITP.cpy",
+        "samples/cobol-water-billing/copy/LWMSGS.cpy",
+        "samples/cobol-water-billing/copy/LWTARFP.cpy",
+        "samples/cobol-water-billing/copy/LWTARR.cpy",
+        "samples/cobol-water-billing/copy/LWTRAN.cpy"
+      ],
+      "target": [
+        "water-billing/src/billing.rs",
+        "water-billing/src/billing/bill.rs",
+        "water-billing/src/billing/charges.rs",
+        "water-billing/src/billing/customer.rs",
+        "water-billing/src/billing/exception.rs",
+        "water-billing/src/billing/tariff.rs",
+        "water-billing/src/billing/transaction.rs",
+        "water-billing/src/bin/lwbill.rs"
+      ],
+      "depends_on": ["dates", "summary"],
+      "status": "pending"
+    }
+  ],
+  "not_ported": [
+    {
+      "path": "samples/cobol-water-billing/Makefile",
+      "reason": "It builds the COBOL programs. Cargo builds the new ones."
+    },
+    {
+      "path": "samples/cobol-water-billing/.gitattributes",
+      "reason": "It keeps the line endings of the COBOL files and their test data."
+    },
+    {
+      "path": "samples/cobol-water-billing/README.md",
+      "reason": "Documentation of the COBOL programs. water-billing/README.md describes the new ones."
+    },
+    {
+      "path": "samples/cobol-water-billing/docs/**/*",
+      "reason": "Manuals about rules, files and operation. They stay valid, because files, return codes and messages are the same."
+    },
+    {
+      "path": "samples/cobol-water-billing/tests/**/*",
+      "reason": "The old tests. All their inputs are cases in modernization/cases/, with the results of the old programs."
+    }
+  ]
+}
