@@ -2,12 +2,13 @@
 //!
 //! The rules come from GnuCOBOL, which ran these programs before. Operators know its file statuses.
 
-use crate::locks::lock;
+use crate::system::lock;
 use std::env;
 use std::ffi::OsString;
 use std::fmt;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, ErrorKind, Write};
+use std::io::{self, BufRead, BufReader, ErrorKind, IsTerminal, Seek, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 
 /// A COBOL file status: two digits that say what went wrong with a file.
@@ -70,7 +71,7 @@ pub struct FileError {
 }
 
 /// Opens a file, or creates it if it's for output. Other programs can't use it until this one closes it, except that
-/// several can read it. Devices aren't locked.
+/// several can read it. Files whose path starts with `/dev/` aren't locked.
 fn open(file: &'static str, output: bool) -> Result<File, FileError> {
     let path = path_of(file);
     let opened = if output {
@@ -81,7 +82,7 @@ fn open(file: &'static str, output: bool) -> Result<File, FileError> {
     opened
         .map_err(|error| Status::of_open(&error, output))
         .and_then(|opened| {
-            if !path.starts_with("/dev") {
+            if !path.as_os_str().as_bytes().starts_with(b"/dev/") {
                 lock(&opened, output).map_err(|error| Status::of_lock(&error))?;
             }
             Ok(opened)
@@ -103,58 +104,103 @@ fn path_of(file: &str) -> PathBuf {
 pub struct TextReader<const WIDTH: usize> {
     file: &'static str,
     input: BufReader<File>,
+    /// What comes from a pipe or a terminal can be read only once.
+    is_stream: bool,
+    has_ended: bool,
 }
 
 impl<const WIDTH: usize> TextReader<WIDTH> {
     /// Opens a text file whose records have up to `WIDTH` characters.
     pub fn open(file: &'static str) -> Result<Self, FileError> {
+        let mut input = open(file, false)?;
         Ok(Self {
             file,
-            input: BufReader::new(open(file, false)?),
+            is_stream: input.stream_position().is_err(),
+            input: BufReader::new(input),
+            has_ended: false,
         })
     }
 
     /// The next line, filled with blanks, or nothing at the end of the file.
     pub fn read(&mut self) -> Result<Option<[u8; WIDTH]>, FileError> {
-        let mut line = Vec::new();
-        // What can't be read counts as the end of the file.
-        let _ = self.input.read_until(b'\n', &mut line);
-        if line.is_empty() {
+        if self.peek().is_none() {
             return Ok(None);
         }
-        let complete = line.pop_if(|last| *last == b'\n').is_some();
-        if complete {
-            line.pop_if(|last| *last == b'\r');
-        }
-        // Without a line feed, the last line can't have the full length, and a carriage return can't end it.
-        let too_long =
-            line.len() > WIDTH || !complete && (line.len() == WIDTH || line.ends_with(b"\r"));
-        let error = |status| {
-            Err(FileError {
-                file: self.file,
-                status,
-            })
-        };
-        if too_long {
-            return error(Status::LINE_TOO_LONG);
-        }
-        // Backspace, tab, form feed, shift in and escape are allowed.
-        if line
-            .iter()
-            .any(|byte| *byte < b' ' && !matches!(byte, 8 | 9 | 12 | 15 | 27))
-        {
-            return error(Status::CONTROL_CHARACTER_READ);
-        }
         let mut record = [b' '; WIDTH];
-        record[..line.len()].copy_from_slice(&line);
+        let mut has_control_character = false;
+        let mut has_ended = false;
+        for column in &mut record {
+            match self.next() {
+                None | Some(b'\n') => {
+                    has_ended = true;
+                    break;
+                }
+                Some(b'\r') if self.peek() == Some(b'\n') => {}
+                Some(b'\r') => {
+                    has_control_character = true;
+                    if self.is_stream {
+                        self.next(); // The old runtime couldn't step back in a pipe, so it lost this byte.
+                    } else if self.has_ended {
+                        // It read the carriage return again and again, until the line was too long.
+                        return self.error(Status::LINE_TOO_LONG);
+                    }
+                }
+                Some(byte) => {
+                    // Backspace, tab, form feed, shift in and escape are allowed.
+                    has_control_character |= byte < b' ' && !matches!(byte, 8 | 9 | 12 | 15 | 27);
+                    *column = byte;
+                }
+            }
+        }
+        if !has_ended && !self.line_ends() {
+            return self.error(Status::LINE_TOO_LONG);
+        }
+        if has_control_character {
+            return self.error(Status::CONTROL_CHARACTER_READ);
+        }
         Ok(Some(record))
+    }
+
+    /// A line of the full length needs a line feed, and can have a carriage return before it.
+    fn line_ends(&mut self) -> bool {
+        let next = self.next();
+        let end = if next == Some(b'\r') {
+            self.next()
+        } else {
+            next
+        };
+        end == Some(b'\n')
+    }
+
+    fn next(&mut self) -> Option<u8> {
+        let byte = self.peek()?;
+        self.input.consume(1);
+        Some(byte)
+    }
+
+    /// The next byte. What can't be read counts as the end of the file.
+    fn peek(&mut self) -> Option<u8> {
+        if self.has_ended {
+            return None;
+        }
+        let next = self.input.fill_buf().ok().and_then(|bytes| bytes.first());
+        self.has_ended = next.is_none();
+        next.copied()
+    }
+
+    fn error<T>(&self, status: Status) -> Result<T, FileError> {
+        Err(FileError {
+            file: self.file,
+            status,
+        })
     }
 }
 
-/// A text file that is written in blocks.
+/// A text file that is written in blocks, or line by line if it's a terminal.
 pub struct TextWriter {
     file: &'static str,
     output: File,
+    is_terminal: bool,
     block: Vec<u8>,
 }
 
@@ -163,9 +209,11 @@ impl TextWriter {
 
     /// Opens a text file and empties it.
     pub fn create(file: &'static str) -> Result<Self, FileError> {
+        let output = open(file, true)?;
         Ok(Self {
             file,
-            output: open(file, true)?,
+            is_terminal: output.is_terminal(),
+            output,
             block: Vec::new(),
         })
     }
@@ -185,6 +233,9 @@ impl TextWriter {
         }
         self.block.extend_from_slice(line);
         self.block.push(b'\n');
+        if self.is_terminal {
+            self.write_block()?;
+        }
         while self.block.len() > Self::BLOCK {
             let rest = self.block.split_off(Self::BLOCK);
             self.write_block()?;

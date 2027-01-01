@@ -41,7 +41,12 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   than the record (PARMIN 12, TARIFF 34, TRANIN 30, BILLS 107, DATEREQ 29 characters), or
   the last line has exactly that length and no LF. Status 09: the line has a control
   character, which is a byte below 32 except backspace, tab, form feed, SI (15) and escape.
-  If both apply, it's 06. A CR right at the end of the file gives 06. (Runtime)
+  If both apply, it's 06. (Runtime)
+  - The program stops at the first character that is too much. It doesn't wait for the end of
+    the line.
+  - A CR that no LF follows is a control character. At the very end of a file, it gives 06.
+  - In a pipe or a terminal, such a CR swallows the character after it, which then doesn't
+    count for the length. At the very end, it gives 09.
 - **FR-004** Text output: blanks at the end of a line aren't written, and LF ends each line.
   If a line would contain a byte below 32, here also a tab, it isn't written and it's a file
   error with status 71. A few combinations get through by a mistake in the runtime: the byte
@@ -53,18 +58,27 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   - Opening an output file empties it. That happens before the program asks for the lock, so
     a file that another process has locked is empty after status 61.
   - The locks are POSIX locks (`fcntl`) on the whole file: a shared one for input and an
-    exclusive one for output. Devices below `/dev/` aren't locked. Old and new programs, and
-    scripts that use such locks, keep away from each other's files.
+    exclusive one for output. A file whose name starts with `/dev/` isn't locked. Old and new
+    programs, and scripts that use such locks, keep away from each other's files.
+  - A lock lasts until the file is closed. The old programs release it just before they write
+    the last block, and the new ones just after. So another process that asks in this instant
+    gets status 61 from the new ones, as it does from both an instant earlier.
 - **FR-006** A folder as text input counts as an empty file, and so does a read error: the
   file ends there. CUSTIN as a folder gives status 30. (Runtime)
 - **FR-007** A write that fails is a file error, with status 34 if the disk is full and 30
   for most other reasons. CUSTOUT is written record by record. Text output is written in
   blocks of 4,096 bytes, so an error shows up with the line that goes past a block.
   (Runtime)
+  - A terminal gets each line at once.
+  - If the output is a pipe that nobody reads any more, the program ends by the signal
+    `SIGPIPE`, like most programs in a pipeline. This also goes for messages.
 - **FR-008** An error while the last block is written at the end of a run is a file error
-  like any other, with the same message, status and return code 16. **This is an intended
-  difference** ([decision], question 3). The old programs don't report it: the file is
-  incomplete, and the return code is the same as with a complete file. (`CLOSE` in LWBILL:392, LWDATX:65,
+  like any other, whatever its reason, with the same message, status and return code 16.
+  **This is an intended difference** ([decision]): question 3 asked whether a program reports
+  it if it can't write the last part of a text file, and the answer was to report it like
+  every other error. The old programs don't report it: the file is
+  incomplete, and the return code is the same as with a complete file. (`CLOSE` in
+  LWBILL:392, LWDATX:65,
   LWSUMM:107; runtime)
 - **FR-009** Messages go to the standard output, and nothing goes to the error output. Files
   that were open when a program stops keep what was written until then. **The empty error
@@ -334,7 +348,7 @@ They contradict no written rule, so the new code does the same.
 - In the summary, bills of an unknown class are listed but not counted (FR-034).
 - In the summary, negative amounts to pay and negative totals have no sign (FR-032, FR-036).
 - A balance of exactly 5.00 has no late payment charge, and 5.01 has one of 1.00 (FR-066).
-- A CR at the very end of a text file gives status 06, not 09 (FR-003).
+- A CR at the very end of a text file gives status 06, and in a pipe 09 (FR-003).
 
 ## Where the old result is undefined
 
@@ -376,7 +390,7 @@ them, and the new programs don't have them. That's an intended difference
 - GnuCOBOL's settings: environment variables such as `COB_FILE_PATH` or `COB_LS_VALIDATE`, and
   its configuration file.
 - Special file names: quotes around a name, `$NAME` in a path, and a leading `-F` or `-D`.
-- Its warnings on the error output (FR-009).
+- Its warnings and messages on the error output (FR-009), also `broken pipe (signal)`.
 
 [decision]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642
 [decision-2]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289396988

@@ -3,5 +3,5 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    water_billing::finish(water_billing::date_utility::run())
+    water_billing::start(water_billing::date_utility::run)
 }

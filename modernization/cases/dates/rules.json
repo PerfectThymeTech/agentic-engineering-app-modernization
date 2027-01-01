@@ -911,6 +911,132 @@
     }
   },
   {
+    "name": "disk-full-just-before-the-end-of-a-block",
+    "why": "FR-007: 124 answers fit into 4,096 bytes, so the line that isn't valid comes first",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "/dev/full"
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\n\u0001\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 09\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "disk-full-just-after-the-end-of-a-block",
+    "why": "FR-007: the 125th answer goes past 4,096 bytes",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "/dev/full"
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\n\u0001\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 34\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "requests-from-a-pipe",
+    "why": "FR-002",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATEREQ": "/dev/stdin"
+    },
+    "stdin": "VALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\n",
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\nVALD 00 20240101          +00000\nVALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "carriage-return-at-the-end-of-a-pipe",
+    "why": "FR-003: 09, and not 06 as in a file",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATEREQ": "/dev/stdin"
+    },
+    "stdin": "VALD 20240101\r",
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 09\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "carriage-return-in-a-line-of-a-pipe-that-is-too-long",
+    "why": "FR-003: the next character is lost, so the line isn't too long",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATEREQ": "/dev/stdin"
+    },
+    "stdin": "VALD 2024\r0101 20240101 +00000\n",
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 09\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "full-line-of-a-pipe-without-line-feed",
+    "why": "FR-003: 06 as in a file",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATEREQ": "/dev/stdin"
+    },
+    "stdin": "VALD 20240101          +00000",
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 06\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "result-file-below-dev-with-two-slashes",
+    "why": "FR-005: an unusual path of a device",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "//dev/null"
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {}
+    }
+  },
+  {
     "name": "disk-full-at-the-end",
     "why": "FR-008, FR-025: one answer, so it's written when the file is closed",
     "args": [

@@ -4,9 +4,11 @@ mod common;
 
 use common::Folder;
 use std::fs::{File, OpenOptions};
-use std::io::{Error, ErrorKind};
+use std::io::{BufRead, BufReader, Error, ErrorKind, Write};
+use std::os::unix::process::ExitStatusExt;
+use std::process::Stdio;
 use water_billing::files::Status;
-use water_billing::locks::lock;
+use water_billing::system::lock;
 
 const LWDATX: &str = env!("CARGO_BIN_EXE_lwdatx");
 const REQUEST: &str = "VALD 20240101\n";
@@ -55,6 +57,45 @@ fn a_line_that_is_not_valid_is_a_file_error() {
             "what was written before stays"
         );
     }
+}
+
+/// The old programs couldn't step back in a pipe, so a carriage return without a line feed gives another status there.
+#[test]
+fn a_carriage_return_in_a_pipe_has_its_own_status() {
+    let full = "DIFF 20240101 20240102 +0000";
+    for (line, in_a_file, in_a_pipe) in [
+        ("VALD 20240101\r".to_string(), "06", "09"),
+        (format!("\r{full}0\n"), "06", "09"),
+        (format!("\r{full}\n"), "09", "09"),
+        (format!("{full}\r"), "06", "06"),
+    ] {
+        assert_eq!(answer(&line).1, stopped_with(in_a_file), "{line:?}");
+        let folder = Folder::new();
+        let mut command = folder.command(LWDATX, &[("DD_DATEREQ", "/dev/stdin")]);
+        let mut child = (command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn())
+            .expect("the program starts");
+        let mut input = child.stdin.take().expect("its input");
+        input.write_all(line.as_bytes()).expect("it reads the line");
+        drop(input);
+        let output = child.wait_with_output().expect("the program ends");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            stopped_with(in_a_pipe),
+            "{line:?}"
+        );
+    }
+}
+
+#[test]
+fn a_line_that_is_too_long_is_an_error_before_it_ends() {
+    let folder = Folder::new();
+    let mut command = folder.command("timeout", &[("DD_DATEREQ", "/dev/stdin")]);
+    let mut child =
+        (command.args(["10", LWDATX]).stdin(Stdio::piped()).spawn()).expect("the program starts");
+    let mut input = child.stdin.take().expect("its input");
+    input.write_all(&[b'x'; 30]).expect("it reads the line");
+    let status = child.wait().expect("the program ends");
+    assert_eq!(status.code(), Some(16), "it doesn't wait for more");
 }
 
 #[test]
@@ -218,6 +259,22 @@ fn a_file_that_is_only_read_cannot_be_locked_for_writing() {
 }
 
 #[test]
+fn only_paths_that_start_with_dev_are_not_locked() {
+    let folder = Folder::new().with("DATEREQ", REQUEST).with("DATERES", "");
+    let path = folder.0.join("DATERES");
+    let results = OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .expect("the results");
+    lock(&results, true).expect("a lock that excludes others");
+    for (start, said) in [("/dev/..", String::new()), ("//dev/..", stopped_with("61"))] {
+        let path = format!("{start}{}", path.display());
+        let run = folder.run_with(LWDATX, &[("DD_DATERES", &path)]);
+        assert_eq!(run.said(), said, "{path}");
+    }
+}
+
+#[test]
 fn one_program_can_use_a_file_under_two_names() {
     let folder = Folder::new().with("DATEREQ", REQUEST);
     let run = folder.run_with(LWDATX, &[("DD_DATERES", "DATEREQ")]);
@@ -241,6 +298,56 @@ fn a_full_disk_is_a_file_error() {
             "{requests} requests"
         );
     }
+}
+
+/// 124 answers of 33 bytes fit into a block of 4,096 bytes.
+#[test]
+fn a_full_disk_shows_up_with_the_line_that_goes_past_a_block() {
+    for (requests, status) in [(124, "09"), (125, "34")] {
+        let run = Folder::new()
+            .with("DATEREQ", REQUEST.repeat(requests) + "\x01\n")
+            .run_with(LWDATX, &[("DD_DATERES", "/dev/full")]);
+        assert_eq!(run.said(), stopped_with(status), "{requests} requests");
+    }
+}
+
+#[test]
+fn a_terminal_gets_each_answer_at_once() {
+    // `script` gives the program a terminal, which also shows what is typed.
+    let folder = Folder::new();
+    let files = [("DD_DATEREQ", "/dev/stdin"), ("DD_DATERES", "/dev/stdout")];
+    let mut command = folder.command("timeout", &files);
+    command.args(["10", "script", "--quiet", "--command", LWDATX, "/dev/null"]);
+    let mut child =
+        (command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()).expect("script starts");
+    let mut keyboard = child.stdin.take().expect("its input");
+    let screen = BufReader::new(child.stdout.take().expect("its output"));
+    keyboard
+        .write_all(REQUEST.as_bytes())
+        .expect("it reads the request");
+    let mut lines = screen.lines().map_while(Result::ok);
+    assert!(
+        lines.any(|line| line.trim_end() == ANSWER.trim_end()),
+        "the answer comes before the input ends"
+    );
+    drop(keyboard);
+    child.wait().expect("script ends");
+}
+
+#[test]
+fn a_program_ends_if_nobody_reads_its_results() {
+    let folder = Folder::new().with("DATEREQ", REQUEST.repeat(10_000));
+    let mut command = folder.command(LWDATX, &[("DD_DATERES", "/dev/stdout")]);
+    let mut child = command
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("the program starts");
+    drop(child.stdout.take());
+    let broken_pipe = 13;
+    assert_eq!(
+        child.wait().expect("the program ends").signal(),
+        Some(broken_pipe)
+    );
 }
 
 #[test]

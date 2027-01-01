@@ -6,8 +6,8 @@ pub mod date_utility;
 pub mod dates;
 pub mod fields;
 pub mod files;
-#[allow(unsafe_code)] // Rust has no safe function for these locks.
-pub mod locks;
+#[allow(unsafe_code)] // Rust has no safe functions for what this module does.
+pub mod system;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -28,9 +28,10 @@ impl Stop {
     }
 }
 
-/// Ends a program with its return code.
-pub fn finish(outcome: Result<u8, Stop>) -> ExitCode {
-    let code = outcome.unwrap_or_else(|stop| {
+/// Runs a program and ends it with its return code.
+pub fn start(program: fn() -> Result<u8, Stop>) -> ExitCode {
+    system::end_with_a_broken_pipe();
+    let code = program().unwrap_or_else(|stop| {
         say(&stop.message);
         stop.code
     });

@@ -18,8 +18,9 @@ from the COBOL programs. The manuals still apply:
 
 ## Build and run
 
-The programs need 64-bit Linux, for example in a container, and no library. To build them, you
-need [rustup](https://rustup.rs) and a C linker. `rust-toolchain.toml` pins the version of Rust.
+The programs need Linux on x86-64 or ARM64, for example in a container, and no library. To build
+them, you need [rustup](https://rustup.rs) and a C linker. `rust-toolchain.toml` pins the version
+of Rust.
 
 ```bash
 cd water-billing
@@ -53,5 +54,6 @@ COBOL programs, case by case ([how](../docs/modernization.md)).
 | `src/date_utility.rs` | The program `lwdatx` |
 | `src/dates.rs` | Calendar, working days and holidays |
 | `src/fields.rs` | Numbers as they are stored in the files |
-| `src/files.rs`, `src/locks.rs` | Files, file statuses and locks |
+| `src/files.rs` | Text files, file statuses and locks |
+| `src/system.rs` | Two functions of Linux that Rust's standard library doesn't offer |
 | `src/bin/` | One small `main` for each program |

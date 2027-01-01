@@ -32,12 +32,14 @@ impl Folder {
     }
 
     pub fn run_with(&self, program: &str, variables: &[(&str, &str)]) -> Run {
-        let output = Command::new(program)
-            .current_dir(&self.0)
-            .envs(variables.iter().copied())
-            .output()
-            .expect("the program starts");
-        Run(output)
+        let mut command = self.command(program, variables);
+        Run(command.output().expect("the program starts"))
+    }
+
+    pub fn command(&self, program: &str, variables: &[(&str, &str)]) -> Command {
+        let mut command = Command::new(program);
+        command.current_dir(&self.0).envs(variables.iter().copied());
+        command
     }
 }
 
