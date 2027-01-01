@@ -167,9 +167,11 @@ In this command:
      <its review, unchanged>
      ```
 
+     After that commit, only `gates.md`, `questions.md` and `reviews/` may change.
      You never review your own step and never change a verdict. If you can't start
      another agent, ask the person to review the pull request.
-3. `gates.py set step_state=done`, commit, and push. Locally, also fill the
+3. `gates.py log "finished <step>: <result>"`, `gates.py set step_state=done`, commit,
+   and push. Without a new entry in the log, the step can't merge. Locally, also fill the
    status block:
    `python3 tooling/ci/status_block.py --number <number> --ledger-dir <DIR>`.
 4. **In the cloud, end the session here.** The workflow marks the pull request
