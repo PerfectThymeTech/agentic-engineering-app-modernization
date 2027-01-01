@@ -146,12 +146,17 @@ without exception.
 - **No fixed questions and no approval before the implementation** (*Humans
   Own Intent and Decisions*). Agents settle choices themselves and record them.
   They must ask a person, and never answer for one, when:
-  - the old code and its tests contradict each other;
+  - the old code contradicts its tests, or a written rule about what the
+    application must do;
   - behavior can't be tested, or the old code can't run in the build
     environment;
   - a dependency has no equivalent in the target language; or
   - the new code would behave differently, or would keep a security or privacy
     problem of the old code.
+
+  In the first point, a written rule counts only if it affects results. Not
+  every outdated comment is a reason to ask. The agent normally recommends what
+  the old code does today.
 - **One pull request per module.** A modernization has one issue, one
   directory, and one modernization branch. Each finished module goes into that
   branch with its own pull request and merges there automatically once its
