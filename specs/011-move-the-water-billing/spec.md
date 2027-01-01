@@ -32,7 +32,7 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
 
 - **FR-001** A file's name comes from the first of these environment variables that is set
   and not empty: `DD_<FILE>`, `dd_<FILE>`, `<FILE>`. Without them, it's the file `<FILE>` in
-  the current folder. (`ASSIGN TO` in LWBILL:22-39, LWDATX:20-25, LWSUMM:21-26, LWTARF:17;
+  the current folder. (`ASSIGN TO` in LWBILL:21-38, LWDATX:18-23, LWSUMM:18-23, LWTARF:14;
   runtime)
 - **FR-002** Text files: a line ends with LF or CR LF. The last line needs no LF, unless
   FR-003 applies. Columns that a line doesn't have are blanks. An empty line is a record of
@@ -49,9 +49,12 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   feed, after three by SI, or after four by a tab. (Runtime)
 - **FR-005** Opening a file fails with status 35 if an input file doesn't exist, 37 if it
   isn't allowed or if an output file is a folder, 61 if another process has locked it, and
-  30 for any other reason, such as a missing folder of an output file. Opening an output
-  file empties it. Input files are locked for reading and output files for writing, except
-  devices below `/dev/`. (Runtime)
+  30 for any other reason, such as a missing folder of an output file. (Runtime)
+  - Opening an output file empties it. That happens before the program asks for the lock, so
+    a file that another process has locked is empty after status 61.
+  - The locks are POSIX locks (`fcntl`) on the whole file: a shared one for input and an
+    exclusive one for output. Devices below `/dev/` aren't locked. Old and new programs, and
+    scripts that use such locks, keep away from each other's files.
 - **FR-006** A folder as text input counts as an empty file, and so does a read error: the
   file ends there. CUSTIN as a folder gives status 30. (Runtime)
 - **FR-007** A write that fails is a file error, with status 34 if the disk is full and 30
@@ -61,10 +64,14 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
 - **FR-008** An error while the last block is written at the end of a run is a file error
   like any other, with the same message, status and return code 16. **This is an intended
   difference** ([decision], question 3). The old programs don't report it: the file is
-  incomplete, and the return code is that of a good run. (`CLOSE` in LWBILL:392, LWDATX:65,
+  incomplete, and the return code is the same as with a complete file. (`CLOSE` in LWBILL:392, LWDATX:65,
   LWSUMM:107; runtime)
-- **FR-009** Messages go to the standard output. Files that were open when a program stops
-  keep what was written until then. (`DISPLAY`, `STOP RUN`)
+- **FR-009** Messages go to the standard output, and nothing goes to the error output. Files
+  that were open when a program stops keep what was written until then. **The empty error
+  output is an intended difference** ([question 7][decision-2]): when `lwdatx` or `lwsumm`
+  stops with a file error, GnuCOBOL adds a line for each file that is still open, such as
+  `libcob: warning: implicit CLOSE of RESULT-FILE ('DATERES')`. (`DISPLAY`, `STOP RUN`;
+  runtime)
 
 ## Numbers (all programs)
 
@@ -74,8 +81,9 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   (LWCALC:83, 110, 113, 139, 147, 150, 170). A rounded one goes to the nearest value, and
   exact halves go away from zero (LWCALC:107, 122, 124, 131, 171).
 - **FR-011** A result with more digits than its field **loses its leading digits**, without
-  a message. Only the total of a bill (FR-065) and the amounts of the summary (FR-036) are
-  checked. That stays as it is ([decision], question 4). Example: a member who owes
+  a message. The program goes on with what is left, also where it decides something, for
+  example in FR-035 and FR-074. Only the total of a bill (FR-065) and the amounts of the
+  summary (FR-036) are checked. That stays as it is ([decision], question 4). Example: a member who owes
   9,999,999.99 and gets a bill is asked to pay about 50,000. (`COMPUTE` and `ADD` without
   `ON SIZE ERROR`, for example LWCALC:150, LWBILL:302, LWSUMM:175)
 - **FR-012** Negative numbers in text files have the letters `p` to `y` as their last
@@ -93,6 +101,10 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   - In sums of packed numbers, a pair whose second digit is above 9 counts as 255, and one
     whose first digit is above 9 as 0. A pair of the sum that gets too large for that
     becomes two digits of 15.
+  - In sums, a packed number whose last half byte is 0 instead of a sign counts ten times as
+    much. A field of blanks is such a number: a balance of blanks and a payment of 0.01 give
+    202,020.19. That's 20,202,020.20 minus 0.01, without the leading digits (FR-011).
+  - Some sums have no defined result. See *Where the old result is undefined*.
 
 ## Dates: LWDATE
 
@@ -106,9 +118,9 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
 - **FR-017** `ADDD` adds a number of days, which can be negative, to the first date. The
   result isn't checked, so it can lie outside of 1900 to 2099. Status 10 if the first date
   isn't valid. (LWDATE:89-95, 183-203)
-- **FR-018** `DUED` is `ADDD`, and then moves on to the next day that is no Saturday, no
-  Sunday, and not 1 January, 1 May, 25 December or 26 December. It moves on even if no days
-  are added. (LWDATE:97-120)
+- **FR-018** `DUED` is `ADDD`. Then, as long as the result is a Saturday, a Sunday, 1 January,
+  1 May, 25 December or 26 December, it moves on by one day. A working day stays as it is.
+  This also applies if no days are added. (LWDATE:97-120)
 - **FR-019** `WIND` adds the century to a date `YYMMDD`: years 50 to 99 are 1950 to 1999,
   years 00 to 49 are 2000 to 2049. Status 10 if it isn't numeric or no valid date.
   (LWDATE:122-139)
@@ -120,10 +132,12 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   second date, days. Text is copied as it came, also if it isn't valid. The second date and
   the days are the answer if the function has one, otherwise what the request had.
   (LWDATX:69-87)
-- **FR-022** `WIND` takes the last six characters of the first date. (LWDATX:33-35, 73)
+- **FR-022** `WIND` takes the last six characters of the first date. (LWDATX:31-33, 73)
 - **FR-023** Days have a sign in front, in the request and in the answer. Anything but `-` in
-  that column counts as `+`. Zero has the sign of the request, so `-00000` stays. Characters
-  that aren't digits follow FR-013. (LWDATX:39-40, 74, 84)
+  that column counts as `+`. Only a `DIFF` with two valid dates calculates the days: the same
+  date twice gives `+00000`. In every other case the days of the request come back with their
+  sign, so `-00000` stays. Characters that aren't digits follow FR-013.
+  (LWDATX:37-38, 49-50, 74, 84, LWDATE:83)
 - **FR-024** Return code 0, or 4 if at least one status isn't 00. (LWDATX:66, 76-78)
 - **FR-025** A file error prints `LWDATX  FILE ERROR, STATUS nn` and ends with code 16. An
   empty DATEREQ gives an empty DATERES and code 0. (LWDATX:96-101)
@@ -139,21 +153,25 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   bill number, class, days, consumption, `E` after the consumption if it was estimated, the
   total of the bill, the balance before it, the due date and the amount to pay. Leading
   zeros are blanks, thousands have commas, and a balance in credit ends with `CR`. The
-  total of the bill and the amount to pay have no sign. (LWSUMM:74-91, 132-146)
+  total of the bill and the amount to pay have no sign. (LWSUMM:77-94, 132-146)
 - **FR-033** After an empty line, one line for each class that has bills, in the order
   household, business, public body, and then a line for all: number of bills, consumption,
   amounts to pay. (LWSUMM:186-211)
 - **FR-034** A bill of another class has a line, but is in no total. If no bill was
   counted, `NO BILLS` comes instead of the totals. (LWSUMM:150-154, 187-189)
-- **FR-035** The number of bills has five digits and the consumption seven. Larger totals
-  lose their leading digits (FR-011) and don't change the return code. (LWSUMM:57-64,
-  174-176)
+- **FR-035** The number of bills has five digits and the consumption seven, for each class and
+  for all. Larger totals lose their leading digits (FR-011) and don't change the return code.
+  FR-033 and FR-034 look at the number that is left: after exactly 100,000 bills, the report
+  ends with `NO BILLS`, and a class with exactly 100,000 bills has no line.
+  (LWSUMM:50-58, 174-176, 187, 204)
 - **FR-036** The amounts have six digits before the point. An amount that would make a
-  total larger than 999,999.99 is left out of that total, and only of the amount. At the
+  total larger than 999,999.99 or smaller than -999,999.99 is left out of that total, and only
+  of the amount. At the
   end, the program prints `LWSUMM  TOTAL TOO LARGE, REPORT INCOMPLETE` and ends with code
   8. Totals can be negative, but have no sign in the report. (LWSUMM:108-111, 177-184)
-- **FR-037** The page number has three digits and starts again at 0 after 999.
-  (LWSUMM:36, 158, 165)
+- **FR-037** The page number has three digits and starts again at 0 after 999. The pages 0 and
+  1 that follow then have no empty line before their headings, like the first page.
+  (LWSUMM:39, 158-162, 165)
 - **FR-038** A file error prints `LWSUMM  FILE <name> STATUS nn` and ends with code 16. The
   name has eight columns. (LWSUMM:226-232)
 
@@ -167,7 +185,8 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   code 16. This comes before any other file is opened. (LWBILL:130-146)
 - **FR-048** The tariffs are loaded next: every line of TARIFF that doesn't start with `*`,
   at most 20. An empty line counts as one. A 21st gives `LWBILL  TOO MANY TARIFFS` and code
-  16. (LWTARF:52-84, LWBILL:114-120)
+  16. Before that, the program reads one more line. If that one isn't valid (FR-003), it
+  reports this file error instead. (LWTARF:52-84, LWBILL:114-120)
 - **FR-049** Then CUSTIN, TRANIN, CUSTOUT, BILLS and EXCEPT are opened in this order.
   (LWBILL:148-163)
 
@@ -184,6 +203,14 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   ([decision], question 2). The old program goes on: it completes the record with the
   bytes of the customer before it, or with binary zeros for the first, so a member can be
   billed with another member's balance. (`READ` in LWBILL:329; runtime)
+
+- **FR-059** An account number of seven bytes `FF` is treated like any other damaged one: the
+  customer gets E01 and is copied, and a transaction gets E41. No number is higher, so the
+  next record with another number is out of sequence, and the run stops as in FR-050. The same
+  goes for a second such customer. **This is an intended difference**
+  ([question 5][decision-2]). The old program uses this value as its own mark for the end of
+  a file: it ignores that record and everything after it, without a message, so these members
+  are missing in CUSTOUT. (LWBILL:69-73, 107-108, 331-336, 347-352)
 
 ### Checks: LWEDIT
 
@@ -230,12 +257,16 @@ The first reason that applies counts.
   reading that isn't valid: E21. More than 366 days: E22. (LWBILL:255-273, LWCALC:57-69)
 - **FR-061** The tariff of the class with the latest date that isn't after the new reading
   counts, for the whole period. If two have the same date, the first one in the file. None:
-  E23. (LWTARF:86-106, LWCALC:71-78)
+  E23. The date of a tariff is compared as text and isn't checked: one from 20240231 counts
+  from 1 March on, and one from 00000000 never does. (LWTARF:86-106, LWCALC:71-78)
 - **FR-062** Consumption: kind `A` the new reading minus the last one, E24 if that is
   negative. Kind `W` the same plus 1,000,000, E24 if the new reading isn't smaller. Readings
   are compared as text. Kind `E`: average daily use times days, cut off to whole cubic
   metres. The new last reading is then the old one plus the consumption, and only its last
-  six digits stay. (LWCALC:80-103)
+  six digits stay. The reading, and the consumption in BILLS, have no sign. A negative
+  average, which only a damaged file has, gives a negative consumption, and both lose their
+  minus: with -1.00 for 90 days after a reading of 10, BILLS has 90 and the new reading is 80.
+  (LWCALC:80-103, LWBILL:294, 322)
 - **FR-063** Standing charge: daily charge times days, rounded. Households that were
   connected before 1 January 1990 pay 95 % of that rounded amount, cut off.
   (LWCALC:107-112)
@@ -266,7 +297,9 @@ The first reason that applies counts.
   (LWBILL:321-324)
 - **FR-074** At the end, the program prints the run, the numbers of customers, transactions,
   bills and exceptions, and the sums of payments and bills. Code 4 if there was an
-  exception, otherwise 0. (LWBILL:372-389)
+  exception, otherwise 0. The numbers have five digits (FR-011), and the code follows from
+  what is left: after exactly 100,000 exceptions, it's 0. The bills are numbered from 0 again
+  after 99,999. (LWBILL:87-93, 276-279, 372-389)
 - **FR-075** A file error prints `LWBILL  FILE <name> STATUS nn` and ends with code 16. The
   name has eight columns. (LWBILL:395-405)
 
@@ -280,7 +313,9 @@ for this:
 | --- | --- | --- |
 | *Billing rules* 7.2: members on the support scheme are exempt from the late payment charge | They pay half the rate, at least 1.00 (FR-066). A comment in LWCALC:142-143 says so, too | Stays as it is ([question 1][decision]) |
 | *File layouts*: CUSTIN has records of 80 bytes and nothing between them | A cut-off record is completed with the data of the member before it (FR-052) | Intended difference: it's a file error ([question 2][decision]) |
-| *Operations*: code 16 for a file error, and the program prints the name of the file and the status | An error while the last block is written gives code 0 (FR-008). `lwdatx` prints no name (FR-025) | Intended difference: it's a file error. `lwdatx` still prints no name ([question 3][decision]) |
+| *Operations*: without `DD_<FILE>`, a program uses the file of that name in the current folder | It first looks at two more variables, `dd_<FILE>` and `<FILE>` (FR-001) | Stays as it is ([question 7][decision-2]) |
+| *File layouts*: an account number has seven digits | A record with seven bytes `FF` there ends the file (FR-059) | Intended difference: it's a damaged record ([question 5][decision-2]) |
+| *Operations*: code 16 for a file error, and the program prints the name of the file and the status | An error while the last block is written has no message and doesn't change the return code (FR-008). `lwdatx` prints no name (FR-025) | Intended difference: it's a file error. `lwdatx` still prints no name ([question 3][decision]) |
 | *Operations*: `lwsumm` ends with code 8 if a total is too large. E31: bill is too large, bill by hand | Only the amounts are checked (FR-011, FR-035) | Stays as it is ([question 4][decision]) |
 
 The old tests pass and contradict nothing. None of them has a member on the support scheme
@@ -300,23 +335,36 @@ They contradict no written rule, so the new code does the same.
 
 ## Where the old result is undefined
 
-Some damaged numbers make GnuCOBOL's runtime read memory outside of one of its tables. The
-result then depends on what happens to be there, so no other program can give the same one.
-It happens only in a sum of packed numbers, for a pair of digits whose second one is above 9:
-if both numbers have one at the same place, or if the smaller of two numbers with different
-signs has one. These
-sums are the balance with its payments and the charges of the year in `lwbill`, and the
-amounts to pay in `lwsumm`. Half bytes above 9 can't come from the programs themselves, only
-from a damaged file.
+Some damaged numbers make GnuCOBOL's runtime read memory outside of one of its tables
+(`libcob/numeric.c`, version 3.2, lines 3218-3357). The result then depends on what happens to
+be there, and another build of GnuCOBOL can give another one. It happens only in a sum of
+packed numbers, for a pair of digits whose second one is above 9: if both numbers have one at
+the same place, or if the smaller of two numbers with different signs has one. These sums are
+the balance with its payments and the charges of the year in `lwbill`, and the amounts to pay
+in `lwsumm`. Half bytes above 9 can't come from the programs themselves, only from a damaged
+file.
 
-This was proved for `lwsumm`: 10,000 random files, many of them damaged, gave 29 different
-results. After a test version of the new code had got the bytes that are next to that table in
-Ubuntu's library, there were none.
+In exactly these sums, the new programs give a result of their own: such a pair counts as 255,
+like in FR-013. That's an accepted gap ([question 6][decision-2]), and no case can cover it.
+Everywhere else, damaged numbers give the old results.
 
-## Not part of the app
+This was checked with random files, many of them damaged:
 
-GnuCOBOL's own settings, such as `COB_FILE_PATH` or `COB_LS_VALIDATE`, and its special file
-names (in quotes, or starting with `-F`). The old documentation mentions none of them. The
-new programs ignore them.
+| Program | Runs | Different | Different after the new code had got the bytes next to that table in Ubuntu's library |
+| --- | --- | --- | --- |
+| `lwsumm` | 10,000 | 29 | 0 |
+| `lwbill` | 12,000 | 15 | 0 |
+
+## What the new programs no longer have
+
+GnuCOBOL gives every program some features of its own. The old documentation mentions none of
+them, and the new programs don't have them. That's an intended difference
+([question 7][decision-2]):
+
+- GnuCOBOL's settings: environment variables such as `COB_FILE_PATH` or `COB_LS_VALIDATE`, and
+  its configuration file.
+- Special file names: quotes around a name, `$NAME` in a path, and a leading `-F` or `-D`.
+- Its warnings on the error output (FR-009).
 
 [decision]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642
+[decision-2]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289396988

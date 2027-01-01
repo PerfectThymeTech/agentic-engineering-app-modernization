@@ -13,7 +13,7 @@ can replace the old programs without changing a script.
 | --- | --- | --- |
 | Language | Rust 1.101.0, edition 2024, pinned in `water-billing/rust-toolchain.toml` | The issue names Rust. This is the current stable release |
 | Libraries | Only the standard library | See *Dependencies* |
-| Platform | Linux, as before | The old programs run on Ubuntu |
+| Platform | 64-bit Linux, as before | The old programs run on Ubuntu |
 | Storage, hosting | The same files, the same batch runs | Nothing changes for operation |
 | Tests | `cargo test`, in `water-billing/tests/` | The test framework that comes with Rust |
 | Linter, formatter | `cargo clippy` with warnings as errors, `cargo fmt` | The standard tools |
@@ -26,7 +26,8 @@ can replace the old programs without changing a script.
 water-billing/
   Cargo.toml, Cargo.lock, rust-toolchain.toml, README.md
   src/lib.rs             what the three programs share at start and end
-  src/files.rs           opens, locks, reads and writes files, and knows the file statuses
+  src/files.rs           opens, reads and writes files, and knows the file statuses
+  src/locks.rs           locks files in the same way as the old programs
   src/fields.rs          numbers as they are stored in the files
   src/dates.rs           LWDATE
   src/date_utility.rs    LWDATX
@@ -64,16 +65,17 @@ live only in `files.rs` and `fields.rs`, so the rest of the code reads like the 
 Sums of packed numbers are calculated pair by pair, because only that gives the old results for
 damaged numbers, too.
 
-**Locks (FR-005).** The old programs lock their files with `fcntl`, the new ones with the
-standard library's `File::try_lock`. Both keep a second run away from the same files. Linux
-doesn't connect the two kinds, so an old and a new program don't see each other's locks. That
-matters only if somebody runs both at the same time on the same files.
+**Locks (FR-005).** The old programs lock their files with `fcntl`, and so do the new ones. Rust's
+own `File::try_lock` takes another kind of lock, which the old programs and scripts with
+`fcntl` locks wouldn't notice. The standard library has no function for `fcntl`, so
+`locks.rs` declares it. That is the only `unsafe` code. `Cargo.toml` denies it everywhere else.
 
 ## Dependencies
 
 The old code needs only GnuCOBOL's runtime. What the app uses from it has an equivalent in
 Rust's standard library or is small: packed decimals, edited pictures, and text files with a
-fixed record length. So nothing is added.
+fixed record length. The one exception is `fcntl`, a function of the C library that every Rust
+program on Linux is linked with anyway. So nothing is added.
 
 ## Modules
 
@@ -103,7 +105,8 @@ when a file has a `FILE STATUS`. All files here have one. Every other condition 
 | A decimal library such as `rust_decimal` | All amounts fit into `i64` with a fixed number of places. The rules for numbers that are too large (FR-011) would need code of our own anyway |
 | `f64` for amounts | It can't represent cents exactly |
 | `BigDecimal`-like types for intermediate results | The largest product has 20 digits and is calculated in `i128` |
-| Calling `fcntl` for the locks | It needs `unsafe` code or another library, only so that old and new programs see each other |
+| `File::try_lock` for the locks | It takes another kind of lock than the old programs, so they and scripts with `fcntl` locks wouldn't notice it |
+| The crate `libc` or `rustix` for `fcntl` | A dependency for one function with one structure |
 | `clap`, `anyhow`, `csv` | There are no arguments, one kind of error, and no CSV |
 | Five or more modules, with a COBOL driver for LWEDIT, LWTARF and LWCALC | Each driver would be new COBOL code between the old code and the results. All three can be reached through `lwbill` |
 | `lcov` for the old code | It reads the same gcov data, but knows only the C lines |

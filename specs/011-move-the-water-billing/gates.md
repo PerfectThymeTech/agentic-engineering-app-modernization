@@ -2,7 +2,7 @@
 kind: modernize
 modernization: 011-move-the-water-billing
 issue: 11
-awaiting: human
+awaiting: agent
 understand: done
 step: understand
 step_state: in-progress
@@ -42,3 +42,6 @@ anywhere else.
 - 2027-01-01 — agent decision: sums of damaged packed numbers give the old results except where GnuCOBOL reads memory outside of its table — there, the old result is undefined (spec.md, Where the old result is undefined)
 - 2027-01-01 — the independent review of e3a32fd asks for changes: 4 gaps in the description, file locks that differ, and 3 points that only a person can settle
 - 2027-01-01 — asked 3 questions in round 2: account numbers of FF, undefined sums of damaged amounts, features of GnuCOBOL itself
+- 2027-01-01 — applied the answers Q5: B, Q6: A, Q7: A — https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289396988
+- 2027-01-01 — agent decision: fcntl locks, declared in locks.rs, instead of File::try_lock — old programs and scripts see them, so nothing differs (replaces the earlier decision)
+- 2027-01-01 — corrected the description after the review: locks, limits of counters, days of DIFF and DUED, tariff dates, and six references to lines

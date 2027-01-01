@@ -10,6 +10,7 @@
       "target": [
         "water-billing/src/lib.rs",
         "water-billing/src/files.rs",
+        "water-billing/src/locks.rs",
         "water-billing/src/fields.rs",
         "water-billing/src/dates.rs",
         "water-billing/src/date_utility.rs",
@@ -49,7 +50,6 @@
       ],
       "target": [
         "water-billing/src/billing.rs",
-        "water-billing/src/billing/bill.rs",
         "water-billing/src/billing/charges.rs",
         "water-billing/src/billing/customer.rs",
         "water-billing/src/billing/exception.rs",
@@ -76,7 +76,7 @@
     },
     {
       "path": "samples/cobol-water-billing/docs/**/*",
-      "reason": "Manuals about rules, files and operation. They stay valid, because files, return codes and messages are the same."
+      "reason": "Manuals about rules, files and operation. They also apply to the new programs, except for what spec.md names in its sections Compared with the written rules and What the new programs no longer have."
     },
     {
       "path": "samples/cobol-water-billing/tests/**/*",

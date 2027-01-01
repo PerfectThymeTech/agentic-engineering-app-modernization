@@ -2,13 +2,18 @@
 feature: 011-move-the-water-billing
 gate: modernize
 round: 2
-status: open
+status: answered
 ---
 
 # Open questions: modernize round 2
 
 The independent review of the description found three more points that only a person can
-settle. Round 1 (Q1 to Q4) is answered. It's at the end of this file.
+settle. They are answered: **Q5: B, Q6: A, Q7: A**
+([comment in #12](https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289396988)).
+
+Who decided: the user told the coordinating agent to answer the questions on its own and to
+review the outcomes. The agent chose these answers under that instruction. The user hasn't
+seen these three questions. Round 1 (Q1 to Q4) is at the end of this file.
 
 ## Q5: An account number of highest bytes
 
@@ -81,10 +86,6 @@ stop with status 35 and code 16 before it writes anything, or write its result i
 | --- | --- |
 | A | None of them. They belong to GnuCOBOL and not to the application |
 | B | `COB_FILE_PATH` and quotes around file names, but no other setting and no warnings |
-
-## Answer
-
-One comment on the pull request is enough, for example `Q5: B, Q6: recommended, Q7: A`.
 
 ## Round 1, answered
 
