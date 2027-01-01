@@ -22,6 +22,9 @@ same input goes into the old and the new code, and the results must be equal.
    | **On GitHub**, without your computer | Add the label `modernize:ready` | The [two secrets](setup.md#secrets-for-the-agentic-workflows) and the [agentic workflows](setup.md#turn-on-the-agentic-workflows) |
    | **In a local session**: the Copilot CLI, the Copilot app, or an IDE | Run `/speckit-agentic-modernize <issue>` in a checkout | Python 3.11 or later, git, the GitHub CLI, and the tools for both languages |
 
+On Windows, run a local session in WSL or a Linux container. CI runs the same commands on
+Linux, and results that were recorded on Windows can have other line endings.
+
 That's all. The agent opens pull requests as it goes. You don't have to approve a plan,
 comment `continue`, or merge its modules.
 
