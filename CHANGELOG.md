@@ -23,9 +23,10 @@ as before. See the [upgrade notes](docs/versioning.md#2120-to-the-modernization-
   - `/speckit-agentic-modernize <issue>` does this step by step, on GitHub or in a local session.
   - The workflow **Modernization** merges each reviewed module into the branch
     `modernization/<NNN>-<slug>` and starts the next. A person merges the result.
-  - Questions only about real gaps, all in one round. No plan approval.
-- The constitution (4.0.0) allows these exceptions on the branch of a modernization that a
-  person asked for. `SDD gates` checks that with the default branch's scripts (#6).
+  - Questions only when it matters, all in one round. No plan approval. Four rules settle rare
+    technical cases, and the last pull request lists each one (#19).
+- The constitution (5.0.0) allows these exceptions on the branch of a modernization that a
+  person asked for. `SDD gates` checks that with the default branch's scripts (#6, #21).
 
 ### Changed
 

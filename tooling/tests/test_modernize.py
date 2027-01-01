@@ -176,7 +176,7 @@ class Repository(unittest.TestCase):
             lines += [f"[{name}]", *(f"{key} = {json.dumps(value)}" for key, value in table.items() if key != "coverage")]
             if inner is not None:
                 lines += [f"[{name}.coverage]", *(f"{key} = {json.dumps(value)}" for key, value in inner.items())]
-        for name in ("normalize", "exception"):
+        for name in ("normalize", "exception", "settled"):
             for rule in self.config.get(name, []):
                 lines += [f"[[{name}]]", *(f"{key} = {json.dumps(value)}" for key, value in rule.items())]
         self.write("modernization.toml", "\n".join(lines) + "\n")
@@ -697,6 +697,47 @@ class ComparisonTest(Repository):
         self.assertEqual(self.cases[0]["expect"]["stdout"], normal, "recording keeps the decision")
         self.cases[0]["expect"]["stdout"] = normal.replace("normal", "full")
         self.assertIn("the old code does this, too, so remove its `decision`", self.check()[1])
+
+    def test_a_case_settled_by_rule_is_listed_and_proves_nothing_about_the_old_code(self):
+        self.write("app/src/calc.py", NEW.replace("full", "normal"))
+        self.write("app/test/test_calc.py", NEW_TEST.replace("full", "normal"))
+        self.cases[0]["expect"]["stdout"] = self.cases[0]["expect"]["stdout"].replace("full", "normal")
+        self.cases[0]["decision"] = {"rule": "kept-data", "reason": "A cut-off file loses an amount."}
+        self.config["settled"] = [
+            {"rule": "kept-data", "where": "two runs at once", "reason": "A cut-off file loses an amount."},
+            {"rule": "unused-feature", "where": "`CALC_PATH`", "reason": "Only the runtime's manual names it."}]
+        passed, text = self.check()
+        self.assertFalse(passed)
+        self.assertIn("legacy/calc.py: no case reaches line 3, 6, or only some of its branches", text)
+        self.assertIn("has to confirm: 1 of 2. In 0 of them, it ends with an error. 1 settled by rule doesn't count", text)
+        self.plan["not_reached"] = [{"path": "legacy/calc.py", "lines": "3, 6", "reason": "Only `calc/small` does."}]
+        passed, text = self.check()
+        self.assertTrue(passed, text)
+        listed = text.split("**Settled by rule, without asking a person.**")[1].splitlines()
+        self.assertEqual([line.partition(":")[0] for line in listed[1:4]], ["  - Kept data", "  - Unused feature of the old runtime or platform", "- No `[source] build`"])
+        self.assertIn("`calc/small`, two runs at once. A cut-off file loses an amount.", listed[1])
+        self.assertIn("`CALC_PATH`. Only the runtime's manual names it.", listed[2])
+        self.cases[0]["expect"]["stdout"] = "full 5\n"
+        self.assertIn("the old code does this, too, so remove its `decision`", self.check()[1])
+        self.cases = self.cases[:1]
+        self.assertIn("module `calc` is done without a single case", self.check()[1])
+
+    def test_a_rule_fits_only_the_kind_of_case_that_it_describes(self):
+        for decision, problem in (
+                ({"rule": "undefined-result", "reason": "x"}, "only `kept-data` can settle a case"),
+                ({"rule": ["kept-data"], "reason": "x"}, "only `kept-data` can settle a case"),
+                ({"rule": "kept-data", "reason": " "}, "`reason` is missing"),
+                ({"rule": "kept-data", "reason": "x", "decision": DECISION}, "either a `rule` or the link")):
+            self.assertIn(problem, "\n".join(modernize.case_problems({"name": "a", "decision": decision})), decision)
+        settled = {"rule": "beyond-a-field", "where": "the total", "reason": "The manual names a code for it."}
+        for change, problem in (({}, None), ({"rule": "rare"}, "must be one of kept-data, "), ({"rule": []}, "must be one of"),
+                                ({"where": ""}, "needs `where` and a `reason`"), ({"reason": 1}, "needs `where` and a `reason`"),
+                                ({"decision": DECISION}, "unknown key `decision`")):
+            found = modernize.config_problems(self.root, {"spec": DIRECTORY, **self.config, "settled": [{**settled, **change}]})
+            self.assertIn(problem, "\n".join(found)) if problem else self.assertEqual(found, [])
+        # No rule accepts what can't be measured.
+        self.config["exception"] = [{"rule": "branches-not-measured", "reason": "x"}]
+        self.assertIn("`decision` must link the comment", self.check()[1])
 
 
 class RecordTest(Repository):

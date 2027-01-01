@@ -106,7 +106,9 @@ finding that waits for a person, never holds back a fix that meets the rubric.
 - **Apply** what brings the new code closer to the old one's behavior, adds a case,
   or improves the new code without changing what it does. When several fixes are
   possible, choose one.
-- **Reject** a suggestion that changes the behavior, and cite the old code's line.
+- **Reject** a suggestion that changes the behavior, and cite the old code's line. If one
+  of the constitution's four rules certainly covers it, apply it instead and record the
+  rule (`docs/modernization.md`, *Cases* and *The config file*).
 - **Escalate** only what *Modernizations* in the constitution reserves for a person,
   such as a security problem of the old code, or at the round limit.
 - Never edit the old code or an `expect` in `modernization/cases/`. After a fix, run

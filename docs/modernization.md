@@ -71,13 +71,29 @@ Nothing except you merges into the default branch.
 
 ## When it asks you
 
-Only when the old code doesn't settle something:
+Only when it matters:
 
-- It contradicts its tests, or a written rule that affects results.
-- Some behavior can't be tested, or the old code can't run in the build environment.
-- No tool can measure the old code or the branches.
-- A dependency has no equivalent in the target language.
-- The new code would behave differently, or would keep a security or privacy problem.
+- A calculation, a business rule or another result for ordinary input is in doubt, for example
+  because the old code contradicts its tests or a manual.
+- A documented message, return code or file layout would change.
+- A security or privacy problem would stay.
+- A dependency has no equivalent in the target language, or the old code can't run in the build
+  environment.
+- The new code would behave differently, or something can't be tested or measured.
+
+**It settles four kinds of rare technical cases without you.** The last pull request lists each
+one with its reason under *Settled by rule*, and you can
+[change it](#change-something-before-you-merge) there:
+
+| Rule | Example | The new code |
+| --- | --- | --- |
+| **Kept data** | A file is cut off, and the old code fills the gap with somebody else's data | Keeps the data apart and reports an error |
+| **Beyond a field** | A total has more digits than its field, and the manual promises an error that never comes | Does what the old code does |
+| **Undefined result** | The old result depends on accidental memory | Has a result of its own |
+| **Unused feature** | The old runtime has a setting that nothing in the repository uses | Doesn't have it |
+
+The agent sees only the repository. If your own scripts use more of the old runtime, name it in
+the issue.
 
 The agent first does everything that doesn't depend on the answer, and then asks all its
 questions at once, each with a recommendation. A question holds back only the modules that
@@ -243,7 +259,7 @@ What isn't there doesn't pass silently:
 | Branch data in the new code's coverage report | The check fails, unless a person accepted it |
 | Longer stretches of new code that the coverage tool doesn't count | The summary lists them, because the tool's own settings can hide code |
 
-Two more sections are for special cases:
+Three more sections are for special cases:
 
 ```toml
 [[normalize]]                       # a value that changes with every run
@@ -255,6 +271,11 @@ reason = "The report prints the day on which it runs."
 rule = "branches-not-measured"      # or old-code-not-run, old-code-not-measured, old-tests-fail, not-covered
 reason = "No tool measures branches for this language."
 decision = "https://github.com/acme/billing/pull/14#issuecomment-123456"
+
+[[settled]]                         # a case that the agent settled by rule. It's only listed
+rule = "unused-feature"             # or beyond-a-field, undefined-result, kept-data
+where = "`PYTHONOPTIMIZE`"
+reason = "Nothing in the repository sets it."
 ```
 
 `not-covered` also needs the `path` and the `code` of the line. If the same text is in the file
@@ -309,7 +330,10 @@ or in several files in a folder of that name:
 - Binary data is `{"base64": "..."}`.
 - If a person decided that the new code behaves differently, the case has a `decision` with
   the `reason` and the link. Then `expect` holds the new result, and `modernize.py record
-  --decided` writes it.
+  --decided` writes it. The old code has to give another one.
+- If the rule *Kept data* settles the case, its `decision` has `"rule": "kept-data"` instead of
+  the link. Nobody decided about it, so it doesn't count for the coverage of the old code, and a
+  module needs other cases, too. No other rule can let a case differ.
 
 ### Modules
 

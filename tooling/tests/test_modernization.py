@@ -358,7 +358,8 @@ class GateTest(WithHub):
             with self.subTest(link=link):
                 self.write("modernization/cases/tax.json", [{"name": "a", "decision": {"reason": "x", "decision": link}}])
                 self.refuses(f"{link} isn't a decision")
-        self.write("modernization/cases/tax.json", [{"name": "a", "decision": {"reason": "x", "decision": DECISION}}])
+        self.write("modernization/cases/tax.json", [{"name": "a", "decision": {"reason": "x", "decision": DECISION}},
+                                                    {"name": "b", "decision": {"reason": "x", "rule": "kept-data"}}])
         self.hub.comments["5"]["body"] = "@copilot continue: go on\n<!-- sdd-auto-continue:relay after=1 session=1 -->"
         self.refuses(f"{DECISION} isn't a decision")
 

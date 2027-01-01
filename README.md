@@ -16,8 +16,8 @@ Old code + target language 🧑 ─► understand ─► port a module ─► co
 - **Proof instead of trust.** CI runs the old and the new code side by side, and the new
   code's tests must cover 100% of its lines and branches. Gaps in the old tests are closed
   first, by recording what the old code really does.
-- **Few questions.** There's no plan to approve. The agent asks only what the old code
-  leaves open, all at once and with a recommendation.
+- **Few questions.** There's no plan to approve. The agent asks only when it matters, all at
+  once and with a recommendation. It settles rare technical cases by rule and lists them.
 
 **[Modernize an application](docs/modernization.md)** has the three steps to start, and
 says what the proof can't show.
