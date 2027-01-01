@@ -1,0 +1,28 @@
+      *****************************************************************
+      * LWMSGS   - EXCEPTION CODES AND TEXTS                          *
+      *****************************************************************
+       01  MESSAGE-VALUES.
+           05  PIC X(39) VALUE 'E01ACCOUNT NUMBER FAILS CHECK DIGIT'.
+           05  PIC X(39) VALUE 'E02UNKNOWN CUSTOMER CLASS'.
+           05  PIC X(39) VALUE 'E03UNKNOWN ACCOUNT STATUS'.
+           05  PIC X(39) VALUE 'E04CONNECTION DATE NOT VALID'.
+           05  PIC X(39) VALUE 'E12UNKNOWN TRANSACTION TYPE'.
+           05  PIC X(39) VALUE 'E13TRANSACTION DATE NOT VALID'.
+           05  PIC X(39) VALUE 'E14TRANSACTION DATE AFTER RUN DATE'.
+           05  PIC X(39) VALUE 'E15UNKNOWN READING KIND'.
+           05  PIC X(39) VALUE 'E16METER READING NOT NUMERIC'.
+           05  PIC X(39) VALUE 'E17PAYMENT AMOUNT NOT VALID'.
+           05  PIC X(39) VALUE 'E21READING NOT AFTER LAST READING'.
+           05  PIC X(39) VALUE 'E22PERIOD LONGER THAN 366 DAYS'.
+           05  PIC X(39) VALUE 'E23NO TARIFF FOR CLASS AND DATE'.
+           05  PIC X(39) VALUE 'E24READING DOES NOT FIT LAST READING'.
+           05  PIC X(39) VALUE 'E31BILL TOO LARGE, BILL BY HAND'.
+           05  PIC X(39) VALUE 'E41NO CUSTOMER FOR TRANSACTION'.
+           05  PIC X(39) VALUE 'E42CUSTOMER IN ERROR, NOT APPLIED'.
+           05  PIC X(39) VALUE 'W43NO READING, ACCOUNT NOT BILLED'.
+           05  PIC X(39) VALUE 'E44READING FOR CLOSED ACCOUNT'.
+       01  MESSAGE-TABLE REDEFINES MESSAGE-VALUES.
+           05  MS-ENTRY                  OCCURS 19 TIMES
+                                         INDEXED BY MS-IX.
+               10  MS-CODE               PIC X(03).
+               10  MS-TEXT               PIC X(36).
