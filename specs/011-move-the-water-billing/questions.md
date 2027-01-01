@@ -1,21 +1,79 @@
 ---
 feature: 011-move-the-water-billing
 gate: modernize
-round: 2
-status: answered
+round: 3
+status: open
 ---
 
-# Open questions: modernize round 2
+# Open questions: modernize round 3
 
-The independent review of the description found three more points that only a person can
-settle. They are answered: **Q5: B, Q6: A, Q7: A**
+The independent review of the first ported program found two more points that only a person can
+settle. They concern rare situations around files and pipes, in all three programs. Rounds 1 and 2
+(Q1 to Q7) are answered. They are at the end of this file.
+
+## Q8: Other errors at the end of a file
+
+**Question:** Does the answer to Q3 also cover other reasons than a full disk?
+
+Q3 asked what happens if the last part of a text file can't be written. The answer names a full
+disk: status 34 and return code 16. The same can happen for other reasons, for example if a file
+reaches a size limit, or if a network drive or a disk fails. GnuCOBOL then has status 30. In a test
+with a size limit of 12 bytes, both programs wrote 12 of 33 bytes. The old one ended with code 0
+and no message, and the new one with status 30 and code 16.
+
+Why it matters: a file can be incomplete although the run looks good, as in Q3.
+
+**Recommended:** Option A. It's the same harm as in Q3, and while the file is written, both programs
+already report such an error with status 30.
+
+| Option | Description |
+| --- | --- |
+| A | Yes. Report every error at the end of a file like every other file error, with its own status |
+| B | No. Report only a full disk, and ignore the others as today |
+
+## Q9: Where the old programs mix up data
+
+**Question:** May the new programs avoid situations in which the old ones mix up data because of how
+GnuCOBOL handles files and pipes?
+
+Three such situations were found with runs of the old programs:
+
+- **Two runs write the same file.** The old program releases its lock just before it writes the last
+  part of a text file. A second run that starts at this moment isn't refused and can write into the
+  same file. With a file on a disk, that is an instant. If the output is a pipe whose reader
+  waits, it can last long. The new program keeps the lock until everything is written, so the second
+  run gets status 61 and code 16.
+- **The customer master comes from a pipe.** If a pipe delivers a record of 80 bytes in two parts,
+  the old program takes each part for a record of its own and fills it up with the data of the
+  member before it. That's the harm of Q2. The new program waits for the rest of the record.
+- **Input and output are closed.** If a script starts a program with closed standard input and
+  output (`<&- >&-`), the message of a file error ends up inside of DATERES. The new program
+  loses the message, but never writes it into a data file.
+
+Why it matters: with these differences, a run can stop or succeed where the old one wrote wrong data
+without a message.
+
+**Recommended:** Option A. Nobody can rely on these results, and two of them depend on timing.
+
+| Option | Description |
+| --- | --- |
+| A | Yes. Keep the data apart in these three situations |
+| B | No. Do the same as the old programs, also here |
+
+## Answer
+
+One comment on the pull request is enough, for example `Q8: A, Q9: recommended`.
+
+## Round 2, answered
+
+**Q5: B, Q6: A, Q7: A**
 ([comment in #12](https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289396988)).
 
 Who decided: the user told the coordinating agent to answer the questions on its own and to
 review the outcomes. The agent chose these answers under that instruction. The user hasn't
-seen these three questions. Round 1 (Q1 to Q4) is at the end of this file.
+seen these three questions.
 
-## Q5: An account number of highest bytes
+### Q5: An account number of highest bytes
 
 **Question:** What happens if an account number consists of seven bytes `FF`?
 
@@ -36,7 +94,7 @@ it, because the rules for every other damaged record then apply to this one, too
 | A | Keep it as today: the file ends there, without a message |
 | B | Treat it like every other damaged record. The customer gets E01 and is copied, the transaction gets E41. The next record is out of sequence, because no number is higher: the run stops with `OUT OF SEQUENCE` and code 12 |
 
-## Q6: Damaged amounts whose old result depends on memory
+### Q6: Damaged amounts whose old result depends on memory
 
 **Question:** Is it acceptable that the new code gives its own result where the old one is undefined?
 
@@ -60,7 +118,7 @@ Why it matters: in these cases, the new and the old amount differ. Both are mean
 | A | Accept it. Such a pair of digits counts as 255, like the other damaged pairs next to it |
 | B | Stop with a message and code 16 when a sum contains a damaged amount. Then files that go through today, with a defined result, stop, too |
 
-## Q7: What GnuCOBOL adds around the programs
+### Q7: What GnuCOBOL adds around the programs
 
 **Question:** Which features of GnuCOBOL itself must the new programs still have?
 
