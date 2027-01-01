@@ -1254,6 +1254,9 @@ def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: 
             f"\n  - {SETTLED[rule]}: {', '.join(where)}. {reason}" for (rule, reason), where in
             sorted(settled.items(), key=lambda item: list(SETTLED).index(item[0][0]))))
     source, target = config.get("source", {}), config["target"]
+    if source.get("run"):
+        lines.append(f"The old code ran with `{source['language']}`. If another version runs in production, it can behave "
+                     "differently.")
     measured = source.get("coverage", {})
     for what, commands, warning in (
             ("prepare or run the old code", [*source.get("setup", []), *source.get("build", []), source.get("run")],

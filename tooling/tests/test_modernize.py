@@ -208,7 +208,7 @@ class ComparisonTest(Repository):
                      "the new code has to pass: 2 of 2. Per module: `calc` 2.",
                      "Old code that the cases reach: lines 5 of 5 (100.0%), branches 2 of 2 (100.0%).",
                      "New code that the tests run: lines 7 of 7 (100.0%), branches 4 of 4 (100.0%).",
-                     "No `[target] lint`"):
+                     "No `[target] lint`", "The old code ran with `Python 2`. If another version runs in production,"):
             self.assertIn(line, text)
 
     def test_different_behavior_fails_on_the_side_that_differs(self):
@@ -369,6 +369,9 @@ class ComparisonTest(Repository):
         self.assertTrue(passed, text)
         self.assertIn("Old code that the cases reach: **not measured**.", text)
         self.assertIn(f"old code the cases reach. No tool knows this dialect. ([decision]({DECISION}))", text)
+        expected, self.cases[0]["expect"] = self.cases[0]["expect"], {"exit": 0, "stdout": "full 6\n", "files": {}}
+        self.assertIn("calc/small (old code): stdout differs", self.check()[1], "the cases run without a coverage tool, too")
+        self.cases[0]["expect"] = expected
         self.config["source"]["coverage"] = measured
         self.assertIn("remove the exception `old-code-not-measured`", self.check()[1])
         # Without branches, a side of a condition that no case takes stays invisible.
@@ -735,6 +738,10 @@ class ComparisonTest(Repository):
                                 ({"decision": DECISION}, "unknown key `decision`")):
             found = modernize.config_problems(self.root, {"spec": DIRECTORY, **self.config, "settled": [{**settled, **change}]})
             self.assertIn(problem, "\n".join(found)) if problem else self.assertEqual(found, [])
+        self.assertEqual(modernize.config_problems(self.root, {"spec": DIRECTORY, **self.config, "settled": settled}),
+                         ["write each rule as `[[settled]]`"])
+        self.write("modernization/cases/other.json", [{**self.cases[0], "decision": {"rule": "kept-data", "reason": "x"}}])
+        self.assertIn("modernization/cases/other: no module has this name", self.check()[1])
         # No rule accepts what can't be measured.
         self.config["exception"] = [{"rule": "branches-not-measured", "reason": "x"}]
         self.assertIn("`decision` must link the comment", self.check()[1])

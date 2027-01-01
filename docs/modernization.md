@@ -16,7 +16,7 @@ same input goes into the old and the new code, and the results must be equal.
    Check with `git status --ignored legacy` that `.gitignore` leaves nothing out that
    belongs to it, such as a folder named `build/`.
 2. **Open an issue** with the *Modernization* form. It asks for the folder, the target
-   language, and anything else that the agent has to know.
+   language, and what the agent can't see, such as the version that runs in production.
 3. **Start it:**
 
    | Where | How | What you need |
@@ -144,8 +144,9 @@ It names the commands, and the reviewer checks those settings.
   Clone the repository **inside** of it. A worktree from Windows doesn't work there, and a
   mounted Windows folder is about 40 times slower.
 - **Use the system of CI.** `Project checks` runs on `ubuntu-latest`, which was Ubuntu 26.04
-  in January 2027. Its log names the version under *Set up job*. Pin the version of the old
-  runtime in `setup`, and name it in `language`: another version can give other results.
+  in January 2027. Its log names the version under *Set up job*. Its package of the old
+  runtime can be another version than yours, with other results. So pin the version from
+  production in `setup`, and name it in `language`.
 - **The last pull request needs a review from Copilot.** Without the
   [agentic workflows](setup.md#turn-on-the-agentic-workflows), nobody requests it, and
   `SDD gates` stays red. Select Copilot under **Reviewers**. When its review is there and its

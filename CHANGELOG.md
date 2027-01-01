@@ -24,7 +24,8 @@ as before. See the [upgrade notes](docs/versioning.md#2120-to-the-modernization-
   - The workflow **Modernization** merges each reviewed module into the branch
     `modernization/<NNN>-<slug>` and starts the next. A person merges the result.
   - Questions only when it matters, all in one round. No plan approval. Four rules settle rare
-    technical cases, and the last pull request lists each one (#19).
+    technical cases, and the last pull request lists each one. The form asks what the agent
+    can't see: the version in production, and what is used outside of the repository (#19).
 - The constitution (5.0.0) allows these exceptions on the branch of a modernization that a
   person asked for. `SDD gates` checks that with the default branch's scripts (#6, #21).
 

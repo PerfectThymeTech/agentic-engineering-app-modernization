@@ -27,7 +27,7 @@ NAME = "012-billing"
 DIRECTORY, BRANCH = f"specs/{NAME}", f"modernization/{NAME}"
 REPO = "o/r"
 DECISION = f"https://github.com/{REPO}/pull/7#issuecomment-5"
-FORM = "### Old code\n\nlegacy\n\n### Target language\n\nJava 25\n\n### Constraints (optional)\n\n_No response_\n"
+FORM = "### Old code\n\nlegacy\n\n### Version in production (optional)\n\nJava 8\n\n### Target language\n\nJava 25\n\n### Constraints (optional)\n\n_No response_\n"
 
 
 def module(name, status="done", **more):
