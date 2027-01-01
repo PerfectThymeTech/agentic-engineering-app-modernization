@@ -2,14 +2,11 @@
 
 mod common;
 
-use common::{Folder, Run, closing_fails};
-use std::fs::{self, File, OpenOptions};
-use std::io::{BufRead, BufReader, Error, ErrorKind, Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use common::{Folder, Run, WaitingRun, closing_fails};
+use std::fs::{File, OpenOptions};
+use std::io::{BufRead, BufReader, Error, ErrorKind, Write};
 use std::os::unix::process::ExitStatusExt;
 use std::process::Stdio;
-use std::thread::sleep;
-use std::time::{Duration, Instant};
 use water_billing::files::Status;
 use water_billing::system::lock;
 
@@ -400,46 +397,17 @@ fn an_error_when_a_file_is_closed_is_reported() {
     assert_eq!((run.code(), run.said()), (16, stopped_with("30")));
 }
 
-/// Waits until something happens in another process, but not forever.
-fn wait_until(what: &str, mut happens: impl FnMut() -> bool) {
-    let start = Instant::now();
-    while !happens() {
-        assert!(start.elapsed() < Duration::from_secs(20), "{what}");
-        sleep(Duration::from_millis(5));
-    }
-}
-
 /// The old programs gave a file free before they wrote its last block, so a second run could write into it.
 #[test]
 fn a_file_is_locked_until_everything_is_written() {
     let folder = Folder::new().with("DATEREQ", REQUEST).with("NOTHING", "");
-    let made = folder.command("mkfifo", &[]).arg("PIPE").status();
-    assert!(made.expect("mkfifo starts").success());
-    let mut options = OpenOptions::new();
-    let without_waiting = 0o4000;
-    let options = options.read(true).write(true).custom_flags(without_waiting);
-    let mut pipe = options.open(folder.0.join("PIPE")).expect("a pipe");
-    while pipe.write(&[b'.'; 4096]).is_ok() {}
-
-    let mut first = folder.command(LWDATX, &[("DD_DATERES", "PIPE")]);
-    let mut first = first.spawn().expect("the program starts");
-    let lock = format!(" WRITE {} ", first.id());
-    let has_lock = || fs::read_to_string("/proc/locks").is_ok_and(|locks| locks.contains(&lock));
-    wait_until("the first run locks the pipe", has_lock);
-    sleep(Duration::from_millis(200)); // By now, it waits for somebody who reads the pipe.
-    assert_eq!(first.try_wait().expect("its state"), None);
+    let mut first = WaitingRun::start(&folder, LWDATX, "DD_DATERES");
+    assert!(folder.is_free("DATEREQ"), "what is read completely");
 
     let files = [("DD_DATEREQ", "NOTHING"), ("DD_DATERES", "PIPE")];
     let second = folder.run_with(LWDATX, &files);
     assert_eq!((second.code(), second.said()), (16, stopped_with("61")));
-
-    let (mut text, mut block) = (Vec::new(), [0; 4096]);
-    wait_until("the first run writes its answer", || {
-        let length = pipe.read(&mut block).unwrap_or(0);
-        text.extend_from_slice(&block[..length]);
-        text.ends_with(ANSWER.as_bytes())
-    });
-    assert!(first.wait().expect("the program ends").success());
+    assert_eq!(first.end(ANSWER), Some(0));
     assert_eq!(folder.run_with(LWDATX, &files).code(), 0);
 }
 

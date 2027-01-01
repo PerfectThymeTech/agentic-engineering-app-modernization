@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Folder, Run, closing_fails};
+use common::{Folder, Run, WaitingRun, closing_fails};
 
 const LWSUMM: &str = env!("CARGO_BIN_EXE_lwsumm");
 
@@ -65,16 +65,60 @@ fn a_new_page_starts_after_twenty_bills() {
 #[test]
 fn page_numbers_and_the_number_of_bills_start_again_at_zero() {
     let (_, report) = summary(&bill('H', 0, "0", "0").repeat(100_001));
-    let page = |number: usize| {
-        report
-            .iter()
-            .position(|line| line.ends_with(&format!("PAGE {number:3}")))
-    };
-    assert!(page(0) > page(999), "page 1,000 is page 0");
+    let headings = report.iter().enumerate();
+    let pages: Vec<_> = headings
+        .filter(|(_, line)| line.starts_with("LARKMOOR"))
+        .map(|(number, line)| {
+            (
+                report[number.saturating_sub(1)].is_empty(),
+                &line[line.len() - 8..],
+            )
+        })
+        .collect();
+    assert_eq!(pages.len(), 5001);
+    assert_eq!(
+        pages[997..1002],
+        [
+            (true, "PAGE 998"),
+            (true, "PAGE 999"),
+            (false, "PAGE   0"),
+            (false, "PAGE   1"),
+            (true, "PAGE   2"),
+        ],
+        "without an empty line before the pages 0 and 1"
+    );
     assert_eq!(
         report.last().map(String::as_str),
         Some("TOTAL            1 BILLS          0 M3        0.00")
     );
+}
+
+#[test]
+fn exactly_100_000_bills_count_as_none() {
+    let bills = bill('H', 0, "0", "0").repeat(100_000);
+    assert_eq!(
+        summary(&bills).1.last().map(String::as_str),
+        Some("NO BILLS")
+    );
+    let (_, report) = summary(&(bills + &bill('B', 5, "0", "1")));
+    assert_eq!(
+        report[report.len() - 3..],
+        [
+            "",
+            "BUSINESS         1 BILLS          5 M3        0.01",
+            "TOTAL            1 BILLS          5 M3        0.01"
+        ]
+    );
+}
+
+#[test]
+fn the_bills_are_free_while_the_last_lines_are_written() {
+    let folder = Folder::new().with("BILLS", bill('H', 27, "0", "1"));
+    let mut run = WaitingRun::start(&folder, LWSUMM, "DD_REPORT");
+    assert!(folder.is_free("BILLS"));
+    assert!(!folder.is_free("PIPE"));
+    let last_line = "TOTAL            1 BILLS         27 M3        0.01\n";
+    assert_eq!(run.end(last_line), Some(0));
 }
 
 #[test]

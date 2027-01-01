@@ -189,7 +189,10 @@ pub fn run() -> Result<u8, Stop> {
         page: 0,
         bills_on_page: BILLS_ON_A_PAGE,
     };
-    if print(&mut bills, &mut report).map_err(stop)? {
+    let complete = print(&mut bills, &mut report).map_err(stop)?;
+    drop(bills); // Others can use them while the last lines are written.
+    report.output.close().map_err(stop)?;
+    if complete {
         Ok(0)
     } else {
         Err(Stop::because(
@@ -213,6 +216,5 @@ fn print(bills: &mut TextReader<107>, report: &mut Report) -> Result<bool, FileE
         }
     }
     report.totals(&classes, &all)?;
-    report.output.close()?;
     Ok(complete)
 }

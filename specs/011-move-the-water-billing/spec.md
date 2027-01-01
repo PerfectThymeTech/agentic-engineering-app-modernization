@@ -63,6 +63,11 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   - A lock lasts until everything is written and the file is closed. **This is an intended
     difference** ([question 9][decision-3]): the old programs release it just before they write
     the last block, so a second run can write into the same file.
+  - Input files are closed before the last block of the output is written, so other programs can
+    use them from then on. `lwbill` closes PARMIN and TARIFF as soon as they're read.
+    (LWDATX:65, LWSUMM:107, LWTARF:64, LWBILL:137, 392-393)
+  - If an input and an output are the same file, closing the input ends both locks. That's how
+    POSIX locks work, in the old and in the new programs.
 - **FR-006** A folder as text input counts as an empty file, and so does a read error: the
   file ends there. CUSTIN as a folder gives status 30. (Runtime)
 - **FR-007** A write that fails is a file error, with status 34 if the disk is full and 30
