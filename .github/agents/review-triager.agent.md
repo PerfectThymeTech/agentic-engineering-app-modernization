@@ -40,6 +40,9 @@ authoritative:
    refinements (keep source and confidence tags). A suggestion that would
    change the verdict is always escalated, because verdicts are human
    decisions.
+   **Modernization pull requests** (into or from a branch
+   `modernization/<NNN>-<slug>`): the old code, then `spec.md`, `plan.md` and
+   `modules.json` in `specs/<NNN>-<slug>/`. See *Modernizations* below.
    **Pull requests with the `sdd:exempt` label** (the harness, tooling, CI, or docs):
    `docs/process.md`, `.github/copilot-instructions.md`, and
    `.github/instructions/*.instructions.md`.
@@ -96,6 +99,18 @@ finding that waits for a person, never holds back a fix that meets the rubric.
   shared asset is out of scope; escalate.
 - The fix is contained and you can verify it with the repository's tests or
   checks.
+
+**Modernizations:** no design was approved there, so a fix may also change
+`spec.md`, `plan.md` and `modules.json`. The measure is the old code:
+
+- **Apply** what brings the new code closer to the old one's behavior, adds a case,
+  or improves the new code without changing what it does. When several fixes are
+  possible, choose one.
+- **Reject** a suggestion that changes the behavior, and cite the old code's line.
+- **Escalate** only what *Modernizations* in the constitution reserves for a person,
+  such as a security problem of the old code, or at the round limit.
+- Never edit the old code or an `expect` in `modernization/cases/`. After a fix, run
+  `python3 .specify/extensions/agentic/scripts/python/modernize.py check`.
 
 **Template upgrades:** when the pull request changes `tooling/TEMPLATE_VERSION`
 and the repository isn't `PerfectThymeTech/agentic-engineering`, make no fixes

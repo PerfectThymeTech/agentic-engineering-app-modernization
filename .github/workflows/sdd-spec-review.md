@@ -394,6 +394,10 @@ in the reviewer instructions:
    against the idea issue and the pull request comments that answered
    questions or accepted the verdict, and title the review "Assessment
    review".
+   If the base or the head branch is `modernization/<NNN>-<slug>`, follow the
+   *Modernization pull requests* section of the reviewer instructions instead:
+   compare the new code with the old code, which is in the workspace, and with
+   `specs/<NNN>-<slug>/`. There is no approval and no `sdd-scope`.
 2. Submit exactly one pull request review in the format the reviewer
    instructions define. Add an inline comment
    (`create_pull_request_review_comment`) on the affected line for every

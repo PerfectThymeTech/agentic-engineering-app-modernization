@@ -155,7 +155,7 @@ jobs:
           expect speckit-tasks "Agentic SDD: ledger update"
           expect speckit-tasks "nothing waits for answers about the old task"
           expect speckit-git-feature "issue-linked numbering"
-          for s in speckit-agentic-start speckit-agentic-status speckit-agentic-pr speckit-agentic-context speckit-agentic-assess \
+          for s in speckit-agentic-start speckit-agentic-status speckit-agentic-pr speckit-agentic-context speckit-agentic-assess speckit-agentic-modernize \
                    speckit-github-taskstoissues speckit-assess-intake speckit-assess-research speckit-assess-define \
                    speckit-assess-shape speckit-assess-decide; do
             test -f "$skills/$s/SKILL.md" || { echo "::error::missing skill $s"; exit 1; }
@@ -210,6 +210,13 @@ jobs:
           python3 "$g" check --feature-dir "$adir"
           if python3 "$g" check --feature-dir "$adir" --require merge; then echo "::error::assessment merge check should fail"; exit 1; fi
           rm -rf "$adir"
+          mdir=specs/998-smoke-test
+          python3 "$g" init --feature-dir "$mdir" --kind modernize
+          python3 "$g" phase --feature-dir "$mdir" | grep -q '"label": "modernize:understand"'
+          python3 "$g" check --feature-dir "$mdir"
+          if python3 "$g" check --feature-dir "$mdir" --require step; then echo "::error::unfinished step should fail"; exit 1; fi
+          python3 .specify/extensions/agentic/scripts/python/modernize.py --help >/dev/null
+          rm -rf "$mdir"
           rmdir --ignore-fail-on-non-empty .specify/assessments 2>/dev/null || true
 
       - name: Drop metadata-only changes

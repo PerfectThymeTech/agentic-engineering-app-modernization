@@ -60,6 +60,11 @@ that the script refreshes, do not modify files, commit, or push.
    its URL, draft state, review state, and failing checks.
 5. Recommend exactly one next step, based on the phase:
 
+   For a modernization's ledger (`kind: modernize`), the next step is
+   `/speckit-agentic-modernize <issue>` in the phases `understand` and
+   `translate`, or to answer its open questions. In the phase `review`, a person
+   reviews and merges its pull request into the default branch. For a feature:
+
    | Phase | Next step |
    | --- | --- |
    | `specify` | `__SPECKIT_COMMAND_AGENTIC_START__ <issue>` |

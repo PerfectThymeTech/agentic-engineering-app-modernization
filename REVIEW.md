@@ -124,6 +124,16 @@ say which ones count, for every person and agent that checks them:
   waits for it anyway. That's also true if the ledger records it as `pending`.
   If this change makes a check fail, you may say so in a note.
 
+### Modernizations
+
+A pull request into or from a branch `modernization/<NNN>-<slug>` follows
+*Modernizations* in the constitution: no clarify round, no approval and no
+convergence, so don't ask for them. `SDD gates` checks that the branch belongs to an
+issue that a person opened for it. The old code is the reference. A difference in
+behavior that no person decided is BLOCKING, and so is a question that the
+constitution reserves for a person and that an agent settled itself. What a module
+leaves for a later one is no finding.
+
 ### Evidence by scope
 
 Compare the issue, `sdd-scope`, plan, ledger and full diff, including

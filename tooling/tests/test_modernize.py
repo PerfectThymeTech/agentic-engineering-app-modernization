@@ -185,7 +185,7 @@ class Repository(unittest.TestCase):
     def record(self, only=""):
         """Keep the results that the cases already have, as in a repository."""
         self.write("modernization/cases/calc.json", self.cases)
-        with redirect_stdout(StringIO()):
+        with redirect_stdout(StringIO()) as self.said:
             problems = modernize.record(self.root, modernize.load_config(self.root), modernize.load_cases(self.root), only)
         self.cases = json.loads((self.root / "modernization/cases/calc.json").read_text(encoding="utf-8"))
         return problems
@@ -204,7 +204,8 @@ class ComparisonTest(Repository):
     def test_the_same_behavior_passes_and_the_summary_says_what_was_checked(self):
         passed, text = self.check()
         self.assertTrue(passed, text)
-        for line in ("Modules ported: 1 of 1.", "the old code has to confirm: 2 of 2.", "the new code has to pass: 2 of 2.",
+        for line in ("Modules ported: 1 of 1.", "the old code has to confirm: 2 of 2. In 0 of them, it ends with an error.",
+                     "the new code has to pass: 2 of 2. Per module: `calc` 2.",
                      "Old code that the cases reach: lines 5 of 5 (100.0%), branches 2 of 2 (100.0%).",
                      "New code that the tests run: lines 7 of 7 (100.0%), branches 4 of 4 (100.0%).",
                      "No `[target] lint`"):
@@ -248,6 +249,13 @@ class ComparisonTest(Repository):
         passed, text = self.check()
         self.assertTrue(passed, text)
         self.assertIn("The comparison with the old code has ended", text)
+        # From now on, the cases describe the new code. Before that, recording it would make every mistake right.
+        self.write("app/src/calc.py", NEW.replace("full", "normal"))
+        self.assertIn("calc/small (new code): stdout differs:", self.check()[1])
+        with patch.object(modernize, "repository", return_value=self.root), redirect_stdout(StringIO()) as out:
+            self.assertEqual(modernize.main(["record", "--main", "main~1"]), 1)
+            self.assertEqual(modernize.main(["record", "--main", "main"]), 0)
+        self.assertIn("Recorded 1 result(s) of the new code.", out.getvalue())
 
     def test_what_is_left_out_fails_or_is_in_the_summary(self):
         for side, key, fails, text in (
@@ -290,6 +298,17 @@ class ComparisonTest(Repository):
         passed, text = self.check()
         self.assertTrue(passed, text)
         self.assertIn("in modules that aren't done: 2.", text)
+
+    def test_old_files_without_code_are_named_once(self):
+        self.write("legacy/rates.h", "extern int rate;\n")
+        self.plan["modules"][0]["source"].append("legacy/rates.h")
+        self.assertIn("legacy/rates.h isn't in the coverage report of the old code", self.check()[1])
+        self.config["source"]["coverage"]["without_code"] = ["legacy/**/*.h"]
+        passed, text = self.check()
+        self.assertTrue(passed, text)
+        self.assertIn("Without code that runs: `legacy/**/*.h`.", text)
+        self.config["source"]["coverage"]["without_code"] = ["legacy/*"]
+        self.assertIn("legacy/calc.py is listed in `without_code` of [source.coverage], but it has code", self.check()[1])
 
     def test_old_code_that_no_tool_can_measure_is_called_not_measured(self):
         self.config["source"]["coverage"] = {"not_measured": "No tool knows this dialect."}
@@ -423,6 +442,14 @@ class RecordTest(Repository):
         self.assertEqual(self.record(), [])
         self.assertEqual(self.cases[0]["expect"]["stderr"], f"careful{os.linesep}")
         self.assertNotIn("error output that isn't compared", self.check()[1])
+
+    def test_a_result_that_looks_like_a_crash_is_pointed_out(self):
+        self.assertNotIn("ended with an error", self.said.getvalue())
+        self.use("import sys\nprint('reading')\nopen('rates.txt')\n")
+        self.assertEqual(self.record(), [])
+        self.assertIn("1 of them ended with an error. Is that what the program does", self.said.getvalue())
+        self.assertRegex(self.said.getvalue(), r"calc/small: exit code 1\. FileNotFoundError: .*rates\.txt")
+        self.assertIn("confirm: 1 of 1. In 1 of them, it ends with an error.", self.check()[1])
 
     def test_line_endings_of_another_system_need_a_rule(self):
         ending = self.cases[0]["expect"]["stdout"][len("full 5"):]
