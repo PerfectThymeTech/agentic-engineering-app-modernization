@@ -7,22 +7,26 @@ whose flat ``key: value`` front matter records the state of each human-gated
 step. Agents update it through this script, and CI calls ``check`` to enforce
 the process deterministically before merge.
 
-Two ledger kinds exist. ``sdd`` (the default, and implied when ``kind`` is
-absent) tracks a feature; ``assess`` tracks an idea assessment.
+Three ledger kinds exist. ``sdd`` (the default, and implied when ``kind`` is
+absent) tracks a feature; ``assess`` tracks an idea assessment; ``modernize``
+tracks a modernization, which has no approval. Its modules and their state are in
+``modules.json`` (modernize.py). ``SDD gates`` accepts that kind only on the
+modernization branch of a verified issue (tooling/ci/modernization.py).
 
 Usage:
-  gates.py init     --feature-dir DIR [--issue N] [--kind sdd|assess]
+  gates.py init     --feature-dir DIR [--issue N] [--kind sdd|assess|modernize]
   gates.py get      --feature-dir DIR [KEY]
   gates.py set      --feature-dir DIR KEY=VALUE [KEY=VALUE ...]
   gates.py log      --feature-dir DIR MESSAGE
   gates.py phase    --feature-dir DIR
   gates.py status   --feature-dir DIR [--format markdown|json]
-  gates.py check    --feature-dir DIR [--require any|merge] [--through STAGE]
+  gates.py check    --feature-dir DIR [--require any|step|merge] [--through STAGE]
   gates.py progress --feature-dir DIR [--format text|json]
   gates.py converge-limit --feature-dir DIR
   gates.py budget   [--feature-dir DIR] [--reserve MIN] [--format text|json|hook]
 
-``progress`` counts the tasks in ``tasks.md`` and names the next open task and
+``check --require step`` is for a modernization's pull request with one step: the
+understanding of the old code, or one module. ``progress`` counts the tasks in ``tasks.md`` and names the next open task and
 the ``##`` section (phase) that holds it. ``budget`` reports the minutes left in a
 Copilot cloud agent session on GitHub Actions. ``copilot-setup-steps.yml`` records the
 session start in SDD_SESSION_START (epoch seconds) and, for hooks that don't
@@ -149,6 +153,31 @@ SCHEMAS = {
         },
         "template": "assess-gates-template.md",
         "name_key": "assessment",
+    },
+    "modernize": {
+        "allowed": {
+            "awaiting": {"human", "agent", "none"},
+            "understand": {"pending", "in-progress", "done"},
+            "step_state": {"in-progress", "done"},
+        },
+        "ints": set(),
+        "defaults": {
+            "kind": "modernize",
+            "modernization": "",
+            "issue": "none",
+            "awaiting": "agent",
+            "understand": "pending",
+            "step": "understand",
+            "step_state": "in-progress",
+            "updated": "",
+        },
+        "labels": {
+            "understand": "modernize:understand",
+            "translate": "modernize:translate",
+            "review": "modernize:review",
+        },
+        "template": "modernize-gates-template.md",
+        "name_key": "modernization",
     },
 }
 
@@ -1304,7 +1333,47 @@ def _stages_done(data: dict[str, str]) -> bool:
             and data.get("decide") == "done")
 
 
+def module_plan(feature_dir: Path) -> tuple[dict, list[str]]:
+    """A modernization's modules.json, and what is wrong with it."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import modernize  # next to this script
+
+    try:
+        return modernize.load_modules(feature_dir), []
+    except modernize.Invalid as error:
+        return {"modules": []}, error.problems
+
+
+def modules_in(plan: dict, *states: str) -> list[str]:
+    return [module["name"] for module in plan["modules"] if module["status"] in states]
+
+
+def _modernize_problems(feature_dir: Path, data: dict[str, str], require: str) -> list[str]:
+    """What keeps one step from going into the modernization branch (`step`), or the whole result from going into the
+    default branch (`merge`)."""
+    understood = data.get("understand") == "done"
+    plan, problems = module_plan(feature_dir) if understood else ({"modules": []}, [])
+    if understood and not _regular_text(feature_dir / "spec.md").strip():
+        problems.append("spec.md is missing: it describes what the old code does")
+    if require == "any":
+        return problems
+    if not understood:
+        problems.append(f"stage `understand` is `{data.get('understand')}` (needs `done`)")
+    if data.get("step_state") != "done":
+        problems.append(f"step `{data.get('step')}` is `{data.get('step_state')}` (needs `done`)")
+    if data.get("step") != "understand" and data.get("step") not in modules_in(plan, "done", "blocked"):
+        problems.append(f"step `{data.get('step')}` names no module that is `done` or `blocked` in modules.json")
+    if require == "merge" and (left := modules_in(plan, "pending", "blocked")):
+        problems.append(f"{len(left)} module(s) aren't ported: {', '.join(left[:10])}")
+    return problems
+
+
 def compute_phase(feature_dir: Path, data: dict[str, str]) -> str:
+    if kind_of(data) == "modernize":
+        if data.get("understand") != "done":
+            return "understand"
+        plan, problems = module_plan(feature_dir)
+        return "translate" if problems or modules_in(plan, "pending", "blocked") else "review"
     if kind_of(data) == "assess":
         if not _stages_done(data):
             return "running"
@@ -1362,9 +1431,11 @@ def _assess_merge_problems(feature_dir: Path, data: dict[str, str]) -> list[str]
     return problems
 
 
-def merge_problems(feature_dir: Path, data: dict[str, str]) -> list[str]:
+def merge_problems(feature_dir: Path, data: dict[str, str], require: str = "merge") -> list[str]:
     if kind_of(data) == "assess":
         problems = _assess_merge_problems(feature_dir, data)
+    elif kind_of(data) == "modernize":
+        problems = _modernize_problems(feature_dir, data, require)
     else:
         problems = []
         expectations = {
@@ -1563,6 +1634,17 @@ def render_status(feature_dir: Path, data: dict[str, str], body: str = "") -> st
             ("Verdict", data.get("verdict"), f"{data.get('clarify_rounds')} clarification round(s)"),
             ("Human approval of the verdict", data.get("approval"), _approver(data)),
         ]
+    elif kind == "modernize":
+        title = "Modernization"
+        plan, _ = module_plan(feature_dir)
+        ported, blocked = len(modules_in(plan, "done")), modules_in(plan, "blocked")
+        rows = [
+            ("Understand the old code", data.get("understand"), "spec.md, modules.json"),
+            ("Port the modules", "done" if plan["modules"] and ported == len(plan["modules"]) else
+             "in-progress" if ported or data.get("understand") == "done" else "pending",
+             f"{ported}/{len(plan['modules'])} modules" + (f"; blocked: {', '.join(blocked)}" if blocked else "")),
+            ("Current step", data.get("step_state"), f"`{data.get('step')}`"),
+        ]
     else:
         title = "Feature"
         rows = [
@@ -1593,13 +1675,14 @@ def render_status(feature_dir: Path, data: dict[str, str], body: str = "") -> st
         out.append(f"| **Evidence** | {decision['track']} — {decision['reason']}; {gaps} | |")
     open_q = _open_questions(feature_dir)
     if open_q:
-        directory = f"specs/{feature_dir.name}" if kind == "sdd" else feature_dir.as_posix()
+        directory = feature_dir.as_posix() if kind == "assess" else f"specs/{feature_dir.name}"
         out += ["", f"❓ **{open_q} open question(s)** in `{directory}/questions.md` — "
                 "answer them in a PR comment that starts with `@copilot`."]
-    paused = paused_entry(data, body) if kind == "sdd" else ""
+    paused = paused_entry(data, body) if kind != "assess" else ""
     if paused:
+        command = "/speckit-agentic-modernize" if kind == "modernize" else "/speckit-agentic-start"
         out += ["", f"⏸️ **Paused** {paused[len('paused'):].strip().rstrip('.')}. To continue, comment "
-                "`@copilot continue` on the pull request (or run `/speckit-agentic-start` in a live session)."]
+                f"`@copilot continue` on the pull request (or run `{command}` in a live session)."]
     return "\n".join(out)
 
 
@@ -1748,6 +1831,10 @@ def cmd_status(args: argparse.Namespace) -> int:
             payload["tasks_done"], payload["tasks_total"] = progress["done"], progress["total"]
             payload["paused"] = paused_entry(data, body)
             payload["evidence"] = evidence(feature_dir, data, body)
+        elif payload["kind"] == "modernize":
+            plan, _ = module_plan(feature_dir)
+            payload["tasks_done"], payload["tasks_total"] = len(modules_in(plan, "done")), len(plan["modules"])
+            payload["paused"] = paused_entry(data, body)
         print(json.dumps(payload, indent=2))
     else:
         print(render_status(feature_dir, data, body))
@@ -1845,8 +1932,12 @@ def cmd_check(args: argparse.Namespace) -> int:
         problems.extend(f"missing evidence: {item}" for item in result["missing"])
         if "scope" in result["missing"] or result.get("reopen"):
             problems.extend(result["problems"])
-    if args.require == "merge":
-        problems += merge_problems(feature_dir, data)
+    if args.require == "step" and kind_of(data) != "modernize":
+        problems.append("only a modernization has steps")
+    elif args.require != "any":
+        problems += merge_problems(feature_dir, data, args.require)
+    elif kind_of(data) == "modernize":
+        problems += _modernize_problems(feature_dir, data, "any")
     if problems:
         print(f"FAIL {feature_dir.as_posix()}:")
         for p in problems:
@@ -1877,7 +1968,7 @@ def main(argv: list[str] | None = None) -> int:
     add("phase", cmd_phase)
     add("status", cmd_status).add_argument("--format", choices=["markdown", "json"], default="markdown")
     check = add("check", cmd_check)
-    check.add_argument("--require", choices=["any", "merge"], default="any")
+    check.add_argument("--require", choices=["any", "step", "merge"], default="any")
     check.add_argument("--through", choices=STAGES, default="")
     add("progress", cmd_progress).add_argument("--format", choices=["text", "json"], default="text")
     add("converge-limit", cmd_converge_limit)

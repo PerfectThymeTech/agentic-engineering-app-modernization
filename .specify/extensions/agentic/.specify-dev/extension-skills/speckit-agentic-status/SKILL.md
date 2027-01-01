@@ -6,7 +6,7 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: PerfectThymeTech/agentic-engineering
   source: extension:agentic
-  version: 1.4.0
+  version: 1.5.0
 ---
 
 # Agentic Status Skill
@@ -65,6 +65,11 @@ that the script refreshes, do not modify files, commit, or push.
    or `gh pr view --json url,isDraft,reviewDecision,statusCheckRollup`), show
    its URL, draft state, review state, and failing checks.
 5. Recommend exactly one next step, based on the phase:
+
+   For a modernization's ledger (`kind: modernize`), the next step is
+   `/speckit-agentic-modernize <issue>` in the phases `understand` and
+   `translate`, or to answer its open questions. In the phase `review`, a person
+   reviews and merges its pull request into the default branch. For a feature:
 
    | Phase | Next step |
    | --- | --- |

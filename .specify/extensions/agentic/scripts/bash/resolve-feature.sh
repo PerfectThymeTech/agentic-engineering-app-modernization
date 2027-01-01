@@ -158,7 +158,9 @@ if [ "$HOOK" = true ]; then
             summary="$summary; waiting on human answers in $FEATURE_DIR/questions.md"
         fi
     fi
-    echo "$summary. Run /speckit-agentic-status for details or /speckit-agentic-start to continue."
+    resume=start
+    if grep -qE '^kind:[[:space:]]*modernize' "$FEATURE_DIR/gates.md" 2>/dev/null; then resume=modernize; fi
+    echo "$summary. Run /speckit-agentic-status for details or /speckit-agentic-$resume to continue."
     exit 0
 fi
 
