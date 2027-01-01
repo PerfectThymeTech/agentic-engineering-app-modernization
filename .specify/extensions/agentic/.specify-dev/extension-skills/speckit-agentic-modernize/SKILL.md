@@ -63,7 +63,8 @@ In this command:
 
 ### 1. Find your place
 
-1. Read the issue: *Old code*, *Target language* and *Constraints*.
+1. Read the issue: *Old code*, *Target language*, *Constraints* and *Used outside of this
+   repository*.
 2. Locally, run `modernization.py start --issue <N> --local`. It checks the
    issue, creates the branch if needed, and names it. Then fetch, and create
    your step's branch from it:
@@ -209,23 +210,42 @@ run the failed check again with `gh run rerun <run ID>`.
 `modernize.py check`, push, and run `finish` again. The last pull request's checks and
 reviews cover it.
 
-Then stop. **Only a person merges it.** Tell them what to look at: the accepted
-gaps, the intended differences, what wasn't ported, and the drivers.
+Then stop. **Only a person merges it.** Tell them what to look at: what you settled by
+rule, the accepted gaps, the intended differences, what wasn't ported, and the drivers.
 
 ## Ask a person
 
 Ask only when one of these is true. Settle everything else yourself and log it with
 `gates.py log "agent decision: <choice> — <reason>"`.
 
-- The old code contradicts its tests, or a written rule about what the application
-  must do. Only a rule that affects results counts, not every outdated comment.
-- Some behavior can't be tested, or the old code can't run here.
-- No tool can measure the old code, or the branches of either side.
-- A dependency has no equivalent in the target language.
-- The new code would behave differently, or would keep a security or privacy problem
-  of the old code.
+- A calculation, a business rule or another result for **valid, ordinary input** is in
+  doubt, for example because the old code contradicts its tests or a written rule. An
+  outdated comment that affects no result doesn't count.
+- A documented message, return code or file layout would change.
+- A security or privacy problem of the old code would stay.
+- A dependency has no equivalent in the target language, or the old code can't run here.
+- The new code would behave differently, or something can't be tested or measured, and
+  none of the four rules certainly applies.
 
-**Ask once, not every time.** Set each module that waits for an answer to `blocked` with
+**Four rules settle rare technical cases** (*Modernizations* in the constitution). If you
+aren't sure that one applies, ask.
+
+| Rule | When | The new code |
+| --- | --- | --- |
+| `kept-data` | The old code loses, mixes up or hides data for a technical reason: a damaged file, a failed read or write, a lock, a pipe, or a byte value that it uses as its own mark | Keeps the data apart, and reports the failure like its other errors |
+| `beyond-a-field` | The code and a document disagree only about values that don't fit into their field | Does what the old code does |
+| `undefined-result` | The old result depends on chance, for example on accidental memory | Has a result of its own |
+| `unused-feature` | No code, document, script or test in the repository, and nothing in the issue, uses a feature of the old runtime or platform | Doesn't have it |
+
+Record each use, so that the last pull request lists it:
+
+- **`kept-data`:** add a case with `"decision": {"rule": "kept-data", "reason": "<why>"}`, run
+  `modernize.py record --decided`, and read the result. The case doesn't count for the
+  coverage of the old code. What only such a case reaches goes under `not_reached`.
+- **The other rules, and what no case can show:** add `[[settled]]` to `modernization.toml`,
+  with the `rule`, `where` and the `reason`. This changes nothing in the check.
+
+**Ask once, not every time.** An answer also covers other causes of the same harm. Set each module that waits for an answer to `blocked` with
 the `question`, finish the step, and go on with the next module. `modernize.py next` says
 `ask` when nothing else is left. Then ask everything in one round. In a live session, you
 can ask earlier and go on meanwhile: an open question in `questions.md` holds back only the
