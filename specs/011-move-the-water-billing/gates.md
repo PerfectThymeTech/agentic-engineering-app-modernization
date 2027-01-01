@@ -5,7 +5,7 @@ issue: 11
 awaiting: agent
 understand: done
 step: summary
-step_state: in-progress
+step_state: done
 updated: 2027-01-01
 ---
 
@@ -57,3 +57,4 @@ anywhere else.
 - 2027-01-01 — finished dates: the date utility gives the same results as the old program in 361 cases and differs on purpose in 1, all new code is tested, and the review passed
 - 2027-01-01 — ported the billing summary: 348 cases give the same results as the old program, and 1 differs on purpose (question 3)
 - 2027-01-01 — fixed after the review of 10c8311: input files are closed before the last block of the output is written, in lwsumm and lwdatx
+- 2027-01-01 — finished summary: the billing summary gives the same results as the old program in 348 cases and differs on purpose in 1, all new code is tested, and the review passed
