@@ -419,12 +419,22 @@ class ComparisonTest(Repository):
             self.assertIn("change `legacy/calc.py`", self.check()[1])
         with patch.dict(self.config["source"], {"setup": [rewrite.format("legacy/calc.py")]}):
             self.write_config()
-            for command in (["check", "--setup"], ["record"], ["setup"]):
+            # The first one changes the old code, and the others find it changed.
+            for command, text in ((["check", "--setup"], "the setup of [source] changes `legacy/calc.py`"),
+                                  (["record"], "`legacy/calc.py` isn't what was committed"),
+                                  (["setup"], "`legacy/calc.py` isn't what was committed")):
                 with self.subTest(command=command), patch.object(modernize, "repository", return_value=self.root), \
                         redirect_stdout(StringIO()) as out, patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
                     self.assertEqual(modernize.main(command + (["--main", "main"] if command != ["setup"] else [])), 1)
-                self.assertIn("`legacy/calc.py` isn't what was committed", out.getvalue())
+                self.assertIn(text, out.getvalue())
         self.git("checkout", "-q", "legacy")
+        with patch.dict(self.config["target"], {"setup": [rewrite.format("app/src/calc.py")]}):
+            self.write_config()
+            with patch.object(modernize, "repository", return_value=self.root), redirect_stdout(StringIO()) as out, \
+                    patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+                self.assertEqual(modernize.main(["check", "--setup", "--main", "main"]), 1)
+            self.assertIn("the setup of [target] changes `app/src/calc.py`", out.getvalue())
+        self.git("checkout", "-q", "app")
         # The same for what is measured, and for the drivers of both sides.
         with patch.dict(self.config["target"], {"build": [rewrite.format("app/src/calc.py")]}):
             self.assertIn("change `app/src/calc.py`", self.check()[1])

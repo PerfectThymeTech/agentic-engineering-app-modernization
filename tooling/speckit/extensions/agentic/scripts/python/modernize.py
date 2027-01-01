@@ -38,6 +38,7 @@ from __future__ import annotations
 import argparse
 import base64
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -1025,7 +1026,18 @@ def execute(commands: list[str], root: Path, what: str) -> list[str]:
 
 
 def setup(root: Path, config: dict, side: str) -> list[str]:
-    return execute(config.get(side, {}).get("setup", []), root, f"the setup of [{side}]")
+    """It works on the machine, in the checkout. So it may not change what is checked afterwards."""
+    commands = config.get(side, {}).get("setup", [])
+    if not commands:
+        return []
+
+    def contents() -> dict[str, bytes]:
+        return {file: hashlib.sha256((root / file).read_bytes()).digest() for file in known_files(root)}
+
+    before = contents()
+    failed, after = execute(commands, root, f"the setup of [{side}]"), contents()
+    return failed + [f"the setup of [{side}] changes `{file}`. It may only install tools"
+                     for file in sorted(before) if after.get(file) != before[file]]
 
 
 @contextmanager

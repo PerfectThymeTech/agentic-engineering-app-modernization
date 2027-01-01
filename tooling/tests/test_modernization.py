@@ -502,9 +502,10 @@ class GateTest(WithHub):
         self.write(f"{DIRECTORY}/questions.md", "---\nstatus: open\n---\n## Q1: Rate\n")
         self.refuses("questions.md still has open questions")
         # The ledger says that the agent is next, but the question decides whether a person hears about it.
-        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.root.parent / "out.txt")}):
+        output = self.root / ".git/output"
+        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
             self.judge(IS_DRAFT="true")
-        said = Path(self.root.parent / "out.txt").read_text(encoding="utf-8")
+        said = output.read_text(encoding="utf-8")
         self.assertIn("needs_input=true\nawaiting_human=true\n", said)
 
 
