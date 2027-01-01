@@ -2,12 +2,13 @@
 //!
 //! The rules come from GnuCOBOL, which ran these programs before. Operators know its file statuses.
 
+use crate::fields::array;
 use crate::system::{close_file, lock};
 use std::env;
 use std::ffi::OsString;
 use std::fmt;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, ErrorKind, IsTerminal, Seek, Write};
+use std::io::{self, BufRead, BufReader, ErrorKind, IsTerminal, Read, Seek, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 
@@ -16,8 +17,10 @@ use std::path::PathBuf;
 pub struct Status(u8);
 
 impl Status {
+    pub const INCOMPLETE_RECORD: Self = Self(4);
     pub const LINE_TOO_LONG: Self = Self(6);
     pub const CONTROL_CHARACTER_READ: Self = Self(9);
+    pub const END_OF_FILE: Self = Self(10);
     pub const OTHER_ERROR: Self = Self(30);
     pub const DISK_FULL: Self = Self(34);
     pub const NOT_FOUND: Self = Self(35);
@@ -273,6 +276,70 @@ impl TextWriter {
 impl Drop for TextWriter {
     fn drop(&mut self) {
         let _ = self.write_block();
+    }
+}
+
+/// A file that is read record by record.
+pub struct RecordReader<const LENGTH: usize> {
+    file: &'static str,
+    input: File,
+}
+
+impl<const LENGTH: usize> RecordReader<LENGTH> {
+    /// Opens a file of records that have `LENGTH` bytes and nothing between them.
+    pub fn open(file: &'static str) -> Result<Self, FileError> {
+        let input = open(file, false)?;
+        Ok(Self { file, input })
+    }
+
+    /// The next record, or nothing at the end of the file. A file that ends in the middle of a record is an error.
+    pub fn read(&mut self) -> Result<Option<[u8; LENGTH]>, FileError> {
+        let mut record = Vec::with_capacity(LENGTH);
+        let mut next = (&self.input).take(LENGTH as u64);
+        let status = match next.read_to_end(&mut record) {
+            Ok(0) => return Ok(None),
+            Ok(length) if length == LENGTH => return Ok(Some(array(&record))),
+            Ok(_) => Status::INCOMPLETE_RECORD,
+            Err(_) => Status::OTHER_ERROR,
+        };
+        Err(FileError {
+            file: self.file,
+            status,
+        })
+    }
+}
+
+/// A file that is written record by record.
+pub struct RecordWriter {
+    file: &'static str,
+    output: File,
+}
+
+impl RecordWriter {
+    /// Opens a file of records and empties it.
+    pub fn create(file: &'static str) -> Result<Self, FileError> {
+        let output = open(file, true)?;
+        Ok(Self { file, output })
+    }
+
+    /// Writes a record. If only a part of it fits, that's an error. The rest isn't tried again.
+    pub fn write(&mut self, record: &[u8]) -> Result<(), FileError> {
+        let status = match self.output.write(record) {
+            Ok(length) if length == record.len() => return Ok(()),
+            Ok(_) => Status::OTHER_ERROR,
+            Err(error) => Status::of_write(&error),
+        };
+        let file = self.file;
+        Err(FileError { file, status })
+    }
+
+    /// Closes the file. An error here means that some records aren't there.
+    pub fn close(self) -> Result<(), FileError> {
+        let file = self.file;
+        close_file(self.output).map_err(|error| FileError {
+            file,
+            status: Status::of_write(&error),
+        })
     }
 }
 

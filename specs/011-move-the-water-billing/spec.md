@@ -71,9 +71,9 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
 - **FR-006** A folder as text input counts as an empty file, and so does a read error: the
   file ends there. CUSTIN as a folder gives status 30. (Runtime)
 - **FR-007** A write that fails is a file error, with status 34 if the disk is full and 30
-  for most other reasons. CUSTOUT is written record by record. Text output is written in
-  blocks of 4,096 bytes, so an error shows up with the line that goes past a block.
-  (Runtime)
+  for most other reasons. CUSTOUT is written record by record, and a record of which only a
+  part fits gives status 30. Text output is written in blocks of 4,096 bytes, so an error
+  shows up with the line that goes past a block. (Runtime)
   - A terminal gets each line at once.
   - If the output is a pipe that nobody reads any more, the program ends by the signal
     `SIGPIPE`, like most programs in a pipeline. This also goes for messages. If whoever
@@ -392,8 +392,8 @@ This was checked with random files, many of them damaged:
 
 | Program | Runs | Different | Different after the new code had got the bytes next to that table in Ubuntu's library |
 | --- | --- | --- | --- |
-| `lwsumm` | 10,000 | 29 | 0 |
-| `lwbill` | 12,000 | 15 | 0 |
+| `lwsumm` | 13,000 | 37 | 0 |
+| `lwbill` | 24,000 | 23 | 0 |
 
 ## Where the new programs keep data apart
 

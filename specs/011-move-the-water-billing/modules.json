@@ -58,7 +58,7 @@
         "water-billing/src/bin/lwbill.rs"
       ],
       "depends_on": ["dates", "summary"],
-      "status": "pending"
+      "status": "done"
     }
   ],
   "not_ported": [
@@ -84,6 +84,16 @@
     }
   ],
   "not_reached": [
+    {
+      "path": "samples/cobol-water-billing/src/LWBILL.cob",
+      "lines": "364, 367",
+      "reason": "This is the end of a SEARCH that finds nothing. Every code that the programs give to an exception is in the table of copy/LWMSGS.cpy, so the SEARCH always finds one."
+    },
+    {
+      "path": "samples/cobol-water-billing/src/LWTARF.cob",
+      "lines": "77, 90",
+      "reason": "The cases run these lines with both results of every condition. What is left is a branch that only cobc's C code has: before it compares, it asks whether the second number is below 0. That is the limit of 20 or the number of tariffs, and both have no sign."
+    },
     {
       "path": "samples/cobol-water-billing/src/LWDATE.cob",
       "lines": "111, 162-163",
