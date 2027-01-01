@@ -1,0 +1,6 @@
+# The tests compare files byte for byte, so Git must not change their data.
+*.cob    text eol=lf
+*.cpy    text eol=lf
+Makefile text eol=lf
+tests/cases/** -text
+*.dat    binary
