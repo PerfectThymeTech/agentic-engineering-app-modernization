@@ -43,7 +43,7 @@ class Hub:
         self.comments = {"5": {"html_url": DECISION, "user": {"login": "owner", "type": "User"}}}
         self.pulls, self.checks, self.writes, self.branches, self.started = {}, {}, [], [BRANCH], []
         self.behind, self.files, self.copilot, self.variables = 0, {}, [], {}
-        self.folders = {"legacy"}
+        self.folders, self.tip = {"legacy"}, "b" * 40
 
     def missing(self, path):
         return subprocess.CalledProcessError(1, ["gh", "api", path], stderr="HTTP 404")
@@ -73,7 +73,11 @@ class Hub:
             base = re.search(r"base=([^&]+)", path)[1].replace("%2F", "/")
             return [pr for pr in self.pulls.values() if pr["base"]["ref"] == base and pr["state"] == "open"]
         if path in ("git/matching-refs/heads/modernization/012-", "git/matching-refs/heads/modernization/"):
-            return [{"ref": f"refs/heads/{branch}"} for branch in self.branches]
+            return [{"ref": f"refs/heads/{branch}", "object": {"sha": self.tip}} for branch in self.branches]
+        if path.endswith("/pulls"):
+            return []
+        if path == "issues/11":
+            raise self.missing(path)
         if path == "git/ref/heads/main":
             return {"object": {"sha": "a" * 40}}
         if match := re.fullmatch(r"contents/(.+)\?ref=main", path):
@@ -586,12 +590,16 @@ class MergeTest(WithHub):
         self.hub.pull(draft=True)
         ready = lambda: self.hub.wrote("graphql")
         for data, questions, reason in (({"step_state": "in-progress"}, "", "the step isn't finished"),
-                                        ({"step_state": "done", "awaiting": "human"}, "", "it waits for an answer"),
                                         ({"step_state": "done"}, "---\nstatus: open\n---\n", "it waits for an answer")):
             self.ledger("c" * 40, "tax ported", **data)
             self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = questions
             self.assertIn(reason, self.run_command("advance", "--number", "7")[1])
         self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = ""
+        self.ledger("c" * 40, "tax ported", step_state="done", awaiting="human")
+        with patch.object(auto_continue, "check_pr", return_value=("relay", "on")) as go:
+            self.run_command("advance", "--number", "7")
+        self.assertIn("`questions.md` has no open question", go.call_args.kwargs["problem"])
+        self.ledger("c" * 40, "tax ported", step_state="done")
         with patch.dict(self.hub.checks, {"Project checks": {"status": "in_progress", "conclusion": None}}):
             self.assertIn("`Project checks` is still running", self.run_command("advance", "--number", "7")[1])
         self.running = [{"path": auto_continue.AGENT_PATH, "id": 1, "created_at": "2026-12-10T10:00:00Z", "status": "in_progress"}]
@@ -641,12 +649,15 @@ class MergeTest(WithHub):
         with patch.object(auto_continue, "check_pr", return_value=("relay", "on")) as go:
             self.assertIn("#7: relay: on", self.run_command("watch")[1])
             self.assertEqual(go.call_args.kwargs["problem"], "")
-        for changed, labels, count in ((recent, [], 0), ("2026-12-10T10:00:00Z", [{"name": "sdd:needs-input"}], 0),
-                                       ("2026-12-10T10:00:00Z", [], 1), ("2026-12-10T10:00:00Z", [], 1)):
-            self.hub.pull(draft=True, updated_at=changed, labels=labels)
-            with patch.object(auto_continue, "check_pr", return_value=("skip", "no Copilot session has run on this branch")):
+        old = "2026-12-10T10:00:00Z"
+        for changed, escalated, commit, count in ((recent, False, "c", 0), (old, True, "c", 0), (old, False, "c", 1),
+                                                  (old, False, "c", 1), (old, False, "d", 2)):
+            self.hub.pull(draft=True, updated_at=changed)["head"]["sha"] = commit * 40
+            self.ledger(commit * 40, "cases", step_state="in-progress")
+            with patch.object(auto_continue, "check_pr", return_value=("skip", "no Copilot session has run on this branch")), \
+                    patch.object(modernization, "escalated", lambda repo, number: escalated):
                 self.assertEqual(self.run_command("watch")[0], 0)
-            self.assertEqual(len(self.hub.said()), count, (changed, labels))
+            self.assertEqual(len(self.hub.said()), count, (changed, escalated, commit))
         self.assertIn("doesn't go on by itself: skip: no Copilot session has run on this branch.", self.hub.said()[0]["body"])
         # It waits for the reviews: the sweep clears what a cancelled one left behind.
         self.hub.pull(updated_at=recent)
@@ -656,6 +667,13 @@ class MergeTest(WithHub):
         with patch.object(modernization, "advance", side_effect=ValueError("broken")):
             self.assertEqual(self.run_command("watch")[0], 0)
         self.assertIn("by itself: broken.", self.hub.said()[-1]["body"])
+        # A branch that somebody left behind doesn't hide the others, and neither does an event that isn't about a step.
+        self.hub.branches.insert(0, "modernization/011-gone")
+        self.hub.pull(updated_at=recent)
+        with patch.object(modernization, "advance", return_value="fine") as advance:
+            self.assertIn("#7: fine", self.run_command("watch")[1])
+            self.assertIn("#7: fine", self.run_command("advance", "--sha", "e" * 40)[1])
+            advance.assert_called_with(REPO, 7)
 
     def test_the_schedule_notices_that_no_step_is_open(self):
         self.hub.issue |= {"updated_at": "2026-12-10T10:00:00Z", "assignees": [{"login": "Copilot"}]}
@@ -669,6 +687,11 @@ class MergeTest(WithHub):
         self.hub.pulls.clear()
         self.assertIn("no step is open, although Copilot is assigned", self.run_command("watch")[1])
         self.assertIn("Add `modernize:ready` to #12", self.hub.said()[0]["body"])
+        self.run_command("watch")
+        self.assertEqual(len(self.hub.said()), 1)
+        self.hub.tip = "f" * 40
+        self.run_command("watch")
+        self.assertEqual(len(self.hub.said()), 2, "another step got lost")
 
     def test_nothing_stops_without_a_word(self):
         self.hub.pull()

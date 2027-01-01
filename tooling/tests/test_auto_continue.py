@@ -239,7 +239,7 @@ class CheckPrTest(unittest.TestCase):
           "head": {"ref": "copilot/x", "sha": "abc", "repo": {"full_name": "o/r"}}}
 
     def check(self, pr=None, gates=ledger_text(), runs=(run(7),), comments=(), token="pat",
-              files=("specs/042-x/gates.md",), live_pr=None, sender="owner", now=NOW, landed=(), problem=""):
+              files=("specs/042-x/gates.md",), live_pr=None, sender="owner", now=NOW, landed=(), problem="", questions=""):
         posted, notified = [], []
         pr = self.PR if pr is None else pr
 
@@ -266,6 +266,8 @@ class CheckPrTest(unittest.TestCase):
                 raise subprocess.CalledProcessError(1, args, stderr="gh: Not Found (HTTP 404)")
             if "/contents/specs/042-x/gates.md" in path and gates:
                 return gates
+            if "/contents/specs/042-x/questions.md" in path and questions:
+                return questions
             if "/contents/specs/042-x/tasks.md" in path:
                 return tasks_text(3, 20)
             if "/contents/" in path:
@@ -307,8 +309,10 @@ class CheckPrTest(unittest.TestCase):
                 self.assertIn("/speckit-agentic-modernize 42` and go on from the ledger. The step isn't finished, so solve "
                               "this first: The check `x` failed. Push", posted[0][0][-1])
                 self.assertEqual(self.check(pr=pr, gates=gates, files=(), runs=())[0][0], "skip")
+        # It waits for a person only as long as a question is open.
         waiting = done.replace("awaiting: agent", "awaiting: human")
-        self.assertEqual(self.check(pr=pr, gates=waiting, files=(), problem="x")[0], ("skip", "the ledger waits on `human`"))
+        for questions, action in (("---\nstatus: open\n---\n", "skip"), ("---\nstatus: answered\n---\n", "relay")):
+            self.assertEqual(self.check(pr=pr, gates=waiting, files=(), problem="x", questions=questions)[0][0], action)
         # The next session pushed nothing either.
         marker = self.check(pr=pr, gates=done, files=(), problem="x")[1][0][0][-1].removeprefix("body=")
         comment = {"user": {"type": "User", "login": "owner"}, "body": marker, "created_at": "2026-12-10T11:30:00Z"}
@@ -576,6 +580,11 @@ class StoppedNoticeTest(unittest.TestCase):
         self.assertIn("<!-- sdd-notify:continue-stopped key=cap-1 -->", posted[0])
         run([{"user": {"login": "github-actions[bot]"}, "created_at": "2026-12-10T12:00:00Z", "body": posted[0]}])
         self.assertEqual(len(posted), 1, "once per stop")
+        # A step of a modernization closes no issue, but the person who opened it has to know.
+        pr.update(body="Refs #12", base={"ref": "modernization/012-billing"})
+        run([])
+        self.assertTrue(posted[1].startswith("\U0001f514 @carol @bob:"), posted[1])
+        self.assertEqual(notify.issue_of(pr), "12")
 
 
 if __name__ == "__main__":

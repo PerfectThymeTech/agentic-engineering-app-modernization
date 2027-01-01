@@ -613,11 +613,14 @@ def step_of(repo: str, sha: str) -> int:
 
 
 def progress(repo: str, pr: dict, run: Run) -> str:
-    """What the ledger says about the step: `done`, `waits` for an answer, `working`, or `unlogged`. The first commit of a
-    session is empty, and its ledger still says that the previous step is done."""
+    """What the ledger says about the step: `done`, `waits` for an answer, `unasked` if it waits without a question,
+    `working`, or `unlogged`. The first commit of a session is empty, and its ledger still says that the previous step
+    is done."""
     ledger = auto_continue.read_ledger(repo, run.directory, pr["head"]["sha"])
-    if ledger["data"].get("awaiting") == "human" or ledger["questions_open"]:
+    if ledger["questions_open"]:
         return "waits"
+    if ledger["data"].get("awaiting") == "human":
+        return "unasked"
     if ledger["data"].get("step_state", "done") != "done":
         return "working"
     base = auto_continue.read_ledger(repo, run.directory, run.branch)
@@ -635,6 +638,9 @@ def advance(repo: str, number: int, idle: bool = False) -> str:
             return "nothing to do: it waits for an answer"
         if running(repo, pr["head"]["ref"]):
             return "waiting: Copilot still works on it"
+        if state == "unasked":
+            return repair(repo, pr, "The ledger waits for a person, but `questions.md` has no open question. Ask it there, "
+                          "or go on")
         if state == "unlogged":
             return repair(repo, pr, "Nothing new is in the ledger, so nobody can tell that this step is done. Do it, or log "
                           "what is done")
@@ -682,33 +688,50 @@ def repair(repo: str, pr: dict, problem: str) -> str:
     return f"waiting: {said}" if action == "skip" else said
 
 
+def escalated(repo: str, number: int) -> bool:
+    """Whether a review thread waits for a person. That has its own notice."""
+    import triage_sweep
+
+    return bool(triage_sweep.review_thread_counts(triage_sweep.fetch_threads(repo, number),
+                                                  triage_sweep.decision_checker(repo))[1])
+
+
 def quiet(item: dict) -> bool:
     return datetime.now(timezone.utc) - datetime.fromisoformat(item["updated_at"].replace("Z", "+00:00")) >= QUIET
 
 
+def modernizations(repo: str) -> Iterator[tuple[Run, str, list[dict]]]:
+    """Each modernization branch with its last commit and its open steps."""
+    for ref in api(f"repos/{repo}/git/matching-refs/heads/modernization/"):
+        if named := BRANCH.fullmatch(ref["ref"].removeprefix("refs/heads/")):
+            run = Run(named[1], False)
+            yield run, ref["object"]["sha"], open_pulls(repo, base=run.branch)
+
+
 def watch(repo: str) -> str:
     said = []
-    for ref in api(f"repos/{repo}/git/matching-refs/heads/modernization/"):
-        if not (named := BRANCH.fullmatch(ref["ref"].removeprefix("refs/heads/"))):
-            continue
-        run = Run(named[1], False)
-        steps = open_pulls(repo, base=run.branch)
-        for pr in steps:
-            number = pr["number"]
-            try:
-                result = advance(repo, number, idle=True)
-            except Exception as error:  # One step must not keep the others waiting.
-                result = told(error)
-                alarm(repo, number, run, result)
-            else:
-                held = "sdd:needs-input" in {label["name"] for label in pr["labels"]}
-                if result.startswith("waiting: ") and quiet(pr) and not held:
-                    alarm(repo, number, run, result.removeprefix("waiting: "))
-            said.append(f"#{number}: {result}")
-        if not steps and (lost := no_step(repo, run)):
-            alarm(repo, run.issue, run, lost)
-            said.append(f"#{run.issue}: {lost}")
+    for run, tip, steps in modernizations(repo):
+        try:
+            for pr in steps:
+                said.append(f"#{pr['number']}: {look_after(repo, run, pr)}")
+            if not steps and (lost := no_step(repo, run)):
+                alarm(repo, run.issue, run, lost, tip)
+                said.append(f"#{run.issue}: {lost}")
+        except Exception as error:  # One of them must not keep the others waiting.
+            said.append(f"{run.branch}: {told(error)}")
     return "; ".join(said) or "no modernization waits for anything"
+
+
+def look_after(repo: str, run: Run, pr: dict) -> str:
+    number, head = pr["number"], pr["head"]["sha"]
+    try:
+        result = advance(repo, number, idle=True)
+    except Exception as error:
+        alarm(repo, number, run, told(error), head)
+        return told(error)
+    if result.startswith("waiting: ") and quiet(pr) and not escalated(repo, number):
+        alarm(repo, number, run, result.removeprefix("waiting: "), head)
+    return result
 
 
 def no_step(repo: str, run: Run) -> str:
@@ -810,12 +833,12 @@ def told(error: Exception) -> str:
     return notify.one_line((getattr(error, "stderr", "") or "").strip() or str(error)).rstrip(".")
 
 
-def alarm(repo: str, number: int, run: Run | None, reason: str) -> None:
-    """Say it where people look: nobody reads the log of a run that started by itself. Once is enough."""
+def alarm(repo: str, number: int, run: Run | None, reason: str, commit: str) -> None:
+    """Say it where people look: nobody reads the log of a run that started by itself. Once for each commit is enough."""
     who = api(f"repos/{repo}/issues/{run.issue if run else number}")["user"]["login"]
     body = (f"🔔 @{who}: this modernization doesn't go on by itself: {reason.rstrip('.')}.\n\nOnce that's settled, run "
             f"**Actions → Modernization → Run workflow** with the number of the step's pull request, or comment "
-            "`@copilot continue` there.")
+            f"`@copilot continue` there.\n\n<!-- modernization-stopped {commit} -->")
     if body not in {comment["body"] for comment in auto_continue.pr_comments(repo, number)}:
         api(f"repos/{repo}/issues/{number}/comments", "POST", body=body)
 
@@ -829,7 +852,7 @@ def stopped(repo: str, args: argparse.Namespace, error: Exception) -> None:
         pr, run = pull(repo, args.number)
         # If somebody else merged or closed it meanwhile, a failed call means nothing.
         if pr["state"] == "open" or isinstance(error, Stop):
-            alarm(repo, args.number, run, reason)
+            alarm(repo, args.number, run, reason, pr["head"]["sha"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -863,8 +886,13 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "watch":
             said = watch(repo)
         else:
-            args.number = args.number or step_of(repo, args.sha)
-            said = f"#{args.number}: {advance(repo, args.number)}" if args.number else "no open pull request has this commit"
+            # This run can have replaced one that waited, so without a step of its own, it looks after the others.
+            asked = args.number or step_of(repo, args.sha)
+            numbers = [asked] if asked else [pr["number"] for _, _, steps in modernizations(repo) for pr in steps]
+            results = []
+            for args.number in numbers:
+                results.append(f"#{args.number}: {advance(repo, args.number)}")
+            said = "; ".join(results) or "no step is open"
     except Stop as stop:
         stopped(repo, args, stop)
         return 1

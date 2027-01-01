@@ -429,6 +429,12 @@ def closing_issue(body: str) -> str:
     return match.group(1) if match else ""
 
 
+def issue_of(pr: dict) -> str:
+    """The issue that the pull request belongs to, or ''. A step of a modernization closes none: its branch names it."""
+    step = re.match(r"modernization/0*([1-9]\d*)-", (pr.get("base") or {}).get("ref") or "")
+    return closing_issue(pr.get("body") or "") or (step[1] if step else "")
+
+
 # --- GitHub I/O -------------------------------------------------------------
 
 def gh(*args: str, input_text: str | None = None, timeout: float | None = None) -> str:
@@ -566,7 +572,7 @@ def requester_of(repo: str, args: argparse.Namespace | ConflictState, *, timeout
 
 
 def recipients(repo: str, pr: dict) -> list[str]:
-    who = argparse.Namespace(issue=closing_issue(pr.get("body") or ""), requester=(pr.get("user") or {}).get("login", ""))
+    who = argparse.Namespace(issue=issue_of(pr), requester=(pr.get("user") or {}).get("login", ""))
     people = unique_people([requester_of(repo, who), *load_maintainers()])
     if not people:
         print("::warning::No one to notify: set the SDD_MAINTAINERS variable or list people in .github/CODEOWNERS.")
@@ -885,7 +891,7 @@ class ConflictScan:
             raise ValueError
         self.pr = pr
         return ConflictState(head["ref"], head["sha"], base["ref"], base["sha"],
-                             closing_issue(pr["body"] or ""), author)
+                             issue_of(pr), author)
 
     def following(self) -> str | None:
         """A failed read never holds back a notice."""

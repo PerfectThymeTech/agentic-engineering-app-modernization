@@ -492,8 +492,9 @@ def assess(repo: str, pr: dict, trusted: Callable[[dict], bool], now: datetime, 
     ledger = read_ledger(repo, directory, pr["head"]["sha"], deadline=deadline)
     if problem:
         # Perhaps the session pushed nothing. Then the ledger is missing, or it's still the one of the previous step.
-        ledger["data"] = {"kind": "modernize", "awaiting": "agent", "issue": name.partition("-")[0].lstrip("0"),
-                          **ledger["data"], "step_state": "in-progress"}
+        # Only an open question waits for a person.
+        ledger["data"] = {"kind": "modernize", "issue": name.partition("-")[0].lstrip("0"), **ledger["data"],
+                          "step_state": "in-progress", "awaiting": "human" if ledger["questions_open"] else "agent"}
     if reason := waiting_reason(ledger):
         return skip(reason)
     sessions = agent_sessions(branch_runs(repo, pr["head"]["ref"], deadline=deadline))
