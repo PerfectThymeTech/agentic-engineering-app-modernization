@@ -16,7 +16,7 @@
         "water-billing/src/date_utility.rs",
         "water-billing/src/bin/lwdatx.rs"
       ],
-      "status": "pending"
+      "status": "done"
     },
     {
       "name": "summary",
@@ -81,6 +81,13 @@
     {
       "path": "samples/cobol-water-billing/tests/**/*",
       "reason": "The old tests. All their inputs are cases in modernization/cases/, with the results of the old programs."
+    }
+  ],
+  "not_reached": [
+    {
+      "path": "samples/cobol-water-billing/src/LWDATE.cob",
+      "lines": "111, 162-163",
+      "reason": "The cases run these lines with both results of every condition. What is left is a branch that only cobc's C code has: it compares with 0 in three ways (below, equal, above), and the remainder of a division of positive numbers is never below 0."
     }
   ]
 }

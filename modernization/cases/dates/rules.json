@@ -1,0 +1,935 @@
+[
+  {
+    "name": "valid-days",
+    "why": "FR-014: first and last day of each month, and one day more",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20230000          +00000\nVALD 20230001          +00000\nVALD 20230028          +00000\nVALD 20230029          +00000\nVALD 20230030          +00000\nVALD 20230031          +00000\nVALD 20230032          +00000\nVALD 20230100          +00000\nVALD 20230101          +00000\nVALD 20230128          +00000\nVALD 20230129          +00000\nVALD 20230130          +00000\nVALD 20230131          +00000\nVALD 20230132          +00000\nVALD 20230200          +00000\nVALD 20230201          +00000\nVALD 20230228          +00000\nVALD 20230229          +00000\nVALD 20230230          +00000\nVALD 20230231          +00000\nVALD 20230232          +00000\nVALD 20230300          +00000\nVALD 20230301          +00000\nVALD 20230328          +00000\nVALD 20230329          +00000\nVALD 20230330          +00000\nVALD 20230331          +00000\nVALD 20230332          +00000\nVALD 20230400          +00000\nVALD 20230401          +00000\nVALD 20230428          +00000\nVALD 20230429          +00000\nVALD 20230430          +00000\nVALD 20230431          +00000\nVALD 20230432          +00000\nVALD 20230500          +00000\nVALD 20230501          +00000\nVALD 20230528          +00000\nVALD 20230529          +00000\nVALD 20230530          +00000\nVALD 20230531          +00000\nVALD 20230532          +00000\nVALD 20230600          +00000\nVALD 20230601          +00000\nVALD 20230628          +00000\nVALD 20230629          +00000\nVALD 20230630          +00000\nVALD 20230631          +00000\nVALD 20230632          +00000\nVALD 20230700          +00000\nVALD 20230701          +00000\nVALD 20230728          +00000\nVALD 20230729          +00000\nVALD 20230730          +00000\nVALD 20230731          +00000\nVALD 20230732          +00000\nVALD 20230800          +00000\nVALD 20230801          +00000\nVALD 20230828          +00000\nVALD 20230829          +00000\nVALD 20230830          +00000\nVALD 20230831          +00000\nVALD 20230832          +00000\nVALD 20230900          +00000\nVALD 20230901          +00000\nVALD 20230928          +00000\nVALD 20230929          +00000\nVALD 20230930          +00000\nVALD 20230931          +00000\nVALD 20230932          +00000\nVALD 20231000          +00000\nVALD 20231001          +00000\nVALD 20231028          +00000\nVALD 20231029          +00000\nVALD 20231030          +00000\nVALD 20231031          +00000\nVALD 20231032          +00000\nVALD 20231100          +00000\nVALD 20231101          +00000\nVALD 20231128          +00000\nVALD 20231129          +00000\nVALD 20231130          +00000\nVALD 20231131          +00000\nVALD 20231132          +00000\nVALD 20231200          +00000\nVALD 20231201          +00000\nVALD 20231228          +00000\nVALD 20231229          +00000\nVALD 20231230          +00000\nVALD 20231231          +00000\nVALD 20231232          +00000\nVALD 20231300          +00000\nVALD 20231301          +00000\nVALD 20231328          +00000\nVALD 20231329          +00000\nVALD 20231330          +00000\nVALD 20231331          +00000\nVALD 20231332          +00000\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10 20230000          +00000\nVALD 10 20230001          +00000\nVALD 10 20230028          +00000\nVALD 10 20230029          +00000\nVALD 10 20230030          +00000\nVALD 10 20230031          +00000\nVALD 10 20230032          +00000\nVALD 10 20230100          +00000\nVALD 00 20230101          +00000\nVALD 00 20230128          +00000\nVALD 00 20230129          +00000\nVALD 00 20230130          +00000\nVALD 00 20230131          +00000\nVALD 10 20230132          +00000\nVALD 10 20230200          +00000\nVALD 00 20230201          +00000\nVALD 00 20230228          +00000\nVALD 10 20230229          +00000\nVALD 10 20230230          +00000\nVALD 10 20230231          +00000\nVALD 10 20230232          +00000\nVALD 10 20230300          +00000\nVALD 00 20230301          +00000\nVALD 00 20230328          +00000\nVALD 00 20230329          +00000\nVALD 00 20230330          +00000\nVALD 00 20230331          +00000\nVALD 10 20230332          +00000\nVALD 10 20230400          +00000\nVALD 00 20230401          +00000\nVALD 00 20230428          +00000\nVALD 00 20230429          +00000\nVALD 00 20230430          +00000\nVALD 10 20230431          +00000\nVALD 10 20230432          +00000\nVALD 10 20230500          +00000\nVALD 00 20230501          +00000\nVALD 00 20230528          +00000\nVALD 00 20230529          +00000\nVALD 00 20230530          +00000\nVALD 00 20230531          +00000\nVALD 10 20230532          +00000\nVALD 10 20230600          +00000\nVALD 00 20230601          +00000\nVALD 00 20230628          +00000\nVALD 00 20230629          +00000\nVALD 00 20230630          +00000\nVALD 10 20230631          +00000\nVALD 10 20230632          +00000\nVALD 10 20230700          +00000\nVALD 00 20230701          +00000\nVALD 00 20230728          +00000\nVALD 00 20230729          +00000\nVALD 00 20230730          +00000\nVALD 00 20230731          +00000\nVALD 10 20230732          +00000\nVALD 10 20230800          +00000\nVALD 00 20230801          +00000\nVALD 00 20230828          +00000\nVALD 00 20230829          +00000\nVALD 00 20230830          +00000\nVALD 00 20230831          +00000\nVALD 10 20230832          +00000\nVALD 10 20230900          +00000\nVALD 00 20230901          +00000\nVALD 00 20230928          +00000\nVALD 00 20230929          +00000\nVALD 00 20230930          +00000\nVALD 10 20230931          +00000\nVALD 10 20230932          +00000\nVALD 10 20231000          +00000\nVALD 00 20231001          +00000\nVALD 00 20231028          +00000\nVALD 00 20231029          +00000\nVALD 00 20231030          +00000\nVALD 00 20231031          +00000\nVALD 10 20231032          +00000\nVALD 10 20231100          +00000\nVALD 00 20231101          +00000\nVALD 00 20231128          +00000\nVALD 00 20231129          +00000\nVALD 00 20231130          +00000\nVALD 10 20231131          +00000\nVALD 10 20231132          +00000\nVALD 10 20231200          +00000\nVALD 00 20231201          +00000\nVALD 00 20231228          +00000\nVALD 00 20231229          +00000\nVALD 00 20231230          +00000\nVALD 00 20231231          +00000\nVALD 10 20231232          +00000\nVALD 10 20231300          +00000\nVALD 10 20231301          +00000\nVALD 10 20231328          +00000\nVALD 10 20231329          +00000\nVALD 10 20231330          +00000\nVALD 10 20231331          +00000\nVALD 10 20231332          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "leap-years",
+    "why": "FR-014: 29 February in common years, leap years and full centuries",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19000229          +00000\nVALD 19030229          +00000\nVALD 19040229          +00000\nVALD 20000229          +00000\nVALD 20010229          +00000\nVALD 20230229          +00000\nVALD 20240229          +00000\nVALD 20960229          +00000\nVALD 20990229          +00000\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10 19000229          +00000\nVALD 10 19030229          +00000\nVALD 00 19040229          +00000\nVALD 00 20000229          +00000\nVALD 10 20010229          +00000\nVALD 10 20230229          +00000\nVALD 00 20240229          +00000\nVALD 00 20960229          +00000\nVALD 10 20990229          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "limits-of-years",
+    "why": "FR-014: 1900 to 2099",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 18991231          +00000\nVALD 19000101          +00000\nVALD 20991231          +00000\nVALD 21000101          +00000\nVALD 00000101          +00000\nVALD 99991231          +00000\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10 18991231          +00000\nVALD 00 19000101          +00000\nVALD 00 20991231          +00000\nVALD 10 21000101          +00000\nVALD 10 00000101          +00000\nVALD 10 99991231          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "dates-that-are-not-numeric",
+    "why": "FR-014, FR-015: blanks, letters and signs",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD                   +00000\nVALD 2024              +00000\nVALD  2024010          +00000\nVALD 2024O101          +00000\nVALD 2024-1-1          +00000\nVALD +2024010          +00000\nVALD 2024010p          +00000\nVALD 202401 1          +00000\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10                   +00000\nVALD 10 2024              +00000\nVALD 10  2024010          +00000\nVALD 10 2024O101          +00000\nVALD 10 2024-1-1          +00000\nVALD 10 +2024010          +00000\nVALD 10 2024010p          +00000\nVALD 10 202401 1          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "differences",
+    "why": "FR-016: same day, both directions, over leap days and full centuries",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20240101 20240101 +00000\nDIFF 20240228 20240301 +00000\nDIFF 20230228 20230301 +00000\nDIFF 20240301 20240228 +00000\nDIFF 19000228 19000301 +00000\nDIFF 20000228 20000301 +00000\nDIFF 19000101 20991231 +00000\nDIFF 20991231 19000101 +00000\nDIFF 20231231 20240101 +00000\nDIFF 19991231 20000101 +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20240101 20240101 +00000\nDIFF 00 20240228 20240301 +00002\nDIFF 00 20230228 20230301 +00001\nDIFF 00 20240301 20240228 -00002\nDIFF 00 19000228 19000301 +00001\nDIFF 00 20000228 20000301 +00002\nDIFF 00 19000101 20991231 +73048\nDIFF 00 20991231 19000101 -73048\nDIFF 00 20231231 20240101 +00001\nDIFF 00 19991231 20000101 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "difference-of-dates-that-are-not-valid",
+    "why": "FR-016: status 10 comes before 11",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20230229 20240101 +00007\nDIFF 20240101 20230229 +00007\nDIFF 20230229 20230229 +00007\nDIFF 20240101          +00007\nDIFF          20240101 +00007\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 10 20230229 20240101 +00007\nDIFF 11 20240101 20230229 +00007\nDIFF 10 20230229 20230229 +00007\nDIFF 11 20240101          +00007\nDIFF 10          20240101 +00007\n"
+      }
+    }
+  },
+  {
+    "name": "added-days",
+    "why": "FR-017: within a month, over months and years, and back",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20240131          +00000\nADDD 20240131          +00001\nADDD 20240130          +00001\nADDD 20240131          -00030\nADDD 20240131          -00031\nADDD 20240101          -00001\nADDD 20240301          -00001\nADDD 20230301          -00001\nADDD 20241231          +00001\nADDD 20240115          +00400\nADDD 20240115          -00400\nADDD 20240228          +00001\nADDD 20240228          +00002\nADDD 20230228          +00001\nADDD 20240229          +00366\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20240131 20240131 +00000\nADDD 00 20240131 20240201 +00001\nADDD 00 20240130 20240131 +00001\nADDD 00 20240131 20240101 -00030\nADDD 00 20240131 20231231 -00031\nADDD 00 20240101 20231231 -00001\nADDD 00 20240301 20240229 -00001\nADDD 00 20230301 20230228 -00001\nADDD 00 20241231 20250101 +00001\nADDD 00 20240115 20250218 +00400\nADDD 00 20240115 20221211 -00400\nADDD 00 20240228 20240229 +00001\nADDD 00 20240228 20240301 +00002\nADDD 00 20230228 20230301 +00001\nADDD 00 20240229 20250301 +00366\n"
+      }
+    }
+  },
+  {
+    "name": "added-days-leave-the-calendar",
+    "why": "FR-017: the result isn't checked",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20991231          +00001\nADDD 19000101          -00001\nADDD 20991231          +99999\nADDD 19000101          -99999\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20991231 21000101 +00001\nADDD 00 19000101 18991231 -00001\nADDD 00 20991231 23731015 +99999\nADDD 00 19000101 16260319 -99999\n"
+      }
+    }
+  },
+  {
+    "name": "adding-to-a-date-that-is-not-valid",
+    "why": "FR-017, FR-018: status 10, and the second date stays",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20230229 20240101 +00001\nDUED 20230229 20240101 +00001\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 10 20230229 20240101 +00001\nDUED 10 20230229 20240101 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "due-dates-in-a-week",
+    "why": "FR-018: seven days in a row without holidays",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20240610          +00000\nDUED 20240611          +00000\nDUED 20240612          +00000\nDUED 20240613          +00000\nDUED 20240614          +00000\nDUED 20240615          +00000\nDUED 20240616          +00000\nDUED 20240617          +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20240610 20240610 +00000\nDUED 00 20240611 20240611 +00000\nDUED 00 20240612 20240612 +00000\nDUED 00 20240613 20240613 +00000\nDUED 00 20240614 20240614 +00000\nDUED 00 20240615 20240617 +00000\nDUED 00 20240616 20240617 +00000\nDUED 00 20240617 20240617 +00000\n"
+      }
+    }
+  },
+  {
+    "name": "due-dates-at-holidays",
+    "why": "FR-018: 1 January, 1 May, 25 and 26 December, also next to a weekend",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20240101          +00000\nDUED 20230101          +00000\nDUED 20221231          +00000\nDUED 20240501          +00000\nDUED 20220430          +00000\nDUED 20220501          +00000\nDUED 20240430          +00000\nDUED 20241224          +00000\nDUED 20241225          +00000\nDUED 20241226          +00000\nDUED 20241227          +00000\nDUED 20201225          +00000\nDUED 20201226          +00000\nDUED 20211225          +00000\nDUED 20231223          +00000\nDUED 20231224          +00000\nDUED 20271225          +00000\nDUED 20261225          +00000\nDUED 20260101          +00000\nDUED 20231230          +00000\nDUED 20231231          +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20240101 20240102 +00000\nDUED 00 20230101 20230102 +00000\nDUED 00 20221231 20230102 +00000\nDUED 00 20240501 20240502 +00000\nDUED 00 20220430 20220502 +00000\nDUED 00 20220501 20220502 +00000\nDUED 00 20240430 20240430 +00000\nDUED 00 20241224 20241224 +00000\nDUED 00 20241225 20241227 +00000\nDUED 00 20241226 20241227 +00000\nDUED 00 20241227 20241227 +00000\nDUED 00 20201225 20201228 +00000\nDUED 00 20201226 20201228 +00000\nDUED 00 20211225 20211227 +00000\nDUED 00 20231223 20231227 +00000\nDUED 00 20231224 20231227 +00000\nDUED 00 20271225 20271227 +00000\nDUED 00 20261225 20261228 +00000\nDUED 00 20260101 20260102 +00000\nDUED 00 20231230 20240102 +00000\nDUED 00 20231231 20240102 +00000\n"
+      }
+    }
+  },
+  {
+    "name": "due-dates-of-the-billing-run",
+    "why": "FR-018: 14 and 21 days, and back",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20231211          +00014\nDUED 20231211          +00021\nDUED 20231211          -00014\nDUED 20231211          +00000\nDUED 20231204          +00014\nDUED 20231204          +00021\nDUED 20231204          -00014\nDUED 20231204          +00000\nDUED 20240410          +00014\nDUED 20240410          +00021\nDUED 20240410          -00014\nDUED 20240410          +00000\nDUED 20240417          +00014\nDUED 20240417          +00021\nDUED 20240417          -00014\nDUED 20240417          +00000\nDUED 20240328          +00014\nDUED 20240328          +00021\nDUED 20240328          -00014\nDUED 20240328          +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20231211 20231227 +00014\nDUED 00 20231211 20240102 +00021\nDUED 00 20231211 20231127 -00014\nDUED 00 20231211 20231211 +00000\nDUED 00 20231204 20231218 +00014\nDUED 00 20231204 20231227 +00021\nDUED 00 20231204 20231120 -00014\nDUED 00 20231204 20231204 +00000\nDUED 00 20240410 20240424 +00014\nDUED 00 20240410 20240502 +00021\nDUED 00 20240410 20240327 -00014\nDUED 00 20240410 20240410 +00000\nDUED 00 20240417 20240502 +00014\nDUED 00 20240417 20240508 +00021\nDUED 00 20240417 20240403 -00014\nDUED 00 20240417 20240417 +00000\nDUED 00 20240328 20240411 +00014\nDUED 00 20240328 20240418 +00021\nDUED 00 20240328 20240314 -00014\nDUED 00 20240328 20240328 +00000\n"
+      }
+    }
+  },
+  {
+    "name": "centuries",
+    "why": "FR-019, FR-022: years 00, 49, 50 and 99. The first two characters don't count",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 00000101          +00000\nWIND 00491231          +00000\nWIND 00500101          +00000\nWIND 00991231          +00000\nWIND xx240229          +00000\nWIND 00230229          +00000\nWIND   240101          +00000\nWIND 19500101          +00000\nWIND 00000229          +00000\nWIND 00000000          +00000\nWIND 0024O101          +00000\nWIND 00                +00000\nWIND 00241301          +00000\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 00000101 20000101 +00000\nWIND 00 00491231 20491231 +00000\nWIND 00 00500101 19500101 +00000\nWIND 00 00991231 19991231 +00000\nWIND 00 xx240229 20240229 +00000\nWIND 10 00230229          +00000\nWIND 00   240101 20240101 +00000\nWIND 00 19500101 19500101 +00000\nWIND 00 00000229 20000229 +00000\nWIND 10 00000000          +00000\nWIND 10 0024O101          +00000\nWIND 10 00                +00000\nWIND 10 00241301          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "unknown-functions",
+    "why": "FR-020, FR-024: small letters, blanks, and more",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "vald 20240101 20240102 +00003\nVAL  20240101 20240102 +00003\n VAL 20240101 20240102 +00003\n     20240101 20240102 +00003\nDIFX 20240101 20240102 +00003\nWIND 20240101 20240102 +00003\n1234 20240101 20240102 +00003\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "vald 90 20240101 20240102 +00003\nVAL  90 20240101 20240102 +00003\n VAL 90 20240101 20240102 +00003\n     90 20240101 20240102 +00003\nDIFX 90 20240101 20240102 +00003\nWIND 00 20240101 20240101 +00003\n1234 90 20240101 20240102 +00003\n"
+      }
+    }
+  },
+  {
+    "name": "only-valid-requests",
+    "why": "FR-024: return code 0",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\nDIFF 20240101 20240102 +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\nDIFF 00 20240101 20240102 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "one-request-that-is-not-valid",
+    "why": "FR-024: return code 4",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\nVALD 20240132          +00000\nVALD 20240102          +00000\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\nVALD 10 20240132          +00000\nVALD 00 20240102          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "signs-of-days",
+    "why": "FR-023: minus, plus, something else, and a negative zero",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240101          -00000\nVALD 20240101          +00000\nVALD 20240101           00012\nVALD 20240101          x00012\nVALD 20240101          -00012\nVALD 20240101          000012\nVALD 20240101          -\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          -00000\nVALD 00 20240101          +00000\nVALD 00 20240101          +00012\nVALD 00 20240101          +00012\nVALD 00 20240101          -00012\nVALD 00 20240101          +00012\nVALD 00 20240101          -00000\n"
+      }
+    }
+  },
+  {
+    "name": "days-that-are-not-numeric",
+    "why": "FR-013, FR-023: blanks are 0, and the lower half of the byte counts",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20240101          +   12\nADDD 20240101          + 1 2 \nADDD 20240101          +00O12\nADDD 20240101          +0O012\nADDD 20240101          +2O449\nADDD 20240101          +1O449\nADDD 20240101          +0A0O1\nADDD 20240101          -00p1y\nADDD 20240101          +?????\nADDD 20240101          +ABCDE\nADDD 20240101          +00001\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20240101 20240113 +00012\nADDD 00 20240101 20261017 +01020\nADDD 00 20240101 20280221 +00?12\nADDD 00 20240101 20650206 +0?012\nADDD 00 20240101 20930904 +2?449\nADDD 00 20240101 20930904 +1?449\nADDD 00 20240101 20270225 +010?1\nADDD 00 20240101 20231213 -00019\nADDD 00 20240101 24800424 +?????\nADDD 00 20240101 20571019 +12345\nADDD 00 20240101 20240102 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "more-in-the-line-than-needed",
+    "why": "FR-021: unused columns don't count",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD-20240101x20240102y+00001\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101 20240102 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "short-lines",
+    "why": "FR-002, FR-021: missing columns are blanks, and an empty line is a request",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD\nVALD 20240101\nVALD 20240101 2024\nDIFF 20240101 20240102\n\nADDD 20240101          +1\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10                   +00000\nVALD 00 20240101          +00000\nVALD 00 20240101 2024     +00000\nDIFF 00 20240101 20240102 +00001\n     90                   +00000\nADDD 00 20240101 20510519 +10000\n"
+      }
+    }
+  },
+  {
+    "name": "carriage-returns",
+    "why": "FR-002: lines that end with CR LF",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240101\r\nDIFF 20240101 20240105 +00000\r\n\r\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\nDIFF 00 20240101 20240105 +00004\n     90                   +00000\n"
+      }
+    }
+  },
+  {
+    "name": "no-line-feed-at-the-end",
+    "why": "FR-002: the last line counts",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240101\nVALD 20240102"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\nVALD 00 20240102          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "full-line-without-line-feed",
+    "why": "FR-003: status 06, after the first answer",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240101\nDIFF 20240101 20240105 +00000"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 06\n",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "full-line-less-one-without-line-feed",
+    "why": "FR-002",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20240101 20240105 +0000"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20240101 20240105 +00004\n"
+      }
+    }
+  },
+  {
+    "name": "line-too-long",
+    "why": "FR-003: status 06. The answers before it stay",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240101\nDIFF 20240101 20240105 +00000x\nVALD 20240102\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 06\n",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "line-too-long-by-a-carriage-return",
+    "why": "FR-003: a CR that isn't at the end of the line",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20240101 20240105 +00000\rx\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 06\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "control-character-in-a-line",
+    "why": "FR-003: status 09",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240101\nVALD\u000120240102\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 09\n",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "control-character-nul",
+    "why": "FR-003: status 09",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD\u000020240102\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 09\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "control-character-31",
+    "why": "FR-003: status 09",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD\u001f20240102\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 09\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "control-character-in-a-long-line",
+    "why": "FR-003: 06 counts more than 09",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD\u000120240102 20240105 +00000xx\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 06\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "control-characters-that-are-allowed",
+    "why": "FR-003: backspace, tab, form feed, SI and escape in an unused column",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD\b20240101\nVALD\t20240101\nVALD\f20240101\nVALD\u000f20240101\nVALD\u001b20240101\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\nVALD 00 20240101          +00000\nVALD 00 20240101          +00000\nVALD 00 20240101          +00000\nVALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "carriage-return-in-a-line",
+    "why": "FR-003: status 09",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD\r20240102\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 09\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "two-carriage-returns",
+    "why": "FR-003: status 09",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240102\r\r\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 09\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "carriage-return-at-the-end-of-the-file",
+    "why": "FR-003: status 06",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240102\r"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 06\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "characters-outside-ascii",
+    "why": "FR-013, FR-021: bytes, not characters",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDI06TAxClZBTEQgMjAyNDAxMDEgevxyaWNoCkFEREQgMjAyNDAxMDEgxNYgICAgICAgKzAwMDD8CsOpICAgIDIwMjQwMTAxCg=="
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAxMCAyMDI06TAxICAgICAgICAgICArMDAwMDAKVkFMRCAwMCAyMDI0MDEwMSB6/HJpY2ggICArMDAwMDAKQURERCAwMCAyMDI0MDEwMSAyMDI0MDExMyArMDAwMDwKw6kgICA5MCAgMjAyNDAxMCAgICAgICAgICArMDAwMDAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "tab-in-the-answer",
+    "why": "FR-004: status 71",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240101\nVALD 2024\t101\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 71\n",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "control-characters-in-a-row-in-the-answer",
+    "why": "FR-004: these get through",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20\t\b 101\nVALD 20\tx\u001b101\nVALD 20\txx\f01\nVALD 20\txxx\u000f1\nVALD 20\txxxx\t\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10 20\t\b 101          +00000\nVALD 10 20\tx\u001b101          +00000\nVALD 10 20\txx\f01          +00000\nVALD 10 20\txxx\u000f1          +00000\nVALD 10 20\txxxx\t          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "control-characters-in-another-order-in-the-answer",
+    "why": "FR-004: these don't",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20\b\t 101\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 71\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "no-requests",
+    "why": "FR-025",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": ""
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "no-request-file",
+    "why": "FR-005, FR-025: status 35",
+    "args": [
+      "lwdatx"
+    ],
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 35\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "request-file-by-variable",
+    "why": "FR-001: DD_ comes first",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATEREQ": "one",
+      "dd_DATEREQ": "two",
+      "DATEREQ": "three"
+    },
+    "files": {
+      "one": "VALD 20240101          +00000\n",
+      "two": "two\n",
+      "three": "three\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "request-file-by-variable-in-small-letters",
+    "why": "FR-001: then dd_, and an empty variable doesn't count",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATEREQ": "",
+      "dd_DATEREQ": "two",
+      "DATEREQ": "three"
+    },
+    "files": {
+      "one": "one\n",
+      "two": "VALD 20240101          +00000\n",
+      "three": "three\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "request-file-by-variable-without-prefix",
+    "why": "FR-001: then the name alone",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DATEREQ": "three"
+    },
+    "files": {
+      "three": "VALD 20240101          +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "result-file-by-variable",
+    "why": "FR-001, FR-005: an old result is replaced",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "answers.txt"
+    },
+    "files": {
+      "answers.txt": "old\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\nold\n",
+      "DATEREQ": "VALD 20240101          +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "answers.txt": "VALD 00 20240101          +00000\n"
+      }
+    }
+  },
+  {
+    "name": "request-file-is-a-folder",
+    "why": "FR-006: an empty file",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATEREQ": "."
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": ""
+      }
+    }
+  },
+  {
+    "name": "result-file-is-a-folder",
+    "why": "FR-005: status 37",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "."
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 37\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "result-file-in-a-missing-folder",
+    "why": "FR-005: status 30",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "missing/answers.txt"
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 30\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "request-file-below-a-file",
+    "why": "FR-005: status 30",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATEREQ": "DATEREQ/x"
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 30\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "same-file-for-requests-and-results",
+    "why": "FR-005: opening the results empties it",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "DATEREQ"
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATEREQ": ""
+      }
+    }
+  },
+  {
+    "name": "days-of-the-same-date",
+    "why": "FR-023: a DIFF calculates the days, so the sign of a negative zero goes away. If a date isn't valid, it stays",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20240327 20240327 -00000\nDIFF 20240327 20240230 -00000\nDIFF 20240230 20240327 -00000\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20240327 20240327 +00000\nDIFF 11 20240327 20240230 -00000\nDIFF 10 20240230 20240327 -00000\n"
+      }
+    }
+  },
+  {
+    "name": "due-dates-without-added-days",
+    "why": "FR-018: a working day stays, and a Saturday moves on",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20240327          -00000\nDUED 20240330          -00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20240327 20240327 -00000\nDUED 00 20240330 20240401 -00000\n"
+      }
+    }
+  },
+  {
+    "name": "disk-full",
+    "why": "FR-007: status 34 with the line that goes past 4,096 bytes",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "/dev/full"
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 34\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "disk-full-at-the-end",
+    "why": "FR-008, FR-025: one answer, so it's written when the file is closed",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "/dev/full"
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\n"
+    },
+    "decision": {
+      "reason": "A disk that is full at the end of a run is a file error. The old program doesn't report it (question 3)",
+      "decision": "https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 34\n",
+      "files": {}
+    }
+  }
+]

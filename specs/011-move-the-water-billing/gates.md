@@ -4,8 +4,8 @@ modernization: 011-move-the-water-billing
 issue: 11
 awaiting: agent
 understand: done
-step: understand
-step_state: done
+step: dates
+step_state: in-progress
 updated: 2027-01-01
 ---
 
@@ -47,3 +47,4 @@ anywhere else.
 - 2027-01-01 — corrected the description after the review: locks, limits of counters, days of DIFF and DUED, tariff dates, and six references to lines
 - 2027-01-01 — narrowed the undefined sums to the exact condition after the second review (spec.md, Where the old result is undefined)
 - 2027-01-01 — finished understand: the old code is described, 7 questions are answered, 11 cases from the old tests are recorded, and the review passed
+- 2027-01-01 — ported the date utility: 353 cases give the same results as the old program, and 1 differs on purpose (question 3)

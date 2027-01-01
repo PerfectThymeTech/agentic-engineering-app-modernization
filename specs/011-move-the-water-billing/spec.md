@@ -348,7 +348,8 @@ It happens only for a pair that counts as 255 by FR-013, and only in these two c
 
 - **Both numbers have the same sign:** both have such a pair at the same place.
 - **The signs differ,** so the smaller number is taken from the larger one: the smaller one has
-  such a pair, and the larger one doesn't have one at the same place.
+  such a pair, and the larger one doesn't have one at the same place. Which one is smaller
+  follows from their bytes without the signs, from left to right, and not from their values.
 
 Every other combination has a defined result, also with damaged digits. Example: amounts to pay
 of `000000500`, `0000000O0` and `0000000O0` add up to 45.50, because the second sum already has
