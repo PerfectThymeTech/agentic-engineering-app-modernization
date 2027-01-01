@@ -63,8 +63,8 @@ In this command:
 
 ### 1. Find your place
 
-1. Read the issue: *Old code*, *Target language*, *Constraints* and *Used outside of this
-   repository*.
+1. Read the issue: *Old code*, *Version in production*, *Target language*, *Constraints*
+   and *Used outside of this repository*.
 2. Locally, run `modernization.py start --issue <N> --local`. It checks the
    issue, creates the branch if needed, and names it. Then fetch, and create
    your step's branch from it:
@@ -85,8 +85,9 @@ In this command:
 1. **Get the old code to run.** Build it and run its tests. Put the commands in
    `[source]` of `modernization.toml`. Write down which tests pass. If it
    doesn't run, try other versions of its tools, a compatible compiler, or a
-   container before you ask. Pin the version of the old runtime in `setup`, and name
-   it in `language`: another version can give other results.
+   container before you ask. Use the version that runs in production, if the issue names
+   it. Pin the version in `setup`, and name it in `language`: another one can give other
+   results, and the last pull request says which one ran.
 2. **List everything** under the old path: programs, libraries, data formats,
    screens, jobs, and the systems it talks to. Nothing may get lost: every file
    ends up in a module or, with a reason, under `not_ported`.
@@ -131,7 +132,8 @@ In this command:
    small generator and add a few hundred generated cases for the module, for
    example in `modernization/cases/<module>/generated.json`. Aim at values around
    every limit, at exact halves for each rounding, at long and empty text, and at
-   characters outside ASCII. Record them from the old code like the others. The
+   characters outside ASCII. Where a value is cut or rounded before a later step, find
+   inputs for which the final result differs without that. Record them from the old code like the others. The
    generator itself doesn't stay.
 4. Set the module's `status` to `done` and run `modernize.py check` until it
    passes. It names every difference, every line of the old code that no case
