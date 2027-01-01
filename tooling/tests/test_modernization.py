@@ -71,6 +71,8 @@ class Hub:
         if match := re.fullmatch(r"pulls/(\d+)", path):
             return json.loads(json.dumps(self.pulls[int(match[1])]))
         if path.startswith("pulls?"):
+            if "head=" in path:
+                return []  # as GitHub does in a fork that belongs to the same owner as its parent
             base = re.search(r"base=([^&]+)", path)[1].replace("%2F", "/")
             return [pr for pr in self.pulls.values() if pr["base"]["ref"] == base and pr["state"] == "open"]
         if path in ("git/matching-refs/heads/modernization/012-", "git/matching-refs/heads/modernization/"):
@@ -95,6 +97,8 @@ class Hub:
         if args[0] == "workflow":
             self.started.append(args)
             return ""
+        if "/pulls?" in args[-1]:
+            return json.dumps([self.api(args[-1])])
         if "check-runs" in args[-1]:
             runs = [{"id": number, "name": name, "app": {"slug": "github-actions"}, "status": "completed", **check}
                     for number, (name, check) in enumerate(self.checks.items())]
@@ -375,7 +379,11 @@ class GateTest(WithHub):
         self.gates("log", "reviewed")
         passed, text = self.judge(**off)
         self.assertTrue(passed, text)
-        for change, reason in (({"verdict": "changes"}, "asks for changes"), ({"step": "print"}, "must name the `step`"),
+        for verdict in ("Conforms", "\u26a0\ufe0f Conforms with notes", "**Conforms**"):
+            bring(verdict=verdict)
+            self.assertTrue(self.judge(**off)[0], verdict)
+        for change, reason in (({"verdict": "changes"}, "asks for changes"), ({"verdict": "\u274c Changes requested"}, "asks for changes"),
+                               ({"verdict": "Nothing conforms"}, "asks for changes"), ({"step": "print"}, "must name the `step`"),
                                ({"commit": "HEAD"}, "must name the `step`"), ({"reviewer": ""}, "must name the `step`"),
                                ({"commit": "d" * 40}, "the code changed since")):
             with self.subTest(change=change):
@@ -523,17 +531,32 @@ class GateTest(WithHub):
         self.gates("set", "awaiting=agent")
         self.write(f"{DIRECTORY}/modules.json", "{}")
         self.refuses("can't read modules.json", IS_DRAFT="true")
-        # A module that waits for an answer doesn't hold back the others.
+        # A question holds back the modules that wait for its answer, and the last pull request.
+        output = self.root / ".git/output"
+
+        def needs_input():
+            output.unlink(missing_ok=True)
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+                self.judge(IS_DRAFT="true")
+            return "needs_input=true\nawaiting_human=true\n" in output.read_text(encoding="utf-8")
+
         self.plan([module("tax", "blocked", question="Which rate?"), module("print", "pending")])
         self.assertTrue(self.judge()[0])
         self.write(f"{DIRECTORY}/questions.md", "---\nstatus: open\n---\n## Q1: Rate\n")
-        self.refuses("questions.md still has open questions")
-        # The ledger says that the agent is next, but the question decides whether a person hears about it.
-        output = self.root / ".git/output"
-        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
-            self.judge(IS_DRAFT="true")
-        said = output.read_text(encoding="utf-8")
-        self.assertIn("needs_input=true\nawaiting_human=true\n", said)
+        self.assertTrue(self.judge()[0])
+        self.assertFalse(needs_input())
+        self.gates("set", "awaiting=human")
+        self.refuses("still awaiting human input")
+        self.assertTrue(needs_input())
+        self.gates("set", "awaiting=agent")
+        self.plan([module("tax"), module("print", "blocked", question="Which paper?")])
+        self.assertTrue(self.judge()[0])
+        # Nobody can tell what waits for the answer, so everything does.
+        self.plan([module("tax"), module("print", "pending")])
+        self.refuses("questions.md has an open question, but no module is `blocked` by it")
+        self.assertTrue(needs_input())
+        self.plan([module("tax"), module("print")])
+        self.refuses("questions.md still has open questions", base="main", head=BRANCH)
 
 
 class MergeTest(WithHub):
@@ -541,7 +564,8 @@ class MergeTest(WithHub):
         super().setUp()
         self.hub.checks = {name: {"conclusion": "success"} for name in ("SDD gates", "Project checks", "Dependency review")}
         self.running, self.blocker, self.wrong, self.comments = [], "", [], []
-        for target, name, value in ((modernization, "review_blocker", lambda repo, pr: self.blocker),
+        for target, name, value in ((modernization, "cli_version", lambda: "gh version 2.90.0 (2027-01-01)"),
+                                    (modernization, "review_blocker", lambda repo, pr: self.blocker),
                                     (modernization, "judged", lambda repo, pr, run: self.wrong),
                                     (modernization, "fetch", lambda *branches: None),
                                     (modernization, "SESSION_WAIT", 0),
@@ -594,6 +618,10 @@ class MergeTest(WithHub):
             edits = lambda: [fields["body"] for method, path, fields in self.hub.writes if (method, path) == ("PATCH", "pulls/9")]
             modernization.finish(REPO, run)
             self.assertEqual(edits(), [], "nothing changed")
+            self.assertEqual(len(self.hub.wrote("pulls")), 1, "no second pull request")
+            # Another repository's branch with this name is no result of this modernization.
+            with patch.dict(final, {"head": {**final["head"], "repo": {"full_name": "stranger/r"}}}):
+                self.assertIsNone(modernization.last_pull(REPO, run, "main"))
             # A step that repairs something merges, or somebody pushes to the branch.
             points.append("- A new exception.")
             self.assertIn("the list in it is current", self.run_command("advance", "--number", "9")[1])
@@ -617,6 +645,17 @@ class MergeTest(WithHub):
                 self.hub.tokens.clear()
                 self.assertEqual(self.run_command("merge", "--number", "7")[0], 0)
                 self.assertEqual(self.hub.tokens["pulls/7/merge"], token)
+
+    def test_an_old_github_cli_is_named_before_anything_happens(self):
+        self.hub.pull()
+        for version, works in (("gh version 2.46.0 (2024-03-20 Ubuntu 2.46.0-3)\n", False), ("gh version 2.48.0 (2024-04-17)\n", True),
+                               ("gh version 3.0.1 (2027-01-01)\n", True)):
+            with self.subTest(version=version), patch.object(modernization, "cli_version", lambda: version):
+                code, text = self.run_command("merge", "--number", "7")
+                self.assertEqual(code == 0, works)
+                if not works:
+                    self.assertEqual(text, "Stopped: this needs the GitHub CLI 2.48 or later (https://cli.github.com), and here is 2.46.0.\n")
+                    self.assertEqual(self.hub.writes, [])
 
     def test_nothing_merges_into_another_branch(self):
         for base, head in (("main", BRANCH), ("main", "copilot/x"), ("release", "copilot/x")):
@@ -691,7 +730,8 @@ class MergeTest(WithHub):
         self.hub.pull(draft=True)
         ready = lambda: self.hub.wrote("graphql")
         for data, questions, reason in (({"step_state": "in-progress"}, "", "the step isn't finished"),
-                                        ({"step_state": "done"}, "---\nstatus: open\n---\n", "it waits for an answer")):
+                                        ({"step_state": "done", "awaiting": "human"}, "---\nstatus: open\n---\n",
+                                         "it waits for an answer")):
             self.ledger("c" * 40, "tax ported", **data)
             self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = questions
             self.assertIn(reason, self.run_command("advance", "--number", "7")[1])
@@ -721,6 +761,9 @@ class MergeTest(WithHub):
             self.assertEqual(len(self.hub.said()), count, comments)
         self.assertIn("somebody answered, but no session recorded it", self.hub.said()[0]["body"])
         self.hub.writes.clear()
+        # Other modules go on while a question is open.
+        self.ledger("c" * 40, "tax ported", step_state="in-progress")
+        self.assertIn("the step isn't finished", self.run_command("advance", "--number", "7")[1])
         self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = ""
         self.ledger("c" * 40, "tax ported", step_state="done", awaiting="human")
         with patch.object(auto_continue, "check_pr", return_value=("relay", "on")) as go:

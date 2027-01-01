@@ -335,7 +335,9 @@ def render(status_md: str, ledger_dir: Path, blob_base: str, *, snapshot: dict |
             lines += ["", "Implementation approval must be requested separately after clean analysis."]
     elif questions:
         lines += [""] + [f"- **{number}**: {summary}" for number, summary in questions]
-        lines += ["", "Answer in one pull request comment, for example `@copilot Q1: B, Q2: yes`."]
+        lines += ["", "Answer in one pull request comment, for example " + (
+            "`Q1: B, Q2: recommended`. On a pull request of Copilot, start it with `@copilot`."
+            if snapshot and snapshot["kind"] == "modernize" else "`@copilot Q1: B, Q2: yes`.")]
     if feature and legacy:
         title = html.escape(feature_title(ledger_dir, "feat"), quote=False).translate(QUESTION_ESCAPES)
         # Entities render literally inside a code span, so the escaped title stays outside one.

@@ -551,7 +551,12 @@ class AzureEnvironmentTests(unittest.TestCase):
 
     def decide(self, environments, event="pull_request", changed="infra/app/main.tf"):
         """Runs the step with a stand-in for `gh`. `environments` are names with their branch rules; None: GitHub fails."""
-        answers = {"pulls": [{"number": 7, "head": {"sha": "commit"}}], "pulls_7_files": [{"filename": changed}]}
+        def pull(number, ref, repo, sha="commit"):
+            return {"number": number, "head": {"sha": sha, "ref": ref, "repo": {"full_name": repo} if repo else None}}
+
+        answers = {"pulls": [pull(4, "feature", "stranger/repo"), pull(5, "other", "octo/repo"), pull(6, "feature", None),
+                             pull(8, "feature", "octo/repo", "older"), pull(7, "feature", "octo/repo")],
+                   "pulls_7_files": [{"filename": changed}]}
         if environments is not None:
             answers["environments"] = {"environments": [{"name": name} for name in environments]}
             answers.update({f"environments_{name.lower()}_deployment-branch-policies": rule for name, rule in environments.items()})
@@ -562,7 +567,8 @@ class AzureEnvironmentTests(unittest.TestCase):
             gh.write_text("""#!/bin/bash
 query=.
 while (($#)); do
-  case "$1" in repos/*) url="${1#repos/octo/repo/}" ;; --jq) query="$2"; shift ;; esac
+  # GitHub's filter by head finds nothing in a fork that belongs to the same owner as its parent.
+  case "$1" in repos/*) url="${1#repos/octo/repo/}" ;; --jq) query="$2"; shift ;; *head=*) echo "[]"; exit ;; esac
   shift
 done
 url="${url%%\\?*}"

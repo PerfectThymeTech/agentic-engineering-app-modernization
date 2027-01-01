@@ -61,8 +61,10 @@ jobs:
           if [[ "${EVENT}" == pull_request ]]; then
             copy=preview-1 environment=preview-1
             grep -qx preview-1 <<<"${names}" || { echo "This repository has no GitHub environment preview-1, so there is no preview."; exit; }
-            pr="$(gh api --method GET "${repo}/pulls" -f state=open -f head="${GITHUB_REPOSITORY_OWNER}:${BRANCH}" |
-              jq -r 'map(select(.head.sha == env.COMMIT))[0].number // empty')"
+            # GitHub's filter by head finds nothing in a fork that belongs to the same owner as its parent.
+            pr="$(gh api --paginate "${repo}/pulls?state=open&per_page=100" \
+              --jq '.[] | select(.head.sha == env.COMMIT and .head.ref == env.BRANCH and .head.repo.full_name == env.GITHUB_REPOSITORY) | .number' |
+              sed -n 1p)"
             [[ -n "${pr}" ]] || { echo "No open pull request has this commit as its newest."; exit; }
             files="$(gh api --paginate "${repo}/pulls/${pr}/files?per_page=100" --jq '.[].filename | select(startswith("infra/") or startswith(env.APP + "/"))')"
             [[ -n "${files}" ]] || { echo "This pull request changes neither the app nor infra/."; exit; }

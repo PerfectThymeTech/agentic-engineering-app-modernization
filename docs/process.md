@@ -293,7 +293,7 @@ this branch, don't open another pull request", because Copilot sometimes does.
 ### An overview and many answers at once
 
 An agent that looks after several pull requests uses one script. You can too, but
-the pull request page is enough for a few. It needs Python and the GitHub CLI:
+the pull request page is enough for a few. It needs Python and the GitHub CLI 2.48 or later:
 
 ```bash
 python3 tooling/repo/pull_requests.py status

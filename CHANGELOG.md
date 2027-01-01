@@ -40,6 +40,8 @@ as before. See the [upgrade notes](docs/versioning.md#2120-to-the-modernization-
 ### Fixed
 
 - `sdd-dashboard.lock.yml` matches this repository's name, so `Harness checks` passes here.
+- In a fork that belongs to the same owner as its parent, the conflict scan and the previews in
+  Azure find a pull request by its branch again. GitHub's own filter finds nothing there (#20).
 
 ## [2.12.0] - 2027-01-01
 

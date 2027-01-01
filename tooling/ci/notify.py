@@ -132,6 +132,8 @@ CLOSES_RE = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?:\s*:)?\s+
 PROCESS = "docs/process.md"
 MODERNIZE_ANSWER = ("the modernization's questions", "@copilot Q1: B, Q2: recommended",
                     "docs/modernization.md#when-it-asks-you")
+# A local session asked. `@copilot` would start a second one on GitHub.
+LOCAL_ANSWER = (MODERNIZE_ANSWER[0], "Q1: B, Q2: recommended", MODERNIZE_ANSWER[2])
 ANSWERS = {
     "sdd:specify": ("the clarify questions", "@copilot Q1: B, Q2: yes",
                     f"{PROCESS}#4-clarify-loop-human"),
@@ -331,7 +333,7 @@ def escalation_reason(repo: str, number: int, notified: list[str], threads: list
 
 
 def waiting_reasons(phase: str, awaiting_human: bool, escalated: int, needs_info: bool,
-                    docs: str = "", assign: str = "") -> list[str]:
+                    docs: str = "", assign: str = "", local: bool = False) -> list[str]:
     """Why people are needed. `docs` is the base URL for links into the repository's docs. `assign` is the
     custom agent a person should assign Copilot with (the intake found the issue ready but doesn't assign)."""
     reasons = []
@@ -343,7 +345,7 @@ def waiting_reasons(phase: str, awaiting_human: bool, escalated: int, needs_info
                        "then add the ready label again")
     if awaiting_human:
         what, example, doc = ASSESS_ANSWER if phase.startswith("assess:") else (
-            MODERNIZE_ANSWER if phase.startswith("modernize:") else ANSWERS.get(
+            (LOCAL_ANSWER if local else MODERNIZE_ANSWER) if phase.startswith("modernize:") else ANSWERS.get(
                 phase, ("the agent's questions", "@copilot Q1: B", PROCESS)))
         if phase in ("sdd:specify", "sdd:clarify", "sdd:plan", "sdd:analyze"):
             reasons.append(f"{what[0].upper()}{what[1:]} in this pull request. Copy the presentation ID and "
@@ -588,12 +590,13 @@ def conflict_resolved(pr: dict) -> dict[str, None]:
 def cmd_waiting(repo: str, args: argparse.Namespace) -> int:
     threads = [t for t in (args.threads or "").split(",") if t]
     escalated = len(threads) or args.escalated
-    reasons = waiting_reasons(args.phase or "", args.awaiting_human, escalated, args.needs_info,
-                              docs_base(repo), args.assign)
-    if review := os.environ.get("REVIEW_STEP"):  # From code_review.py, only while no review thread is open.
-        reasons.insert(0, review)
     on_issue = args.needs_info or bool(args.assign)  # An intake runs once per round.
     pr = {} if on_issue else gh_json(f"repos/{repo}/pulls/{args.number}")
+    branch = ((pr or {}).get("head") or {}).get("ref") or "copilot/"
+    reasons = waiting_reasons(args.phase or "", args.awaiting_human, escalated, args.needs_info,
+                              docs_base(repo), args.assign, not branch.startswith("copilot/"))
+    if review := os.environ.get("REVIEW_STEP"):  # From code_review.py, only while no review thread is open.
+        reasons.insert(0, review)
     comments = gh_list(f"repos/{repo}/issues/{args.number}/comments?per_page=100")
     sections = read_notice(comments)[1]
     updated = harness_updated(repo, pr, sections.get("harness", ""))
@@ -982,11 +985,9 @@ class ConflictScan:
             elif number is not None:
                 self.pending[number] = 0
             elif self.branch is not None:
-                owner = self.repo.split("/", 1)[0]
-                pulls = f"repos/{self.repo}/pulls?state=open"
-                head = quote(f"{owner}:{self.branch}", safe="")
-                self.discover(f"{pulls}&head={head}&per_page=100", "head discovery")
-                self.discover(f"{pulls}&base={quote(self.branch, safe='')}&per_page=100", "base discovery")
+                # `discover` picks the branch's own. GitHub's filter by head finds nothing in a fork that belongs to the
+                # same owner as its parent.
+                self.discover(f"repos/{self.repo}/pulls?state=open&per_page=100")
             else:
                 self.discover(f"repos/{self.repo}/pulls?state=open&per_page=100")
             for attempt in range(6):

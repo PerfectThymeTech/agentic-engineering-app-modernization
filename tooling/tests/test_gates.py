@@ -4025,6 +4025,8 @@ class NotifyTest(unittest.TestCase):
         self.assertIn("`@copilot approve`", approval)
         self.assertIn(f"({base}docs/process.md#6-analyze-loop-and-approval-human)", approval)
         self.assertNotIn("model picker", " ".join(notify.waiting_reasons("sdd:clarify", True, 0, False)))
+        for local, example in ((False, "`@copilot Q1: B, Q2: recommended`"), (True, "`Q1: B, Q2: recommended`")):
+            self.assertIn(f"for example {example}", notify.waiting_reasons("modernize:translate", True, 0, False, local=local)[0])
         for agent, text, hint in (
                 ("sdd-developer", approval, r"choose (.+?) and High in the comment box's model picker"),
                 *((agent, " ".join(notify.waiting_reasons("", False, 0, False, base, agent)), rf"`{agent}` agent, (.+?), and High")

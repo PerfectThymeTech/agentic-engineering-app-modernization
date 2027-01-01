@@ -22,10 +22,7 @@ same input goes into the old and the new code, and the results must be equal.
    | Where | How | What you need |
    | --- | --- | --- |
    | **On GitHub**, without your computer | Add the label `modernize:ready` | The [two secrets](setup.md#secrets-for-the-agentic-workflows) and the [agentic workflows](setup.md#turn-on-the-agentic-workflows) |
-   | **In a local session**: the Copilot CLI, the Copilot app, or an IDE | Run `/speckit-agentic-modernize <issue>` in a checkout | Python 3.11 or later, Git 2.38 or later, the GitHub CLI, and the tools for both languages |
-
-On Windows, run a local session in WSL or a Linux container. CI runs the same commands on
-Linux, and results that were recorded on Windows can have other line endings.
+   | **In a local session**: the Copilot CLI, the Copilot app, or an IDE | Run `/speckit-agentic-modernize <issue>` in a checkout. See [what to know](#in-a-local-session) | Python 3.11, Git 2.38 and the GitHub CLI 2.48, or later versions, and the tools for both languages |
 
 That's all. The agent opens pull requests as it goes. You don't have to approve a plan,
 comment `continue`, or merge its modules.
@@ -83,14 +80,16 @@ Only when the old code doesn't settle something:
 - The new code would behave differently, or would keep a security or privacy problem.
 
 The agent first does everything that doesn't depend on the answer, and then asks all its
-questions at once, each with a recommendation. On GitHub, a 🔔 mentions you. Answer with
-one comment on the pull request:
+questions at once, each with a recommendation. A question holds back only the modules that
+wait for its answer, and the last pull request. On GitHub, a 🔔 mentions you. Answer with one
+comment on the pull request:
 
 ```text
 @copilot Q1: B, Q2: recommended
 ```
 
-In a local session, answer in the chat.
+In a local session, answer in the chat, or with a comment without `@copilot`. With it, the
+comment would start a second session on GitHub.
 
 A 🔔 also comes when the work stops for another reason, for example when a check still fails
 after the agent tried to repair it. It says why, and what you can do. On GitHub, a run every
@@ -123,6 +122,28 @@ list everything that was skipped, excused or not measured. That list stays curre
 merge. One thing it can't know: which single lines the settings of a coverage tool leave out.
 It names the commands, and the reviewer checks those settings.
 
+## In a local session
+
+- **On Windows,** use WSL or a Linux container, because CI runs the same commands on Linux.
+  Clone the repository **inside** of it. A worktree from Windows doesn't work there, and a
+  mounted Windows folder is about 40 times slower.
+- **Use the system of CI.** `Project checks` runs on `ubuntu-latest`, which was Ubuntu 26.04
+  in January 2027. Its log names the version under *Set up job*. Pin the version of the old
+  runtime in `setup`, and name it in `language`: another version can give other results.
+- **The last pull request needs a review from Copilot.** Without the
+  [agentic workflows](setup.md#turn-on-the-agentic-workflows), nobody requests it, and
+  `SDD gates` stays red. Select Copilot under **Reviewers**. When its review is there and its
+  threads are resolved, run `SDD gates` again: **Checks → SDD gates → Re-run jobs**.
+- **The status block** in the description follows about a minute after each push, when
+  `SDD gates` has run.
+
+## Change something before you merge
+
+Comment `@copilot <what to change>` on the last pull request, or tell the local session. The
+agent commits it to the branch `modernization/<NNN>-<slug>`, and the checks and reviews of the last pull
+request cover it. On GitHub, its list of what no check can judge updates itself. In a local
+session, the agent runs `modernization.py finish --issue <N>` again for that.
+
 ## After the merge
 
 The old and the new code are now both on your default branch, and every pull request still
@@ -148,7 +169,7 @@ Commands below are short for
 | Command | Use |
 | --- | --- |
 | `check` | Everything above. Add `--setup` to install the tools first, as CI does |
-| `record` | Run the old code and store its results as the expected ones. `--only tax/` limits it to one module |
+| `record` | Run the old code and store its results as the expected ones. `--only tax/` limits it to one module. `--decided` runs the new code instead, only for the cases with a `decision` |
 | `next` | Name the next step |
 | `setup` | Install the tools for both sides on this machine |
 
@@ -254,10 +275,12 @@ The report has to be in the LCOV, Cobertura or JaCoCo format, and it needs branc
 | Java, Kotlin | JaCoCo | The XML report |
 | JavaScript, TypeScript | c8 or Istanbul | LCOV |
 | C#, F# | coverlet | Cobertura |
+| COBOL (GnuCOBOL) | `cobc --coverage` with `gcov` | It measures the C code that `cobc` generates. A small script assigns that to the COBOL lines ([example](https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/16)) |
 | Rust | `cargo +nightly llvm-cov --branch --lcov` | Branches [need a nightly toolchain](https://github.com/taiki-e/cargo-llvm-cov). Use it only for this run, and pin its date |
 | Go | | The built-in tool counts statements, not branches. Without another tool, this needs an exception |
 
-We have run the first three. The others should work the same way, but nobody has tried them here.
+We have run those for C, Python, Java, COBOL and Rust. The others should work the same way, but
+nobody has tried them here.
 
 ### Cases
 
@@ -285,7 +308,8 @@ or in several files in a folder of that name:
   another runtime words its messages differently. `env` sets environment variables.
 - Binary data is `{"base64": "..."}`.
 - If a person decided that the new code behaves differently, the case has a `decision` with
-  the `reason` and the link, and `expect` holds the new result.
+  the `reason` and the link. Then `expect` holds the new result, and `modernize.py record
+  --decided` writes it.
 
 ### Modules
 
@@ -305,8 +329,9 @@ or in several files in a folder of that name:
 `status` is `pending`, `blocked` (with the `question`), or `done`. Each step has to change the
 status of its module, or take it out of the plan: nobody needs it, or another module has its
 code now. Its old files then belong under `not_ported` with the reason, or to that module.
-Every `target` is below `[target] path`, and `not_reached` names exactly
-the lines that no case reaches.
+Every `target` is below `[target] path`. `not_reached` names exactly the lines that no case
+reaches, or that run without one of their branches. Such a branch can come from the compiler
+alone: then the reason says so.
 
 ### Apps that aren't command-line programs
 
@@ -389,6 +414,7 @@ below, for example as the data that the screen gets. For the rest, the agent ask
 | *The modernization didn't start* | The comment says why. Fix it, and add `modernize:ready` again |
 | Nothing happens any more | Open the newest pull request into `modernization/<NNN>-<slug>`. If it waits for nothing, run **Actions → Modernization → Run workflow** with its number. If none is open, add `modernize:ready` to the issue |
 | A session stopped and no new one starts | Comment `@copilot continue` on the pull request. After 8 sessions for one pull request, or one without progress, it waits for you |
+| *This needs the GitHub CLI 2.48 or later* | The package of your system can be older. Install it from [cli.github.com](https://cli.github.com) |
 | A module is done but doesn't merge | The run of **Modernization** says what it waits for. After three reviews of a kind, add `sdd:re-review`, or re-request the one from Copilot |
 | `SDD gates`: *#12 doesn't ask for a modernization* | The issue needs the label `modernize:app`, both answers of the form, and an author with write access. Open a new one with the form |
 | `SDD gates`: *a modernization's ledger, which has no approval* | The pull request goes into the wrong branch. Only `modernization/<NNN>-<slug>` is right, and only that branch may go into the default branch |

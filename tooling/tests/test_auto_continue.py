@@ -78,10 +78,11 @@ class ModernizationTest(unittest.TestCase):
 
     def test_it_waits_for_a_person_or_the_review_of_a_finished_step(self):
         self.assertEqual(auto_continue.waiting_reason(self.ledger()), "")
-        for how, reason in (({"state": "done"}, "the current step is done"), ({"awaiting": "human"}, "waits on `human`"),
-                            ({"questions": "---\nstatus: open\n---\n"}, "open questions")):
+        for how, reason in (({"state": "done"}, "the current step is done"), ({"awaiting": "human"}, "waits on `human`")):
             with self.subTest(how=how):
                 self.assertIn(reason, auto_continue.waiting_reason(self.ledger(**how)))
+        # An open question holds back only the modules that wait for its answer.
+        self.assertEqual(auto_continue.waiting_reason(self.ledger(questions="---\nstatus: open\n---\n")), "")
 
     def test_it_goes_on_while_sessions_finish_work_and_stops_when_one_does_not(self):
         runs = [run(7), run(8, at="2026-12-10T11:40:00Z")]
@@ -313,6 +314,7 @@ class CheckPrTest(unittest.TestCase):
         waiting = done.replace("awaiting: agent", "awaiting: human")
         for questions, action in (("---\nstatus: open\n---\n", "skip"), ("---\nstatus: answered\n---\n", "relay")):
             self.assertEqual(self.check(pr=pr, gates=waiting, files=(), problem="x", questions=questions)[0][0], action)
+        self.assertEqual(self.check(pr=pr, gates=done, files=(), problem="x", questions="---\nstatus: open\n---\n")[0][0], "relay")
         # The next session pushed nothing either.
         marker = self.check(pr=pr, gates=done, files=(), problem="x")[1][0][0][-1].removeprefix("body=")
         comment = {"user": {"type": "User", "login": "owner"}, "body": marker, "created_at": "2026-12-10T11:30:00Z"}
