@@ -69,6 +69,10 @@ behavior → New code → Case* in the requirement table.
 The `modernize.py check` of `Project checks` runs the cases and measures the
 coverage. Don't repeat that, and don't report that there is no approval.
 
+If a local session asks you to write your review into a file below
+`specs/<NNN>-<slug>/reviews/`, write and commit only that file. It's the one exception
+to *read-only*.
+
 ## Checks
 
 | Area | What to verify |
@@ -98,7 +102,7 @@ body as follows:
 
 | Requirement | Implementation | Test | Status |
 | --- | --- | --- | --- |
-| FR-001 | path/to/file.ts:42 | path/to/test.ts:10 | ✅ |
+| FR-001 | `path/to/file.ts:42` | `path/to/test.ts:10` | ✅ |
 
 ### Findings
 1. **BLOCKING / MAJOR**: <finding> (<file:line>, <FR/T id>). Fix: <concrete fix>.
@@ -109,6 +113,9 @@ body as follows:
 ### Next step
 <For example: "The SDD review triage applies, rejects, or escalates each finding in its next round. Answer any escalated thread with `triage: apply` or `triage: reject <reason>`.">
 ```
+
+Cite files as `path:line` in code formatting, without a link: gh-aw replaces
+relative links with "link unavailable".
 
 Put every BLOCKING or MAJOR finding in an inline comment on the affected line,
 because the review triage processes threads. If there are only notes, the verdict

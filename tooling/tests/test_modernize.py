@@ -309,7 +309,7 @@ class ComparisonTest(Repository):
         self.plan["not_reached"] = [{"path": "legacy/calc.py", "lines": "3-4", "reason": "No caller passes more than 100."}]
         passed, text = self.check()
         self.assertTrue(passed, text)
-        self.assertIn("Old code that no case reaches: `legacy/calc.py`, line 3-4. No caller", text)
+        self.assertIn("Old code that no case reaches, or not in every branch: `legacy/calc.py`, line 3-4. No caller", text)
         self.cases.append(case("large", "200"))
         self.record()
         passed, text = self.check()
@@ -449,6 +449,11 @@ class ComparisonTest(Repository):
             line = next(line for line in text.splitlines() if line.startswith(f"- Commands that measure the {side} code: "))
             self.assertIn(f"`{command}`", line)
             self.assertIn("The settings of these tools can leave code out", line)
+        self.write("modernization/drivers/old.py", "# 1 // 10\n")
+        self.config["source"]["build"] = ["for name in a b; do\n  echo $name\ndone"]
+        text = "\n".join(modernize.open_points(self.root, {"spec": DIRECTORY, **self.config}, self.plan, self.cases, modernize.known_files(self.root), "main"))
+        self.assertIn("\n  ```sh\n  for name in a b; do\n    echo $name\n  done\n  ```\n", text)
+        self.assertIn("Drivers that run the cases: `modernization/drivers/old.py`. A wrong driver can hide a difference.", text)
 
     def test_code_that_nobody_measures_is_named(self):
         self.git("checkout", "-q", "main")
@@ -467,7 +472,8 @@ class ComparisonTest(Repository):
         self.assertTrue(passed, text)
         self.assertIn(f"New files outside of `app`, which no coverage counts: `lib/helper.py`, `{DIRECTORY}/helper.py`.", text)
         self.assertIn("Changed or deleted files outside of `app`: `README.md`, `moved.txt`.", text)
-        self.assertIn("Drivers that run the cases: `modernization/cases/helper.py`.", text)
+        self.assertIn("Scripts that help to run or measure: `modernization/cases/helper.py`.", text)
+        self.assertNotIn("Drivers that run the cases", text)
         self.assertIn("Files below `app` that no coverage tool measured: `app/schema.sql` (1 line).", text)
         # What the default branch changed meanwhile isn't this modernization's change.
         self.commit()
@@ -650,6 +656,32 @@ class ComparisonTest(Repository):
         passed, text = self.check()
         self.assertTrue(passed, text)
         self.assertIn("⚠️ **The old code didn't run.** 2 expected result(s)", text)
+
+    def test_the_result_of_a_decision_comes_from_the_new_code(self):
+        self.write("app/src/calc.py", NEW.replace("full", "FULL"))
+        self.cases[0] |= {"decision": {"reason": "Capitals", "decision": DECISION}}
+        del self.cases[0]["expect"]
+        self.write("modernization/cases/calc.json", self.cases)
+        self.assertIn("calc/small: no expected result yet. Run `modernize.py record --decided`", self.check()[1])
+
+        def record(*args):
+            with patch.object(modernize, "repository", return_value=self.root), redirect_stdout(StringIO()) as out:
+                self.assertEqual(modernize.main(["record", "--main", "main", *args]), 0, out.getvalue())
+            self.cases = json.loads((self.root / "modernization/cases/calc.json").read_text(encoding="utf-8"))
+            return out.getvalue()
+
+        # Each side is recorded without the other one.
+        gone = f"{PYTHON} -c \"import os, sys; sys.exit(os.path.exists('{{}}'))\""
+        self.config["source"]["build"], self.config["target"]["build"] = [gone.format("app")], [gone.format("legacy")]
+        self.write_config()
+        self.assertIn("Recorded 0 result(s) of the old code.", record())
+        large = self.cases[1]["expect"]
+        self.assertIn("Recorded 1 result(s) of the new code.", record("--decided"))
+        self.assertEqual(self.cases[0]["expect"]["stdout"].strip(), "FULL 5")
+        self.assertEqual(self.cases[1]["expect"], large, "every other result still comes from the old code")
+        passed, text = self.check()
+        self.assertFalse(passed)
+        self.assertNotIn("calc/small", text.split("### Problems")[1])
 
     def test_an_intended_difference_needs_a_decision_and_a_difference(self):
         self.write("app/src/calc.py", NEW.replace("full", "normal"))

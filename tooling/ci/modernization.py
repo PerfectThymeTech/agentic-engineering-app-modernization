@@ -48,6 +48,7 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auto_continue  # noqa: E402  (tooling/ci, next to this script)
 
+CLI = (2, 48)  # the oldest GitHub CLI that knows `gh api --slurp`
 NAME = r"\d{3,7}-[a-z0-9]+(?:-[a-z0-9]+)*"
 BRANCH = re.compile(rf"modernization/({NAME})")
 LABEL, READY, NEEDS_INFO = "modernize:app", "modernize:ready", "sdd:needs-info"
@@ -243,7 +244,8 @@ def review_problems(run: Run, root: Path, head: str) -> list[str]:
     commit = fields.get("commit", "")
     if fields.get("step") != ledger.get("step") or not fields.get("reviewer") or not re.fullmatch("[0-9a-f]{40}", commit):
         return [f"`{path}` must name the `step`, the `commit`, the `reviewer` and the `verdict`."]
-    if fields.get("verdict") != "pass":
+    # The reviewer's own words: "Conforms" or "Conforms with notes".
+    if not re.match(r"\W*(?:conforms|pass)\b", fields.get("verdict", ""), re.I):
         return [f"The review in `{path}` asks for changes."]
     own = [f":(exclude){run.directory}/{name}" for name in ("gates.md", "questions.md", "reviews")]
     if git("merge-base", "--is-ancestor", commit, head) or git("diff", "--quiet", commit, head, "--", ".", *own):
@@ -368,9 +370,9 @@ def branch_of(repo: str, number: int) -> str:
     return found[0] if found else ""
 
 
-def open_pulls(repo: str, **where: str) -> list[dict]:
-    query = "&".join(f"{key}={quote(value, safe=':')}" for key, value in where.items())
-    return api(f"repos/{repo}/pulls?state=open&per_page=100&{query}")
+def open_pulls(repo: str, base: str) -> list[dict]:
+    pages = auto_continue.gh_pages(f"repos/{repo}/pulls?state=open&base={quote(base, safe='')}&per_page=100")
+    return [pr for page in pages for pr in page]
 
 
 # --- Moving on --------------------------------------------------------------------------
@@ -403,7 +405,7 @@ def start(repo: str, number: int, local: bool) -> str:
 
 def proceed(repo: str, run: Run) -> str:
     """Start the next step of a modernization, unless one is open."""
-    if step := next(iter(open_pulls(repo, base=run.branch)), None):
+    if step := next(iter(open_pulls(repo, run.branch)), None):
         return f"#{step['number']} is open. Comment `@copilot continue` there to go on"
     gates = auto_continue.read_file(repo, f"{run.directory}/gates.md", run.branch)
     if auto_continue.parse_ledger(gates)["data"].get("understand") != "done":
@@ -635,10 +637,8 @@ def progress(repo: str, pr: dict, run: Run) -> str:
     `working`, or `unlogged`. The first commit of a session is empty, and its ledger still says that the previous step
     is done."""
     ledger = auto_continue.read_ledger(repo, run.directory, pr["head"]["sha"])
-    if ledger["questions_open"]:
-        return "waits"
     if ledger["data"].get("awaiting") == "human":
-        return "unasked"
+        return "waits" if ledger["questions_open"] else "unasked"
     if ledger["data"].get("step_state", "done") != "done":
         return "working"
     base = auto_continue.read_ledger(repo, run.directory, run.branch)
@@ -736,7 +736,7 @@ def modernizations(repo: str) -> Iterator[tuple[Run, str, list[dict]]]:
     for ref in api(f"repos/{repo}/git/matching-refs/heads/modernization/"):
         if named := BRANCH.fullmatch(ref["ref"].removeprefix("refs/heads/")):
             run = Run(named[1], False)
-            yield run, ref["object"]["sha"], open_pulls(repo, base=run.branch)
+            yield run, ref["object"]["sha"], open_pulls(repo, run.branch)
 
 
 def watch(repo: str) -> str:
@@ -798,7 +798,7 @@ def finish_issue(repo: str, number: int) -> str:
     if not branch:
         raise Stop(f"#{number} has no modernization branch")
     run = Run(branch.partition("/")[2], False)
-    if step := next(iter(open_pulls(repo, base=branch)), None):
+    if step := next(iter(open_pulls(repo, branch)), None):
         raise Stop(f"#{step['number']} is still open")
     waiting, modules = next_module(auto_continue.read_file(repo, f"{run.directory}/modules.json", branch))
     if waiting != "verify":
@@ -807,7 +807,9 @@ def finish_issue(repo: str, number: int) -> str:
 
 
 def last_pull(repo: str, run: Run, default: str) -> dict | None:
-    return next(iter(open_pulls(repo, head=f"{repo.partition('/')[0]}:{run.branch}", base=default)), None)
+    # GitHub's own filter by head finds nothing in a fork that belongs to the same owner as its parent.
+    return next((pr for pr in open_pulls(repo, default) if pr["head"]["ref"] == run.branch
+                 and ((pr["head"].get("repo") or {}).get("full_name") or "").lower() == repo.lower()), None)
 
 
 def with_points(body: str, points: str) -> str:
@@ -826,7 +828,7 @@ def finish(repo: str, run: Run) -> str:
     with checkout(f"origin/{run.branch}") as tree:
         points = open_points(tree, f"origin/{default}")
     if len(points) > BODY_LIMIT:
-        points = points[:BODY_LIMIT].rpartition("\n")[0] + "\n- … and more: see the summary of `Project checks`."
+        points = points[:BODY_LIMIT].rpartition("\n- ")[0] + "\n- … and more: see the summary of `Project checks`."
     if last := last_pull(repo, run, default):
         old = (api(f"repos/{repo}/pulls/{last['number']}")["body"] or "").replace("\r\n", "\n")
         if (new := with_points(old, points)) != old:
@@ -913,6 +915,10 @@ def stopped(repo: str, args: argparse.Namespace, error: Exception) -> None:
             alarm(repo, args.number, run, reason, pr["head"]["sha"])
 
 
+def cli_version() -> str:
+    return subprocess.run(["gh", "--version"], check=True, capture_output=True, text=True, encoding="utf-8").stdout
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -930,6 +936,10 @@ def main(argv: list[str] | None = None) -> int:
     target.add_argument("--number", type=int)
     target.add_argument("--sha")
     args = parser.parse_args(argv)
+    version = re.search(r"(\d+)\.(\d+)\.\d+", cli_version())
+    if version and (int(version[1]), int(version[2])) < CLI:
+        print(f"Stopped: this needs the GitHub CLI {CLI[0]}.{CLI[1]} or later (https://cli.github.com), and here is {version[0]}.")
+        return 1
     repo = os.environ["GITHUB_REPOSITORY"]
     try:
         if args.command == "start":

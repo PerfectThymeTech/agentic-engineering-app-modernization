@@ -35,7 +35,7 @@ In this command:
   always with `--feature-dir <DIR>` after the subcommand.
 - `modernize.py` is `python3 .specify/extensions/agentic/scripts/python/modernize.py`.
 - `modernization.py` is `python3 tooling/ci/modernization.py`. It needs
-  `GITHUB_REPOSITORY=<owner>/<repo>` in the environment.
+  `GITHUB_REPOSITORY=<owner>/<repo>` in the environment and the GitHub CLI 2.48 or later.
 - Use `python` if `python3` isn't available.
 
 ## Where you run
@@ -47,6 +47,8 @@ In this command:
   `modernize:ready` to the issue instead of assigning you by hand.
 - **Local session** (an IDE, the Copilot CLI, or the Copilot app): do every
   step yourself, one after the other, in this session. Don't stop between them.
+  *In a local session* in `docs/modernization.md` says where to clone and which
+  system to use.
 
 ## Steps
 
@@ -73,7 +75,8 @@ In this command:
 1. **Get the old code to run.** Build it and run its tests. Put the commands in
    `[source]` of `modernization.toml`. Write down which tests pass. If it
    doesn't run, try other versions of its tools, a compatible compiler, or a
-   container before you ask.
+   container before you ask. Pin the version of the old runtime in `setup`, and name
+   it in `language`: another version can give other results.
 2. **List everything** under the old path: programs, libraries, data formats,
    screens, jobs, and the systems it talks to. Nothing may get lost: every file
    ends up in a module or, with a reason, under `not_ported`.
@@ -97,8 +100,9 @@ In this command:
    the new code that measures branches; a pinned nightly or preview toolchain only
    for that run is fine. Each side's `setup` lists all tools that this side needs, also
    for its driver. No command may change the old code or a driver. If the old build
-   writes into its own folder, build in a copy below `build/` and measure there. For the old code, measure the lines and branches
-   that the cases reach. If no tool can, that's a question for a person.
+   writes into its own folder, build in a copy below `build/` and measure there. For
+   the old code, measure the lines and branches that the cases reach. If no tool can,
+   that's a question for a person.
 7. **Turn the inputs of the old tests into cases**, then
    `modernize.py record` and `modernize.py check`.
 8. Ask about gaps that concern the whole application now (*Ask a person*). Then
@@ -123,8 +127,9 @@ In this command:
    passes. It names every difference, every line of the old code that no case
    reaches, and every line and branch of the new code that no test runs.
    - Old code that really can't run, such as a function without a caller, goes
-     under `not_reached` with the reason and exactly its lines. Code that could run but
-     that you can't trigger is a question.
+     under `not_reached` with the reason and exactly its lines. So does a line that runs
+     without a branch that only the compiler has. Code that could run but that you can't
+     trigger is a question.
    - Only the cases of finished modules count for their old code. So a module that
      others call needs its own cases.
    - A difference is a mistake in the new code until you've proved otherwise.
@@ -147,29 +152,28 @@ In this command:
    - Anything else, or the variable is missing: start a **separate agent**, such as
      the `spec-reviewer`. Give it the pull request's base and head commit, and tell
      it to follow *Modernization pull requests* in
-     `.github/agents/spec-reviewer.agent.md`, to change nothing, and to return its
-     findings and a verdict. Fix what it finds, and have the new commit reviewed
-     again. Then store its last answer in `DIR/reviews/<step>.md`:
+     `.github/agents/spec-reviewer.agent.md`, and to write its review into
+     `DIR/reviews/<step>.md` and commit only that file. Then the history shows that
+     nobody changed its words. Fix what it finds, and have the new commit reviewed
+     again. The file starts like this:
 
      ```markdown
      ---
      step: <step>
      commit: <full SHA that it reviewed>
      reviewer: <the agent and its model>
-     verdict: <pass or changes, exactly as it said>
+     verdict: <Conforms, Conforms with notes, or Changes requested>
      ---
-
-     <its review, unchanged>
      ```
 
-     After that commit, only `gates.md`, `questions.md` and `reviews/` may change.
-     You never review your own step and never change a verdict. If you can't start
+     After the reviewed commit, only `gates.md`, `questions.md` and `reviews/` may
+     change. You never review your own step and never edit a review. If you can't start
      another agent, ask the person to review the pull request.
 3. `gates.py log "finished <step>: <result>"`, `gates.py set step_state=done`, commit,
    and push. Without a new entry in the log and a new `status` of its module, the step
-   can't merge. Locally, also fill the
-   status block:
+   can't merge. Locally, also fill the status block after the push:
    `python3 tooling/ci/status_block.py --number <number> --ledger-dir <DIR>`.
+   `SDD gates` does the same about a minute later.
 4. **In the cloud, end the session here.** The workflow marks the pull request
    ready, merges it after the reviews, and starts the next step.
 5. **Locally:**
@@ -188,6 +192,14 @@ In the cloud, the workflow opens the last pull request. Locally, run
 the default branch and lists what no check can judge. Run it again after every later
 change to the modernization branch, so that the list stays current.
 
+If the review automation is off, `SDD gates` stays red until Copilot has reviewed it.
+Tell the person to select Copilot under **Reviewers**. Handle its findings, and then
+run the failed check again with `gh run rerun <run ID>`.
+
+**To change something now,** commit it to the modernization branch, run
+`modernize.py check`, push, and run `finish` again. The last pull request's checks and
+reviews cover it.
+
 Then stop. **Only a person merges it.** Tell them what to look at: the accepted
 gaps, the intended differences, what wasn't ported, and the drivers.
 
@@ -204,10 +216,11 @@ Ask only when one of these is true. Settle everything else yourself and log it w
 - The new code would behave differently, or would keep a security or privacy problem
   of the old code.
 
-**Ask once, not every time.** If a question concerns one module, set its `status` to
-`blocked` with the `question`, finish the step, and go on with the next module.
-`modernize.py next` says `ask` when nothing else is left. Then ask everything in one
-round.
+**Ask once, not every time.** Set each module that waits for an answer to `blocked` with
+the `question`, finish the step, and go on with the next module. `modernize.py next` says
+`ask` when nothing else is left. Then ask everything in one round. In a live session, you
+can ask earlier and go on meanwhile: an open question in `questions.md` holds back only the
+`blocked` modules and the last pull request, as long as the ledger says `awaiting=agent`.
 
 **How:** give each question two or three options with their consequences, and recommend
 one. Normally that's what the old code does today.
@@ -219,15 +232,18 @@ one. Normally that's what the old code does today.
   `.specify/extensions/agentic/templates/questions-template.md` with
   `gate: modernize` and `status: open`. Run `gates.py set awaiting=human`, push, and
   end the session with how to answer: one pull request comment such as
-  `@copilot Q1: B, Q2: recommended`.
+  `@copilot Q1: B, Q2: recommended`. In a local session, it's the same without `@copilot`,
+  which would start a second session on GitHub.
 
 **Apply an answer:** change `spec.md`, set the module back to `pending` and remove its
 `question`, set `status: answered` in `questions.md`, and run
 `gates.py set awaiting=agent`. If a module isn't ported after all, or another one gets
 its code, take it out of `modules.json`, put its old files under `not_ported` or into the
-other module's `source`, and keep its name as the ledger's `step`. An accepted gap becomes an `[[exception]]`, and an
-intended difference a `decision` in its case. Both link the comment with the person's
-answer. Without that link, the check fails.
+other module's `source`, and keep its name as the ledger's `step`. An accepted gap
+becomes an `[[exception]]`, and an intended difference a `decision` in its case. Both
+link the comment with the person's answer. Without that link, the check fails. For a case
+with a `decision`, `modernize.py record --decided` stores what the new code does. Compare
+that with the decision.
 
 ## Session time
 

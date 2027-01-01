@@ -322,7 +322,7 @@ class Repository:
                 raise AssertionError(path)
             pages = [rows[i:i + 100] for i in range(0, len(rows), 100)] or [[]]
             self.reads[path.split("/")[-1]] += len(pages)
-            if self.partial and "head" in query:
+            if self.partial and path == "pulls":
                 raise subprocess.CalledProcessError(1, args, output=json.dumps(pages))
             return json.dumps(pages)
         if path.startswith("pulls/"):
@@ -472,7 +472,7 @@ class ScopedReplayTest(unittest.TestCase):
             ((Push(0, "copilot/feature-sdd-conflict-scans", FIRST),
               Push(98, "copilot/feature-sdd-conflict-scans", head_sha="b" * 40),
               Push(160, "copilot/feature-sdd-conflict-scans", head_sha="c" * 40)),
-             (3, 3, 0, 3, 9, 3), (3, 3, 0, 3, 18, 1),
+             (3, 3, 0, 3, 9, 3), (3, 3, 0, 3, 15, 1),
              [(FIRST, 20), ((11, "b" * 40), 118), ((11, "c" * 40), 180)], 1),
         )
         for events, old_totals, new_totals, expected, notices in traces:
@@ -491,7 +491,7 @@ class ScopedReplayTest(unittest.TestCase):
                   Push(2, "copilot/topic", head_sha="c" * 40))
         before, after = baseline(events), replay(events)
         self.assertEqual(totals(before), (3, 2, 1, 3, 6, 1))
-        self.assertEqual(totals(after), (3, 2, 1, 3, 13, 1))
+        self.assertEqual(totals(after), (3, 2, 1, 3, 11, 1))
         self.assertEqual(before.posts, [((11, "c" * 40), 20)])
         self.assertEqual(after.posts, before.posts)
         self.assertEqual(after.delays, [18])
@@ -585,14 +585,14 @@ class ScopedReplayTest(unittest.TestCase):
     def test_independent_branches_start_at_once_without_losing_a_signal(self):
         before, after = baseline(DISTINCT), replay(DISTINCT)
         self.assertEqual(totals(before), (3, 2, 1, 3, 8, 2))
-        self.assertEqual(totals(after), (3, 3, 0, 3, 18, 2))
+        self.assertEqual(totals(after), (3, 3, 0, 3, 15, 2))
         self.assertEqual(after.posts, [(FIRST, 20), (SECOND, 36)])
         self.assertEqual(after.delays, [20, 20])
 
-    def test_mixed_burst_preserves_read_count_and_full_work(self):
+    def test_mixed_burst_needs_fewer_reads_and_keeps_the_full_work(self):
         before, after = baseline(MIXED), replay(MIXED)
         self.assertEqual(totals(before), (8, 10, 0, 6, 52, 2))
-        self.assertEqual(totals(after), (8, 10, 0, 6, 52, 2))
+        self.assertEqual(totals(after), (8, 10, 0, 6, 46, 2))
         self.assertEqual(after.starts["harness"], [(3, 40), (6, 130)])
         self.assertEqual(after.posts, [(FIRST, 20), (SECOND, 40)])
         self.assertEqual(after.delays, [20, 20])
@@ -626,16 +626,16 @@ class ScopedReplayTest(unittest.TestCase):
         repo.run("conflicts", Push(70, manual=True))
         self.assertEqual(repo.notices, [SECOND])
 
-    def test_empty_and_scoped_reads_are_independent_of_unrelated_pulls(self):
-        for count in (0, 101):
+    def test_unrelated_pulls_cost_only_their_page_of_the_list(self):
+        for count, pages in ((0, 1), (101, 2)):
             repo = Repository([pull(n, ref=f"other/{n}") for n in range(1, count + 1)])
             repo.run("conflicts", Push(0, "missing"))
-            self.assertEqual(repo.reads, {"pulls": 2})
+            self.assertEqual(repo.reads, {"pulls": pages})
             repo.pulls[200] = pull(200, ref="release", body="")
             repo.pulls[201] = pull(201, ref="copilot/work", base="release")
             repo.pulls[202] = pull(202, ref="release", repo="fork/r")
             repo.run("conflicts", Push(20, "release"))
-            self.assertEqual(repo.reads, {"pulls": 4, "detail": 4, "comments": 6, "sessions": 2, "issue": 1})
+            self.assertEqual(repo.reads, {"pulls": 2 * pages, "detail": 4, "comments": 6, "sessions": 2, "issue": 1})
             self.assertEqual(repo.notices, [(200, "a" * 40), (201, "a" * 40)])
             self.assertIn("@alice @bob:", repo.bodies[0])
             self.assertIn("@copilot merge main and resolve the conflicts", repo.bodies[0])
@@ -681,7 +681,7 @@ class ScopedReplayTest(unittest.TestCase):
         repo.partial = True
         repo.writes = ["refused", "ambiguous"]
         repo.run("conflicts", Push(0, "work"), incomplete=True)
-        self.assertEqual(repo.reads["pulls"], 3)
+        self.assertEqual(repo.reads["pulls"], 2)
         self.assertEqual(repo.attempts, [11, 12])
         self.assertEqual(repo.notices, [SECOND])
         repo.partial = False
@@ -711,8 +711,8 @@ class ScopedReplayTest(unittest.TestCase):
         repo.changes[11] = states
         repo.cost = 45
         repo.run("conflicts", Push(0, "work"), incomplete=True)
-        self.assertEqual(repo.now, 470)  # settling + ten reads + one shared wait
-        self.assertEqual(repo.timeouts[-1], 55)
+        self.assertEqual(repo.now, 425)  # settling + nine reads + one shared wait
+        self.assertEqual(repo.timeouts[-1], 100)
         self.assertIn("final validation for #11", repo.output)
         self.assertEqual(repo.attempts, [])
         repo.cost = 0

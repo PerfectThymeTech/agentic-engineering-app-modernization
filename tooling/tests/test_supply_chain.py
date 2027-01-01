@@ -13,8 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CI = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 RULESET = ROOT / "tooling/repo/rulesets/main.json"
-# As in a project: without the line for the template's own repository.
-HARNESS_FILES = re.sub(r"\$\{\{.*\}\}", "", "".join(re.findall(r"^  HARNESS_FILES: \|\n((?:    .*\n)+)", CI, re.M)))
+HARNESS_FILES = "".join(re.findall(r"^  HARNESS_FILES: \|\n((?:    .*\n)+)", CI, re.M))
 
 
 def job_block(name):
@@ -435,6 +434,9 @@ class SpecOnlyChangesTests(unittest.TestCase):
         # Without the files that aren't listed, a test that needs one of them fails.
         self.assertIn("sparse-checkout: ${{ env.HARNESS_FILES }}\n          sparse-checkout-cone-mode: false\n",
                       step_block(harness, "Check out"))
+        # "/*" would hide such a failure in the template's CI (#607). A project may list what it wants.
+        if os.environ.get("GITHUB_REPOSITORY") == "PerfectThymeTech/agentic-engineering":
+            self.assertNotIn("/*", HARNESS_FILES)
 
     def test_harness_checks_run_if_one_of_their_files_differs_from_the_default_branch(self):
         self.commit("harness", {"tooling/a.py": "1\n", "docs/setup.md": "1\n", ".github/a.yml": "1\n"})
@@ -549,7 +551,12 @@ class AzureEnvironmentTests(unittest.TestCase):
 
     def decide(self, environments, event="pull_request", changed="infra/app/main.tf"):
         """Runs the step with a stand-in for `gh`. `environments` are names with their branch rules; None: GitHub fails."""
-        answers = {"pulls": [{"number": 7, "head": {"sha": "commit"}}], "pulls_7_files": [{"filename": changed}]}
+        def pull(number, ref, repo, sha="commit"):
+            return {"number": number, "head": {"sha": sha, "ref": ref, "repo": {"full_name": repo} if repo else None}}
+
+        answers = {"pulls": [pull(4, "feature", "stranger/repo"), pull(5, "other", "octo/repo"), pull(6, "feature", None),
+                             pull(8, "feature", "octo/repo", "older"), pull(7, "feature", "octo/repo")],
+                   "pulls_7_files": [{"filename": changed}]}
         if environments is not None:
             answers["environments"] = {"environments": [{"name": name} for name in environments]}
             answers.update({f"environments_{name.lower()}_deployment-branch-policies": rule for name, rule in environments.items()})
@@ -560,7 +567,8 @@ class AzureEnvironmentTests(unittest.TestCase):
             gh.write_text("""#!/bin/bash
 query=.
 while (($#)); do
-  case "$1" in repos/*) url="${1#repos/octo/repo/}" ;; --jq) query="$2"; shift ;; esac
+  # GitHub's filter by head finds nothing in a fork that belongs to the same owner as its parent.
+  case "$1" in repos/*) url="${1#repos/octo/repo/}" ;; --jq) query="$2"; shift ;; *head=*) echo "[]"; exit ;; esac
   shift
 done
 url="${url%%\\?*}"

@@ -131,7 +131,7 @@ def waiting_reason(ledger: dict) -> str:
         return "no implement or converge work is in progress"
     if data.get("awaiting") != "agent":
         return f"the ledger waits on `{data.get('awaiting')}`"
-    if ledger["questions_open"]:
+    if ledger["questions_open"] and not modernizes(ledger):  # There, other modules go on meanwhile.
         return "questions.md has open questions"
     return ""
 
@@ -308,7 +308,7 @@ def relay_body(ledger: dict, decision: dict, cap: int = CAP, model: str = "", pr
     return "\n".join([
         f"@copilot{model} continue: run `/speckit-agentic-start{target}` and resume from the gate ledger and the "
         "ticked tasks. Keep working across phases and into convergence while the session budget allows. "
-        "Push after every task and pause cleanly as the implement and converge commands describe. "
+        "Push and pause as the implement and converge commands describe. "
         "Follow the *Implementing an SDD feature* rules in "
         "`.github/copilot-instructions.md`: this session runs without the custom agent.",
         "",
@@ -493,8 +493,8 @@ def assess(repo: str, pr: dict, trusted: Callable[[dict], bool], now: datetime, 
     if problem:
         # Perhaps the session pushed nothing. Then the ledger is missing, or it's still the one of the previous step.
         # Only an open question waits for a person.
-        ledger["data"] = {"kind": "modernize", "issue": name.partition("-")[0].lstrip("0"), **ledger["data"],
-                          "step_state": "in-progress", "awaiting": "human" if ledger["questions_open"] else "agent"}
+        ledger["data"] = {"kind": "modernize", "issue": name.partition("-")[0].lstrip("0"), "awaiting": "agent",
+                          **ledger["data"], "step_state": "in-progress", **({} if ledger["questions_open"] else {"awaiting": "agent"})}
     if reason := waiting_reason(ledger):
         return skip(reason)
     sessions = agent_sessions(branch_runs(repo, pr["head"]["ref"], deadline=deadline))
