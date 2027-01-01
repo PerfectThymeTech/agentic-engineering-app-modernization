@@ -11,6 +11,12 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 use water_billing::system::lock;
 
+/// All files of the three programs.
+const FILES: [&str; 10] = [
+    "PARMIN", "TARIFF", "CUSTIN", "TRANIN", "CUSTOUT", "BILLS", "EXCEPT", "REPORT", "DATEREQ",
+    "DATERES",
+];
+
 /// An empty folder that is deleted at the end of the test.
 pub struct Folder(pub PathBuf);
 
@@ -55,6 +61,12 @@ impl Folder {
 
     pub fn command(&self, program: &str, variables: &[(&str, &str)]) -> Command {
         let mut command = Command::new(program);
+        // The files of whoever runs the tests aren't for them.
+        for file in FILES {
+            for prefix in ["DD_", "dd_", ""] {
+                command.env_remove(format!("{prefix}{file}"));
+            }
+        }
         command.current_dir(&self.0).envs(variables.iter().copied());
         command
     }
