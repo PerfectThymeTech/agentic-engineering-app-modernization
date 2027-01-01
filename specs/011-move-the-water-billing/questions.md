@@ -40,8 +40,9 @@ it, because the rules for every other damaged record then apply to this one, too
 
 **Question:** Is it acceptable that the new code gives its own result where the old one is undefined?
 
-Amounts in CUSTIN and BILLS are packed: two digits for each byte. If a damaged file has a half
-byte above 9 there, the programs still calculate with it. For most of these numbers, the old result
+Amounts in CUSTIN are packed: two digits for each byte. Those in BILLS are text, and the
+program packs them before it adds them. If a damaged file leads to a half byte above 9, the
+programs still calculate with it. For most of these numbers, the old result
 follows a rule, and the new code gives the same one. But in some sums, GnuCOBOL 3.2 reads
 memory outside of its own table (`libcob/numeric.c`), so the result depends on what happens to
 be there. Another build of GnuCOBOL can give another result. This can't be tested.

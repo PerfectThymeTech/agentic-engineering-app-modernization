@@ -98,9 +98,10 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
     letter O are 25,449.
   - A tariff's number or a last reading that starts with the byte 255 counts as 10 to the
     power of its length, and with the byte 0 as the same number, but negative.
-  - In sums of packed numbers, a pair whose second digit is above 9 counts as 255, and one
-    whose first digit is above 9 as 0. A pair of the sum that gets too large for that
-    becomes two digits of 15.
+  - In sums of packed numbers, each pair of digits is added on its own. A pair whose first
+    digit is above 9 counts as 0, whatever its second digit is. Any other pair whose second
+    digit is above 9 counts as 255. If a pair of the sum is above 99 after the carry, it
+    becomes two digits of 15, which count as 0 in the next sum.
   - In sums, a packed number whose last half byte is 0 instead of a sign counts ten times as
     much. A field of blanks is such a number: a balance of blanks and a payment of 0.01 give
     202,020.19. That's 20,202,020.20 minus 0.01, without the leading digits (FR-011).
@@ -205,7 +206,8 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   billed with another member's balance. (`READ` in LWBILL:329; runtime)
 
 - **FR-059** An account number of seven bytes `FF` is treated like any other damaged one: the
-  customer gets E01 and is copied, and a transaction gets E41. No number is higher, so the
+  customer gets E01 and is copied. A transaction gets E41, or E42 if CUSTIN has a customer with
+  the same number (FR-046). No number is higher, so the
   next record with another number is out of sequence, and the run stops as in FR-050. The same
   goes for a second such customer. **This is an intended difference**
   ([question 5][decision-2]). The old program uses this value as its own mark for the end of
@@ -337,16 +339,24 @@ They contradict no written rule, so the new code does the same.
 
 Some damaged numbers make GnuCOBOL's runtime read memory outside of one of its tables
 (`libcob/numeric.c`, version 3.2, lines 3218-3357). The result then depends on what happens to
-be there, and another build of GnuCOBOL can give another one. It happens only in a sum of
-packed numbers, for a pair of digits whose second one is above 9: if both numbers have one at
-the same place, or if the smaller of two numbers with different signs has one. These sums are
-the balance with its payments and the charges of the year in `lwbill`, and the amounts to pay
-in `lwsumm`. Half bytes above 9 can't come from the programs themselves, only from a damaged
-file.
+be there, and another build of GnuCOBOL can give another one. These sums are the balance with
+its payments and the charges of the year in `lwbill`, and the amounts to pay in `lwsumm`. Half
+bytes above 9 can't come from the programs themselves, only from a damaged file.
 
-In exactly these sums, the new programs give a result of their own: such a pair counts as 255,
-like in FR-013. That's an accepted gap ([question 6][decision-2]), and no case can cover it.
-Everywhere else, damaged numbers give the old results.
+It happens only for a pair that counts as 255 by FR-013, and only in these two cases:
+
+- **Both numbers have the same sign:** both have such a pair at the same place.
+- **The signs differ,** so the smaller number is taken from the larger one: the smaller one has
+  such a pair, and the larger one doesn't have one at the same place.
+
+Every other combination has a defined result, also with damaged digits. Example: amounts to pay
+of `000000500`, `0000000O0` and `0000000O0` add up to 45.50, because the second sum already has
+two digits of 15, which count as 0.
+
+In the two cases, the new programs give a result of their own: that pair of the sum becomes two
+digits of 15, like in FR-013. That's an accepted gap ([question 6][decision-2]), and no case can
+cover it. The two cases are complete: for all 65,536 combinations of two pairs, with every
+possible carry, the place that the runtime reads is outside of its table exactly then.
 
 This was checked with random files, many of them damaged:
 

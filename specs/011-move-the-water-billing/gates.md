@@ -45,3 +45,4 @@ anywhere else.
 - 2027-01-01 — applied the answers Q5: B, Q6: A, Q7: A — https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289396988
 - 2027-01-01 — agent decision: fcntl locks, declared in locks.rs, instead of File::try_lock — old programs and scripts see them, so nothing differs (replaces the earlier decision)
 - 2027-01-01 — corrected the description after the review: locks, limits of counters, days of DIFF and DUED, tariff dates, and six references to lines
+- 2027-01-01 — narrowed the undefined sums to the exact condition after the second review (spec.md, Where the old result is undefined)
