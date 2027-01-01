@@ -287,11 +287,16 @@ def has_exception(config: dict, rule: str) -> bool:
     return any(isinstance(item, dict) and item.get("rule") == rule for item in config.get("exception", []))
 
 
-def known_files(root: Path) -> set[str]:
-    """The repository's files, without ignored ones such as build output."""
-    listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root, check=True,
+def listed(root: Path) -> set[str]:
+    """What Git knows or would add, without ignored files such as build output."""
+    names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root, check=True,
                             capture_output=True).stdout.decode("utf-8", "surrogateescape")
-    return {name for name in listed.split("\0") if name and (root / name).is_file()}
+    return {name for name in names.split("\0") if name and os.path.lexists(root / name)}
+
+
+def known_files(root: Path) -> set[str]:
+    """The repository's files. A link to a folder isn't one: its files count where they are."""
+    return {name for name in listed(root) if (root / name).is_file()}
 
 
 def matching(root: Path, patterns: Iterable[str], known: set[str]) -> set[str]:
@@ -709,13 +714,14 @@ PARSERS: dict[str, Callable[[str], Coverage]] = {"lcov": parse_lcov, "cobertura"
 def match_files(root: Path, report: Coverage, files: set[str]) -> dict[str, dict]:
     """The reported data per source file. Tools write absolute paths, or paths from their own source folder."""
     found: dict[str, dict] = {}
+    base = root.resolve()
     for reported, data in report.items():
         path = Path(reported.replace("\\", "/"))
-        if path.is_absolute():
-            resolved = path.resolve()
-            name = resolved.relative_to(root.resolve()).as_posix() if resolved.is_relative_to(root.resolve()) else ""
+        resolved = (base / path).resolve()  # a link to a folder leads to the file itself
+        if resolved.is_relative_to(base):
+            name = resolved.relative_to(base).as_posix()
         else:
-            name = path.as_posix()
+            name = "" if path.is_absolute() else path.as_posix()
         if name not in files:
             ends = [file for file in files if name and file.endswith("/" + name.removeprefix("./"))]
             if len(ends) != 1:
@@ -893,20 +899,21 @@ def execute(commands: list[str], root: Path, what: str) -> list[str]:
     return []
 
 
-def setup(root: Path, config: dict) -> list[str]:
-    return [problem for side in ("source", "target")
-            for problem in execute(config.get(side, {}).get("setup", []), root, f"the setup of [{side}]")]
+def setup(root: Path, config: dict, side: str) -> list[str]:
+    return execute(config.get(side, {}).get("setup", []), root, f"the setup of [{side}]")
 
 
 @contextmanager
-def copy_without(root: Path, folder: str, known: set[str]) -> Iterator[Path]:
+def copy_without(root: Path, folder: str) -> Iterator[Path]:
     """A temporary copy of the repository without the other side's folder. One side could otherwise just call the other,
     or be compared with itself. The checkout stays as it is, whatever happens."""
     with tempfile.TemporaryDirectory(prefix="modernize-", ignore_cleanup_errors=True) as name:
         copy = Path(name).resolve()
-        for file in known - (below(known, folder) if folder else set()):
+        names = listed(root)
+        for file in names - (below(names, folder) if folder else set()):
             (copy / file).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(root / file, copy / file, follow_symlinks=False)
+            if (root / file).is_symlink() or (root / file).is_file():
+                shutil.copy2(root / file, copy / file, follow_symlinks=False)
         yield copy
 
 
@@ -1040,19 +1047,15 @@ def check(root: Path, config: dict, with_setup: bool, main: str) -> int:
     plan, cases, known = load_modules(root / config["spec"]), load_cases(root), known_files(root)
     problems += module_gaps(root, config, plan, cases, known) + swallowed(cases, config.get("normalize", []))
     points = open_points(config, plan, cases, known) + elsewhere(root, config, known, main)
-    failed = setup(root, config) if with_setup else []
-    problems += failed
-
-    def add(result: tuple[list[str], list[str]]) -> None:
-        problems.extend(result[0])
-        notes.extend(result[1])
-
-    if not failed:
-        # First the new side: nothing that the old one builds or installs on the machine can help it.
-        with copy_without(root, config.get("source", {}).get("path", ""), known) as copy:
-            add(check_new(copy, config, plan, cases, known))
-        with copy_without(root, config["target"]["path"] if "source" in config else "", known) as copy:
-            add(check_old(copy, config, plan, cases, known))
+    # First the new side: nothing that the old one installs or builds on the machine can help it.
+    for side, check_side, other in (("target", check_new, "source"), ("source", check_old, "target")):
+        if failed := setup(root, config, side) if with_setup else []:
+            problems += failed
+            continue
+        with copy_without(root, config[other]["path"] if "source" in config else "") as copy:
+            found, more = check_side(copy, config, plan, cases, known)
+        problems += found
+        notes += more
     done = sum(module["status"] == "done" for module in plan["modules"])
     lines = ["## Modernization", "", "✅ Passed" if not problems else f"❌ {len(problems)} problem(s)", "",
              f"- Modules ported: {done} of {len(plan['modules'])}.", *(f"- {note}" for note in notes)]
@@ -1109,11 +1112,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{step} {module}".strip())
             return 0
         if args.command == "setup":
-            problems = setup(root, config)
+            problems = setup(root, config, "source") + setup(root, config, "target")
         else:
             problems = comparison_problems(root, config, main_ref)
             side, cases = config.get("source", config["target"]), load_cases(root)
-            with copy_without(root, config["target"]["path"] if "source" in config else "", known_files(root)) as copy:
+            with copy_without(root, config["target"]["path"] if "source" in config else "") as copy:
                 problems = problems or execute(side.get("build", []), copy, "the build")
                 problems = problems or record(copy, config, cases, args.only)
     except Invalid as error:
