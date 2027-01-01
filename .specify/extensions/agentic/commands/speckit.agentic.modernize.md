@@ -96,8 +96,9 @@ In this command:
    isn't a command-line program, write the drivers now. Pick a coverage tool for
    the new code that measures branches; a pinned nightly or preview toolchain only
    for that run is fine. Each side's `setup` lists all tools that this side needs, also
-   for its driver. For the old code, measure what the cases reach if any tool
-   can do it.
+   for its driver. No command may change the old code or a driver: write into a
+   folder that `.gitignore` names. For the old code, measure the lines and branches
+   that the cases reach. If no tool can, that's a question for a person.
 7. **Turn the inputs of the old tests into cases**, then
    `modernize.py record` and `modernize.py check`.
 8. Ask about gaps that concern the whole application now (*Ask a person*). Then
@@ -121,9 +122,11 @@ In this command:
 4. Set the module's `status` to `done` and run `modernize.py check` until it
    passes. It names every difference, every line of the old code that no case
    reaches, and every line and branch of the new code that no test runs.
-   - Old code that really can't run, such as a paragraph without a caller, goes
-     under `not_reached` with the reason. Code that could run but that you can't
-     trigger is a question.
+   - Old code that really can't run, such as a function without a caller, goes
+     under `not_reached` with the reason and exactly its lines. Code that could run but
+     that you can't trigger is a question.
+   - Only the cases of finished modules count for their old code. So a module that
+     others call needs its own cases.
    - A difference is a mistake in the new code until you've proved otherwise.
    - Values that change with every run get a `[[normalize]]` rule that is as narrow
      as possible.
@@ -163,7 +166,8 @@ In this command:
      You never review your own step and never change a verdict. If you can't start
      another agent, ask the person to review the pull request.
 3. `gates.py log "finished <step>: <result>"`, `gates.py set step_state=done`, commit,
-   and push. Without a new entry in the log, the step can't merge. Locally, also fill the
+   and push. Without a new entry in the log and a new `status` of its module, the step
+   can't merge. Locally, also fill the
    status block:
    `python3 tooling/ci/status_block.py --number <number> --ledger-dir <DIR>`.
 4. **In the cloud, end the session here.** The workflow marks the pull request
@@ -194,6 +198,7 @@ Ask only when one of these is true. Settle everything else yourself and log it w
 - The old code contradicts its tests, or a written rule about what the application
   must do. Only a rule that affects results counts, not every outdated comment.
 - Some behavior can't be tested, or the old code can't run here.
+- No tool can measure the old code, or the branches of either side.
 - A dependency has no equivalent in the target language.
 - The new code would behave differently, or would keep a security or privacy problem
   of the old code.

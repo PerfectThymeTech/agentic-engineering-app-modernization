@@ -1397,6 +1397,12 @@ def compute_phase(feature_dir: Path, data: dict[str, str]) -> str:
     return "review"
 
 
+def _questions_open(feature_dir: Path) -> bool:
+    qfile = feature_dir / "questions.md"
+    match = FRONT_RE.match(qfile.read_text(encoding="utf-8")) if qfile.exists() else None
+    return bool(match and re.search(r"^status:\s*open\s*$", match.group(1), re.MULTILINE))
+
+
 def _open_questions(feature_dir: Path) -> int:
     qfile = feature_dir / "questions.md"
     if not qfile.exists():
@@ -1813,7 +1819,8 @@ def cmd_phase(args: argparse.Namespace) -> int:
         "phase": phase,
         "label": schema["labels"][phase],
         "phase_labels": sorted(schema["labels"].values()),
-        "needs_input": data.get("awaiting") == "human",
+        # A modernization asks without a gate that would notice a forgotten `awaiting`.
+        "needs_input": data.get("awaiting") == "human" or kind_of(data) == "modernize" and _questions_open(feature_dir),
     }))
     return 0
 
