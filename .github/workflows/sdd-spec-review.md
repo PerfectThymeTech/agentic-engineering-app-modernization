@@ -315,7 +315,7 @@ jobs:
       - name: Move a modernization on
         # A dispatched review doesn't belong to the pull request, so its end
         # starts nothing (docs/modernization.md).
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
           base="$(gh pr view "${PR}" --repo "${GITHUB_REPOSITORY}" --json baseRefName --jq .baseRefName)"

@@ -628,7 +628,8 @@ uses no AI. `modernize:ready` on an issue creates the branch `modernization/<NNN
 starts Copilot with that branch as its base. Later, whenever a check or a review of a step's
 pull request ends, it marks a finished step ready, merges a reviewed one into that branch,
 starts the next one, and at the end opens the pull request into the default branch. If a
-check fails after the last session, it lets that session's work go on.
+check fails after the last session, it lets that session's work go on. It also runs every four
+hours, in case an event got lost; that takes less than a minute if no modernization is open.
 
 It merges nothing else: [`modernization.py`](../tooling/ci/modernization.py) refuses every
 pull request that doesn't go into a `modernization/*` branch, and your ruleset protects the

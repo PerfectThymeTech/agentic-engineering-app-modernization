@@ -355,6 +355,38 @@ class ComparisonTest(Repository):
         self.cases[1]["expect"]["stdout"] = "discount 190\n"
         self.assertIn("calc/large (old code): exit code 2 instead of 0", self.check()[1])
 
+    def test_what_the_old_side_installs_does_not_help_the_new_one(self):
+        installed = self.root.parent / "installed"
+        self.config["source"]["setup"] = [f"{PYTHON} -c \"open(r'{installed.as_posix()}', 'w').close()\""]
+        self.config["target"]["build"] = [f"{PYTHON} -c \"import os, sys; sys.exit(os.path.exists(r'{installed.as_posix()}'))\""]
+        self.write_config()
+        with patch.object(modernize, "repository", return_value=self.root), redirect_stdout(StringIO()) as out, \
+                patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+            self.assertEqual(modernize.main(["check", "--setup", "--main", "main"]), 0, out.getvalue())
+        self.assertTrue(installed.exists())
+        self.config["source"]["setup"], self.config["target"]["build"] = [f"{PYTHON} -c \"raise SystemExit(3)\""], []
+        self.write_config()
+        with patch.object(modernize, "repository", return_value=self.root), redirect_stdout(StringIO()) as out, \
+                patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+            self.assertEqual(modernize.main(["check", "--setup", "--main", "main"]), 1)
+        self.assertIn("the setup of [source] failed", out.getvalue())
+
+    def test_a_link_to_a_folder_works_in_the_copy(self):
+        self.write("legacy/shared/rates.py", "RATE = 10\n")
+        try:
+            (self.root / "legacy/lib").symlink_to("shared", target_is_directory=True)
+        except OSError:
+            self.skipTest("links aren't allowed here")
+        self.write("legacy/calc.py", OLD.replace("import sys\n", "import sys\nsys.path.insert(0, __file__.rpartition('/')[0] + '/lib')"
+                                                                 "\nimport rates\n").replace("// 10", "// rates.RATE"))
+        self.plan["modules"][0]["source"].append("legacy/shared/rates.py")
+        self.config["source"]["coverage"] = {"not_measured": "The fixture's tool knows no links."}
+        passed, text = self.check()
+        self.assertTrue(passed, text)
+        report = modernize.parse_lcov("SF:legacy/lib/rates.py\nDA:1,2\nend_of_record\n")
+        self.assertEqual(modernize.match_files(self.root, report, {"legacy/shared/rates.py"}),
+                         {"legacy/shared/rates.py": {"lines": {1: 2}, "branches": {}}})
+
     def test_what_only_the_old_tests_reach_is_not_compared(self):
         source = self.config["source"]
         source["coverage"]["before"] = [f"{PYTHON} -c \"import os; os.makedirs('build', exist_ok=True)\""]

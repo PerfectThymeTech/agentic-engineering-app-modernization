@@ -16,6 +16,8 @@ Commands:
   advance (--number N | --sha SHA)
                                 Mark a finished step ready, merge a reviewed one, and start what comes next. If a check
                                 failed, let the step's session go on. Whatever stops this is said to a person.
+  watch                         The safety net, on a schedule: move every open step on, also if an event got lost, and
+                                tell a person about a step that nothing moves.
   merge --number N [--local]    Merge one reviewed step. With --local, where no workflows run: run the same checks
                                 here, on a clean checkout of the pull request's head.
   finish --issue N              Open the last pull request, into the default branch. A person merges it.
@@ -23,7 +25,7 @@ Commands:
 Nothing here merges into another branch than `modernization/*`.
 
 Environment: GH_TOKEN, GITHUB_REPOSITORY, optional AGENT_TOKEN (GH_AW_AGENT_TOKEN: it starts Copilot, and its events
-start workflows), AGENTIC_WORKFLOWS, BLOCKED_USERS, DRY_RUN=1.
+start workflows), AGENTIC_WORKFLOWS, BLOCKED_USERS, DEFAULT_BRANCH (`advance` and `watch`), DRY_RUN=1.
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ import tempfile
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 from urllib.parse import quote
@@ -56,9 +59,13 @@ PROTECTED = (".github", ".specify", "tooling", "REVIEW.md", "AGENTS.md", "CLAUDE
 COMMENT = re.compile(r"https://[\w.-]+/([\w.-]+/[\w.-]+)/(?:issues|pull)/[1-9]\d*#(issuecomment-|discussion_r)(\d+)")
 # The two checks that a step needs, and the labels that hold it back.
 CHECKS = ("SDD gates", "Project checks")
+# What a session can repair. Other checks, such as the jobs of a review that broke, tell a person what to do.
+REPAIRABLE = ("Project checks", "Dependency review")
 HOLDING = ("sdd:needs-input", "sdd:review-triage", "sdd:re-triage", "sdd:re-review", "sdd:spec-changes-requested",
            "sdd:exempt")
 SESSION_WAIT, SESSION_POLL = 1200, 30  # seconds: a session can run for minutes after its last push
+QUIET = timedelta(hours=4)  # without any change, `watch` tells a person
+REVIEW_DUE = "the next review is due"
 BODY_LIMIT = 60000  # GitHub allows 65536 characters
 AGENT, MODEL = "sdd-developer", "claude-opus-5.6"
 COPILOT = "copilot-swe-agent[bot]"
@@ -209,7 +216,10 @@ def decision_problems(repo: str, links: set[str], has_write: Callable[[str], boo
                 if "HTTP 404" not in (error.stderr or ""):
                     raise
         user = comment.get("user") or {}
-        if comment.get("html_url", "").lower() != link.lower() or user.get("type") != "User" or not has_write(user["login"]):
+        # Automatic continuation posts with a person's token.
+        automatic = auto_continue.RELAY_RE.search(comment.get("body") or "")
+        if (comment.get("html_url", "").lower() != link.lower() or user.get("type") != "User" or automatic
+                or not has_write(user["login"])):
             found.append(f"{link} isn't a decision by a person with write access.")
     return found
 
@@ -292,7 +302,8 @@ def automation(repo: str) -> bool:
         try:
             found = api(f"repos/{repo}/{path}")
         except subprocess.CalledProcessError as error:
-            if "HTTP 404" not in (error.stderr or ""):
+            # A repository without an organization has no such variables: GitHub answers 422.
+            if not re.search("HTTP (404|422)", error.stderr or ""):
                 raise
             continue
         value = found.get("value") or next((item["value"] for item in found.get("variables", [])
@@ -443,10 +454,11 @@ def check_blocker(found: dict[str, dict], needed: tuple[str, ...] = CHECKS) -> s
 
 
 def failed_check(found: dict[str, dict], draft: bool) -> str:
-    """A check that only new work can repair. After the draft, SDD gates is also red while reviews and threads are open."""
+    """A check that only new work can repair. After the draft, SDD gates is also red while reviews and threads are open.
+    A job that takes too long ends as cancelled."""
     return next((name for name, check in sorted(found.items())
-                 if check["status"] == "completed" and check["conclusion"] in ("failure", "timed_out")
-                 and (name in CHECKS if draft else name != "SDD gates")), "")
+                 if check["status"] == "completed" and name in (*REPAIRABLE, *(CHECKS if draft else ()))
+                 and check["conclusion"] in ("failure", "timed_out", *(("cancelled",) if name in REPAIRABLE else ()))), "")
 
 
 def review_blocker(repo: str, pr: dict) -> str:
@@ -460,7 +472,7 @@ def review_blocker(repo: str, pr: dict) -> str:
         return "a review thread is open"
     steps, person, _, timeline = code_review.due(hub, pr["number"])
     if steps or person:
-        return person or "the next review is due"
+        return person or REVIEW_DUE
     reviews, since = hub.pages(f"pulls/{pr['number']}/reviews"), code_review.ready_at(timeline)
     if not code_review.spec_reviews(reviews, since):
         return "the spec-conformance review isn't there yet"
@@ -493,6 +505,10 @@ def merge_blocker(repo: str, pr: dict, run: Run | None, local: bool) -> str:
         fetch(run.branch, pr["head"]["ref"])
         if blocker := review_blocker(repo, pr):
             return blocker
+    return behind(repo, pr, run)
+
+
+def behind(repo: str, pr: dict, run: Run) -> str:
     compared = api(f"repos/{repo}/compare/{quote(run.branch, safe='')}...{pr['head']['sha']}?per_page=1")
     return f"it lacks commits of `{run.branch}`. Merge that branch into it" if compared["behind_by"] else ""
 
@@ -544,8 +560,12 @@ def judged(repo: str, pr: dict, run: Run) -> list[str]:
     fetch(default, run.branch, pr["head"]["ref"])
     base = f"refs/remotes/origin/{run.branch}"
     changed = sdd_gates.still_different(sdd_gates.changed_files(base, head), base, head)
+    gates = Path(__file__).resolve().parents[1] / "speckit/extensions/agentic/scripts/python/gates.py"
     with checkout(head) as tree:
-        return problems(repo, run, sdd_gates.still_different(changed, f"refs/remotes/origin/{default}", head), False, tree, head)
+        found = problems(repo, run, sdd_gates.still_different(changed, f"refs/remotes/origin/{default}", head), False, tree, head)
+        ledger = subprocess.run([sys.executable, str(gates), "check", "--feature-dir", run.directory, "--require", "step"],
+                                cwd=tree, capture_output=True, text=True, encoding="utf-8")
+        return found + ([ledger.stdout.strip() or ledger.stderr.strip()[-500:]] if ledger.returncode else [])
 
 
 def check_here(repo: str, pr: dict, run: Run) -> None:
@@ -571,11 +591,15 @@ def check_here(repo: str, pr: dict, run: Run) -> None:
                 raise Stop(f"#{pr['number']} can't be merged: {name} failed (see above)")
 
 
-def session_ended(repo: str, branch: str) -> bool:
+def running(repo: str, branch: str) -> bool:
+    return any(run["status"] != "completed" for run in
+               auto_continue.agent_sessions(auto_continue.branch_runs(repo, branch)))
+
+
+def session_ended(repo: str, branch: str, wait: int) -> bool:
     """Wait for Copilot's session, because it can push again. Nothing starts this script when a session ends."""
-    deadline = time.monotonic() + SESSION_WAIT
-    while any(run["status"] != "completed" for run in
-              auto_continue.agent_sessions(auto_continue.branch_runs(repo, branch))):
+    deadline = time.monotonic() + wait
+    while running(repo, branch):
         if time.monotonic() >= deadline:
             return False
         time.sleep(SESSION_POLL)
@@ -588,25 +612,37 @@ def step_of(repo: str, sha: str) -> int:
                  if pr["state"] == "open" and BRANCH.fullmatch(pr["base"]["ref"])), 0)
 
 
-def unfinished(repo: str, pr: dict, run: Run) -> bool:
+def progress(repo: str, pr: dict, run: Run) -> str:
+    """What the ledger says about the step: `done`, `waits` for an answer, `working`, or `unlogged`. The first commit of a
+    session is empty, and its ledger still says that the previous step is done."""
     ledger = auto_continue.read_ledger(repo, run.directory, pr["head"]["sha"])
+    if ledger["data"].get("awaiting") == "human" or ledger["questions_open"]:
+        return "waits"
+    if ledger["data"].get("step_state", "done") != "done":
+        return "working"
     base = auto_continue.read_ledger(repo, run.directory, run.branch)
-    # The first commit of a session is empty, and its ledger still says that the previous step is done.
-    return (ledger["data"].get("step_state") != "done" or ledger["data"].get("awaiting") == "human"
-            or ledger["questions_open"] or ledger["tasks_done"] <= base["tasks_done"])
+    return "done" if ledger["tasks_done"] > base["tasks_done"] else "unlogged"
 
 
-def advance(repo: str, number: int) -> str:
-    """Whatever this pull request needs next. Every run reads the live state, so an extra one does no harm."""
+def advance(repo: str, number: int, idle: bool = False) -> str:
+    """Whatever this pull request needs next. Every run reads the live state, so an extra one does no harm. `idle`: the
+    schedule asks, not an event. Then this run also does what the triage sweep does after an event."""
     pr, run = pull(repo, number)
     if run is None or run.final or pr["state"] != "open":
         return "nothing to do: it isn't an open step of a modernization"
-    if pr["draft"] and unfinished(repo, pr, run):
-        return "waiting: the step isn't finished"
-    if not session_ended(repo, pr["head"]["ref"]):
-        return "waiting: a Copilot session is still running"
+    if pr["draft"] and (state := progress(repo, pr, run)) != "done":
+        if state == "waits":
+            return "nothing to do: it waits for an answer"
+        if running(repo, pr["head"]["ref"]):
+            return "waiting: Copilot still works on it"
+        if state == "unlogged":
+            return repair(repo, pr, "Nothing new is in the ledger, so nobody can tell that this step is done. Do it, or log "
+                          "what is done")
+        return repair(repo, pr, "") if idle else "waiting: the step isn't finished"
+    if not session_ended(repo, pr["head"]["ref"], 0 if idle else SESSION_WAIT):
+        return "waiting: Copilot still works on it"
     pr, run = pull(repo, number)  # The session may have pushed until now.
-    if run is None or pr["state"] != "open" or pr["draft"] and unfinished(repo, pr, run):
+    if run is None or pr["state"] != "open" or pr["draft"] and progress(repo, pr, run) != "done":
         return "waiting: it changed in the meantime"
     request_of(repo, run.issue)
     found = checks(repo, pr["head"]["sha"])
@@ -614,10 +650,16 @@ def advance(repo: str, number: int) -> str:
         return repair(repo, pr, f"The check `{failed}` failed for {pr['head']['sha'][:7]}")
     if wrong := judged(repo, pr, run):
         return repair(repo, pr, wrong[0])
+    if lacks := behind(repo, pr, run):
+        return repair(repo, pr, f"This pull request can't merge: {lacks}")
     if not pr["draft"]:
         try:
             said = merge(repo, number, False)
         except Stop as stop:
+            if idle or REVIEW_DUE in str(stop):
+                # It starts the reviews and the triage, and clears what a cancelled round left behind.
+                auto_continue.gh_text(["workflow", "run", "sdd-triage-sweep.yml", "--repo", repo, "--ref",
+                                       os.environ["DEFAULT_BRANCH"], "-f", f"pr={number}"])
             return f"waiting: {stop}"
         return go_on(repo, run, pr, said)
     if blocker := check_blocker({name: check for name, check in found.items() if name in CHECKS}):
@@ -628,15 +670,57 @@ def advance(repo: str, number: int) -> str:
 
 
 def repair(repo: str, pr: dict, problem: str) -> str:
-    """The step's session called it finished, so nobody else works on it. Let the session go on, with the limits that
-    every continuation has, or tell a person that it stopped."""
+    """Nobody works on the step, and it isn't finished. Let its session go on, with the limits that every continuation
+    has, or tell a person that it stopped."""
     import notify
 
     problem = notify.one_line(problem, 500).rstrip(".")
     has_write = auto_continue.write_checker(repo, os.environ.get("BLOCKED_USERS", ""), strict=True)
     action, reason = auto_continue.check_pr(repo, pr, has_write, agent_token(), os.environ.get("DRY_RUN") in ("1", "true"),
                                             problem=problem)
-    return f"{problem}. {action}: {reason}"
+    said = f"{problem}. {action}: {reason}" if problem else f"{action}: {reason}"
+    return f"waiting: {said}" if action == "skip" else said
+
+
+def quiet(item: dict) -> bool:
+    return datetime.now(timezone.utc) - datetime.fromisoformat(item["updated_at"].replace("Z", "+00:00")) >= QUIET
+
+
+def watch(repo: str) -> str:
+    said = []
+    for ref in api(f"repos/{repo}/git/matching-refs/heads/modernization/"):
+        if not (named := BRANCH.fullmatch(ref["ref"].removeprefix("refs/heads/"))):
+            continue
+        run = Run(named[1], False)
+        steps = open_pulls(repo, base=run.branch)
+        for pr in steps:
+            number = pr["number"]
+            try:
+                result = advance(repo, number, idle=True)
+            except Exception as error:  # One step must not keep the others waiting.
+                result = told(error)
+                alarm(repo, number, run, result)
+            else:
+                held = "sdd:needs-input" in {label["name"] for label in pr["labels"]}
+                if result.startswith("waiting: ") and quiet(pr) and not held:
+                    alarm(repo, number, run, result.removeprefix("waiting: "))
+            said.append(f"#{number}: {result}")
+        if not steps and (lost := no_step(repo, run)):
+            alarm(repo, run.issue, run, lost)
+            said.append(f"#{run.issue}: {lost}")
+    return "; ".join(said) or "no modernization waits for anything"
+
+
+def no_step(repo: str, run: Run) -> str:
+    """Why it's wrong that no step is open, or ''. Only Copilot's part: a local session starts its steps itself."""
+    issue = api(f"repos/{repo}/issues/{run.issue}")
+    assigned = {user["login"] for user in issue.get("assignees") or []}
+    if issue["state"] != "open" or not assigned & {"Copilot", "copilot-swe-agent", COPILOT} or not quiet(issue):
+        return ""
+    default = api(f"repos/{repo}")["default_branch"]
+    if open_pulls(repo, head=f"{repo.partition('/')[0]}:{run.branch}", base=default):
+        return ""
+    return f"no step is open, although Copilot is assigned. Add `{READY}` to #{run.issue} to start the next one"
 
 
 def go_on(repo: str, run: Run, pr: dict, said: str) -> str:
@@ -726,22 +810,26 @@ def told(error: Exception) -> str:
     return notify.one_line((getattr(error, "stderr", "") or "").strip() or str(error)).rstrip(".")
 
 
+def alarm(repo: str, number: int, run: Run | None, reason: str) -> None:
+    """Say it where people look: nobody reads the log of a run that started by itself. Once is enough."""
+    who = api(f"repos/{repo}/issues/{run.issue if run else number}")["user"]["login"]
+    body = (f"🔔 @{who}: this modernization doesn't go on by itself: {reason.rstrip('.')}.\n\nOnce that's settled, run "
+            f"**Actions → Modernization → Run workflow** with the number of the step's pull request, or comment "
+            "`@copilot continue` there.")
+    if body not in {comment["body"] for comment in auto_continue.pr_comments(repo, number)}:
+        api(f"repos/{repo}/issues/{number}/comments", "POST", body=body)
+
+
 def stopped(repo: str, args: argparse.Namespace, error: Exception) -> None:
-    """Say it where people look: nobody reads the log of a run that started by itself."""
     reason = told(error)
     print(f"Stopped: {reason}.")
     if args.command == "start" and not args.local:
         answer(repo, args.issue, f"The modernization didn't start: {reason}. Add `{READY}` again once that's fixed.")
     elif args.command == "advance" and args.number:
-        body = (f"🔔 @{requester(repo, args.number)}: this modernization doesn't go on by itself: {reason}.\n\nIf nothing "
-                f"else helps, run **Actions → Modernization → Run workflow** with the number {args.number}.")
-        if body not in {comment["body"] for comment in auto_continue.pr_comments(repo, args.number)}:
-            api(f"repos/{repo}/issues/{args.number}/comments", "POST", body=body)
-
-
-def requester(repo: str, number: int) -> str:
-    _, run = pull(repo, number)
-    return api(f"repos/{repo}/issues/{run.issue if run else number}")["user"]["login"]
+        pr, run = pull(repo, args.number)
+        # If somebody else merged or closed it meanwhile, a failed call means nothing.
+        if pr["state"] == "open" or isinstance(error, Stop):
+            alarm(repo, args.number, run, reason)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -756,6 +844,7 @@ def main(argv: list[str] | None = None) -> int:
     step = commands.add_parser("merge")
     step.add_argument("--number", type=int, required=True)
     step.add_argument("--local", action="store_true")
+    commands.add_parser("watch")
     target = commands.add_parser("advance").add_mutually_exclusive_group(required=True)
     target.add_argument("--number", type=int)
     target.add_argument("--sha")
@@ -771,6 +860,8 @@ def main(argv: list[str] | None = None) -> int:
             said = finish_issue(repo, args.issue)
         elif args.command == "merge":
             said = merge(repo, args.number, args.local)
+        elif args.command == "watch":
+            said = watch(repo)
         else:
             args.number = args.number or step_of(repo, args.sha)
             said = f"#{args.number}: {advance(repo, args.number)}" if args.number else "no open pull request has this commit"

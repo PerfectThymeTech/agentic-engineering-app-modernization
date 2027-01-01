@@ -87,7 +87,8 @@ one comment on the pull request:
 In a local session, answer in the chat.
 
 A 🔔 also comes when the work stops for another reason, for example when a check still fails
-after the agent tried to repair it. It says why, and what you can do.
+after the agent tried to repair it. It says why, and what you can do. On GitHub, a run every
+four hours looks for steps that nothing moves, so none gets lost.
 
 ## What the check proves
 
@@ -185,7 +186,8 @@ tests = ["app/test/**/*.ts"]
   nothing in your checkout changes, and nothing that `.gitignore` names is there: `build` has
   to create it.
 - **`setup`** installs tools on the machine, and only CI and Copilot's environment run it.
-  What the project itself needs, such as `npm ci`, belongs in `build`.
+  What the project itself needs, such as `npm ci`, belongs in `build`. CI checks the new side
+  before it runs the old side's `setup`, so each side lists everything that it needs itself.
 - All other commands run from that folder with the system's shell. The old tests run last,
   because what only they reach doesn't count as compared.
 - **`timeout_seconds`** at the top limits each case. The default is 60.

@@ -295,9 +295,9 @@ def relay_body(ledger: dict, decision: dict, cap: int = CAP, model: str = "", pr
               f"session={decision['session']} tasks={done} passes={ledger['converge_passes']} -->")
     if modernizes(ledger):
         return "\n".join([
-            f"@copilot{model} continue: run `/speckit-agentic-modernize{target}` and resume step "
-            f"`{ledger['data'].get('step', '')}` from the ledger. "
-            + (f"It isn't finished yet, so solve this first: {problem}. " if problem else "") +
+            f"@copilot{model} continue: run `/speckit-agentic-modernize{target}` and "
+            + (f"go on from the ledger. The step isn't finished, so solve this first: {problem}. " if problem else
+               f"resume step `{ledger['data'].get('step', '')}` from the ledger. ") +
             "Push after every piece of finished work and log it. "
             "Follow the *Modernizing an application* rules in `.github/copilot-instructions.md`: this session runs "
             "without the custom agent.",
@@ -485,12 +485,15 @@ def assess(repo: str, pr: dict, trusted: Callable[[dict], bool], now: datetime, 
     if reason := pr_skip_reason(repo, pr):
         return skip(reason)
     number = int(pr["number"])
-    directory = ledger_dir(repo, pr, deadline=deadline)
+    name = pr["base"]["ref"].removeprefix(MODERNIZATION) if problem else ""
+    directory = f"specs/{name}" if name else ledger_dir(repo, pr, deadline=deadline)
     if not directory:
         return skip("no single feature ledger in the pull request")
     ledger = read_ledger(repo, directory, pr["head"]["sha"], deadline=deadline)
-    if problem and modernizes(ledger):
-        ledger["data"]["step_state"] = "in-progress"
+    if problem:
+        # Perhaps the session pushed nothing. Then the ledger is missing, or it's still the one of the previous step.
+        ledger["data"] = {"kind": "modernize", "awaiting": "agent", "issue": name.partition("-")[0].lstrip("0"),
+                          **ledger["data"], "step_state": "in-progress"}
     if reason := waiting_reason(ledger):
         return skip(reason)
     sessions = agent_sessions(branch_runs(repo, pr["head"]["ref"], deadline=deadline))

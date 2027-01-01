@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import chdir, redirect_stdout
+from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -40,7 +41,7 @@ class Hub:
         self.issue = {"number": 12, "state": "open", "title": "[Modernization]: Billing for stores in the north",
                       "body": FORM, "user": {"login": "owner", "type": "User"}, "labels": [{"name": "modernize:app"}]}
         self.comments = {"5": {"html_url": DECISION, "user": {"login": "owner", "type": "User"}}}
-        self.pulls, self.checks, self.writes, self.branches = {}, {}, [], [BRANCH]
+        self.pulls, self.checks, self.writes, self.branches, self.started = {}, {}, [], [BRANCH], []
         self.behind, self.files, self.copilot, self.variables = 0, {}, [], {}
         self.folders = {"legacy"}
 
@@ -57,8 +58,8 @@ class Hub:
         if path == "issues/12":
             return self.issue
         if path.startswith("actions/"):
-            if self.variables == "HTTP 403":
-                raise subprocess.CalledProcessError(1, ["gh", "api", path], stderr="HTTP 403")
+            if self.variables == "HTTP 403" or self.variables == "HTTP 422" and "organization" in path:
+                raise subprocess.CalledProcessError(1, ["gh", "api", path], stderr=self.variables)
             if ("value" in self.variables) != ("organization" not in path):
                 raise self.missing(path)
             return self.variables
@@ -71,7 +72,7 @@ class Hub:
         if path.startswith("pulls?"):
             base = re.search(r"base=([^&]+)", path)[1].replace("%2F", "/")
             return [pr for pr in self.pulls.values() if pr["base"]["ref"] == base and pr["state"] == "open"]
-        if path.startswith("git/matching-refs/heads/modernization/012-"):
+        if path in ("git/matching-refs/heads/modernization/012-", "git/matching-refs/heads/modernization/"):
             return [{"ref": f"refs/heads/{branch}"} for branch in self.branches]
         if path == "git/ref/heads/main":
             return {"object": {"sha": "a" * 40}}
@@ -84,6 +85,9 @@ class Hub:
         raise AssertionError(path)
 
     def gh_text(self, args, token=None, **_):
+        if args[0] == "workflow":
+            self.started.append(args)
+            return ""
         if "check-runs" in args[-1]:
             runs = [{"id": number, "name": name, "app": {"slug": "github-actions"}, "status": "completed", **check}
                     for number, (name, check) in enumerate(self.checks.items())]
@@ -116,7 +120,8 @@ class WithHub(unittest.TestCase):
                 (auto_continue, "write_checker", lambda *args, **more: lambda login: login == "owner")):
             self.enterContext(patch.object(target, name, value))
         self.enterContext(patch.dict(os.environ, {"GITHUB_REPOSITORY": REPO, "AGENTIC_WORKFLOWS": "on", "AGENT_TOKEN": "t",
-                                                  "DRY_RUN": "", "GITHUB_STEP_SUMMARY": "", "GITHUB_OUTPUT": ""}))
+                                                  "DRY_RUN": "", "GITHUB_STEP_SUMMARY": "", "GITHUB_OUTPUT": "",
+                                                  "DEFAULT_BRANCH": "main"}))
 
 
 class RecognitionTest(unittest.TestCase):
@@ -340,6 +345,9 @@ class GateTest(WithHub):
             with self.subTest(link=link):
                 self.write("modernization/cases/tax.json", [{"name": "a", "decision": {"reason": "x", "decision": link}}])
                 self.refuses(f"{link} isn't a decision")
+        self.write("modernization/cases/tax.json", [{"name": "a", "decision": {"reason": "x", "decision": DECISION}}])
+        self.hub.comments["5"]["body"] = "@copilot continue: go on\n<!-- sdd-auto-continue:relay after=1 session=1 -->"
+        self.refuses(f"{DECISION} isn't a decision")
 
     def test_a_step_is_reviewed_by_the_automation_or_brings_a_review(self):
         self.review = lambda: (True, "Copilot code review required")
@@ -422,6 +430,9 @@ class GateTest(WithHub):
             self.git("rm", "-q", "-r", "tooling")
             pr["head"]["sha"] = self.commit()
             self.assertEqual(modernization.judged(REPO, pr, run), [])
+            self.plan([module("tax", "pending"), module("print", "pending")])
+            pr["head"]["sha"] = self.commit()
+            self.assertIn("step `tax` names no module that is `done` or `blocked`", modernization.judged(REPO, pr, run)[0])
         self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
 
     def test_the_status_block_shows_the_modules(self):
@@ -550,7 +561,7 @@ class MergeTest(WithHub):
         self.assertIn("so leave out --local", self.run_command("merge", "--number", "7", "--local")[1])
         del os.environ["AGENTIC_WORKFLOWS"]
         for variables, expected in (({"value": "on"}, True), ({"variables": [{"name": "AGENTIC_WORKFLOWS", "value": "on"}]}, True),
-                                    ({"variables": []}, False)):
+                                    ({"variables": []}, False), ("HTTP 422", False)):  # a personal repository
             with patch.object(self.hub, "variables", variables):
                 self.assertEqual(modernization.automation(REPO), expected, variables)
         with patch.object(self.hub, "variables", "HTTP 403"), self.assertRaises(subprocess.CalledProcessError):
@@ -575,8 +586,8 @@ class MergeTest(WithHub):
         self.hub.pull(draft=True)
         ready = lambda: self.hub.wrote("graphql")
         for data, questions, reason in (({"step_state": "in-progress"}, "", "the step isn't finished"),
-                                        ({"step_state": "done", "awaiting": "human"}, "", "the step isn't finished"),
-                                        ({"step_state": "done"}, "---\nstatus: open\n---\n", "the step isn't finished")):
+                                        ({"step_state": "done", "awaiting": "human"}, "", "it waits for an answer"),
+                                        ({"step_state": "done"}, "---\nstatus: open\n---\n", "it waits for an answer")):
             self.ledger("c" * 40, "tax ported", **data)
             self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = questions
             self.assertIn(reason, self.run_command("advance", "--number", "7")[1])
@@ -584,11 +595,14 @@ class MergeTest(WithHub):
         with patch.dict(self.hub.checks, {"Project checks": {"status": "in_progress", "conclusion": None}}):
             self.assertIn("`Project checks` is still running", self.run_command("advance", "--number", "7")[1])
         self.running = [{"path": auto_continue.AGENT_PATH, "id": 1, "created_at": "2026-12-10T10:00:00Z", "status": "in_progress"}]
-        self.assertIn("a Copilot session is still running", self.run_command("advance", "--number", "7")[1])
-        self.running[0]["status"] = "completed"
+        self.assertIn("Copilot still works on it", self.run_command("advance", "--number", "7")[1])
         # Copilot's first commit is empty, and the ledger of the previous step says that this one is done.
         self.ledger(BRANCH, "tax ported", understand="done", step_state="done")
-        self.assertIn("the step isn't finished", self.run_command("advance", "--number", "7")[1])
+        self.assertIn("Copilot still works on it", self.run_command("advance", "--number", "7")[1])
+        self.running[0]["status"] = "completed"
+        with patch.object(auto_continue, "check_pr", return_value=("relay", "on")) as go:
+            self.assertIn("relay: on", self.run_command("advance", "--number", "7")[1])
+        self.assertIn("Nothing new is in the ledger", go.call_args.kwargs["problem"])
         self.ledger(BRANCH, understand="done")
         self.assertEqual(ready(), [])
         self.assertIn("marked it ready for review", self.run_command("advance", "--number", "7")[1].lower())
@@ -600,14 +614,61 @@ class MergeTest(WithHub):
                 (True, {"Project checks": {"conclusion": "failure"}}, [], "The check `Project checks` failed for ccccccc"),
                 (True, {"SDD gates": {"conclusion": "failure"}}, [], "The check `SDD gates` failed for ccccccc"),
                 (False, {"Project checks": {"conclusion": "timed_out"}}, [], "The check `Project checks` failed for ccccccc"),
+                (False, {"Project checks": {"conclusion": "cancelled"}}, [], "The check `Project checks` failed for ccccccc"),
                 (False, {"SDD gates": {"conclusion": "failure"}}, [], ""),  # open reviews
+                (False, {"agent": {"conclusion": "failure"}}, [], ""),  # a review that broke
                 (True, {}, ["It changes `legacy/tax.cob`: no.\nReally."], "It changes `legacy/tax.cob`: no. Really")):
             with self.subTest(draft=draft, problem=problem), patch.dict(self.hub.checks, checks), \
                     patch.object(self, "wrong", wrong), patch.object(auto_continue, "check_pr", return_value=("relay", "on")) as go:
                 self.hub.pull(draft=draft)
                 text = self.run_command("advance", "--number", "7")[1]
                 self.assertEqual([call.kwargs["problem"] for call in go.call_args_list], [problem] if problem else [], text)
+        with patch.object(self.hub, "behind", 2), patch.object(auto_continue, "check_pr", return_value=("stop", "cap")) as go:
+            self.run_command("advance", "--number", "7")
+            self.assertIn(f"it lacks commits of `{BRANCH}`. Merge that branch into it", go.call_args.kwargs["problem"])
         self.assertEqual(self.hub.writes, [])
+
+    def test_a_due_review_is_started(self):
+        self.hub.pull()
+        with patch.object(self, "blocker", modernization.REVIEW_DUE):
+            self.assertIn("waiting: #7 can't be merged: the next review is due", self.run_command("advance", "--number", "7")[1])
+        self.assertEqual(self.hub.started, [["workflow", "run", "sdd-triage-sweep.yml", "--repo", REPO, "--ref", "main", "-f", "pr=7"]])
+
+    def test_the_schedule_finds_every_step_that_nothing_moves(self):
+        recent = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.hub.pull(draft=True, updated_at=recent)
+        self.ledger("c" * 40, "cases", step_state="in-progress")
+        with patch.object(auto_continue, "check_pr", return_value=("relay", "on")) as go:
+            self.assertIn("#7: relay: on", self.run_command("watch")[1])
+            self.assertEqual(go.call_args.kwargs["problem"], "")
+        for changed, labels, count in ((recent, [], 0), ("2026-12-10T10:00:00Z", [{"name": "sdd:needs-input"}], 0),
+                                       ("2026-12-10T10:00:00Z", [], 1), ("2026-12-10T10:00:00Z", [], 1)):
+            self.hub.pull(draft=True, updated_at=changed, labels=labels)
+            with patch.object(auto_continue, "check_pr", return_value=("skip", "no Copilot session has run on this branch")):
+                self.assertEqual(self.run_command("watch")[0], 0)
+            self.assertEqual(len(self.hub.said()), count, (changed, labels))
+        self.assertIn("doesn't go on by itself: skip: no Copilot session has run on this branch.", self.hub.said()[0]["body"])
+        # It waits for the reviews: the sweep clears what a cancelled one left behind.
+        self.hub.pull(updated_at=recent)
+        with patch.object(self, "blocker", "a review thread is open"):
+            self.run_command("watch")
+        self.assertEqual(len(self.hub.started), 1)
+        with patch.object(modernization, "advance", side_effect=ValueError("broken")):
+            self.assertEqual(self.run_command("watch")[0], 0)
+        self.assertIn("by itself: broken.", self.hub.said()[-1]["body"])
+
+    def test_the_schedule_notices_that_no_step_is_open(self):
+        self.hub.issue |= {"updated_at": "2026-12-10T10:00:00Z", "assignees": [{"login": "Copilot"}]}
+        recent = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for change in ({"updated_at": recent}, {"assignees": []}, {"state": "closed"}):
+            with self.subTest(change=change), patch.dict(self.hub.issue, change):
+                self.assertIn("No modernization waits for anything", self.run_command("watch")[1])
+        self.hub.pull(number=9, base="main", head=BRANCH)
+        self.run_command("watch")
+        self.assertEqual(self.hub.said(), [], "the last pull request is open")
+        self.hub.pulls.clear()
+        self.assertIn("no step is open, although Copilot is assigned", self.run_command("watch")[1])
+        self.assertIn("Add `modernize:ready` to #12", self.hub.said()[0]["body"])
 
     def test_nothing_stops_without_a_word(self):
         self.hub.pull()
@@ -623,6 +684,13 @@ class MergeTest(WithHub):
                 self.assertEqual(self.run_command("advance", "--number", "7")[0], 1)
         self.assertEqual(len(self.hub.said()), 2)
         self.assertIn("#12 doesn't ask for a modernization", self.hub.said()[1]["body"])
+        # A call that fails because somebody else merged the step is no reason to worry anybody.
+        def merged(*args):
+            self.hub.pulls[7]["state"] = "closed"
+            raise subprocess.CalledProcessError(1, "git", stderr="couldn't find remote ref")
+        with patch.object(modernization, "judged", merged):
+            self.assertEqual(self.run_command("advance", "--number", "7")[0], 1)
+        self.assertEqual(len(self.hub.said()), 2)
 
     def test_a_local_session_goes_on_by_itself(self):
         self.hub.pull(head="modernize/012-tax")

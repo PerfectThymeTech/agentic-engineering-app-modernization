@@ -95,7 +95,8 @@ In this command:
 6. **Complete `modernization.toml`.** Both sides get a `run` command. If the app
    isn't a command-line program, write the drivers now. Pick a coverage tool for
    the new code that measures branches; a pinned nightly or preview toolchain only
-   for that run is fine. For the old code, measure what the cases reach if any tool
+   for that run is fine. Each side's `setup` lists all tools that this side needs, also
+   for its driver. For the old code, measure what the cases reach if any tool
    can do it.
 7. **Turn the inputs of the old tests into cases**, then
    `modernize.py record` and `modernize.py check`.
