@@ -1,0 +1,14 @@
+[package]
+name = "water-billing"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.101"
+description = "Billing run, billing summary and date utility of the Larkmoor Water Cooperative"
+publish = false
+
+[lints.rust]
+unsafe_code = "deny"
+
+# A wrong amount must never go unnoticed.
+[profile.release]
+overflow-checks = true

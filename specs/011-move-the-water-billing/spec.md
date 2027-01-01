@@ -41,7 +41,12 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   than the record (PARMIN 12, TARIFF 34, TRANIN 30, BILLS 107, DATEREQ 29 characters), or
   the last line has exactly that length and no LF. Status 09: the line has a control
   character, which is a byte below 32 except backspace, tab, form feed, SI (15) and escape.
-  If both apply, it's 06. A CR right at the end of the file gives 06. (Runtime)
+  If both apply, it's 06. (Runtime)
+  - The program stops at the first character that is too much. It doesn't wait for the end of
+    the line.
+  - A CR that no LF follows is a control character. At the very end of a file, it gives 06.
+  - In a pipe or a terminal, such a CR swallows the character after it, which then doesn't
+    count for the length. At the very end, it gives 09.
 - **FR-004** Text output: blanks at the end of a line aren't written, and LF ends each line.
   If a line would contain a byte below 32, here also a tab, it isn't written and it's a file
   error with status 71. A few combinations get through by a mistake in the runtime: the byte
@@ -53,21 +58,36 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   - Opening an output file empties it. That happens before the program asks for the lock, so
     a file that another process has locked is empty after status 61.
   - The locks are POSIX locks (`fcntl`) on the whole file: a shared one for input and an
-    exclusive one for output. Devices below `/dev/` aren't locked. Old and new programs, and
-    scripts that use such locks, keep away from each other's files.
+    exclusive one for output. A file whose name starts with `/dev/` isn't locked. Old and new
+    programs, and scripts that use such locks, keep away from each other's files.
+  - A lock lasts until everything is written and the file is closed. **This is an intended
+    difference** ([question 9][decision-3]): the old programs release it just before they write
+    the last block, so a second run can write into the same file.
 - **FR-006** A folder as text input counts as an empty file, and so does a read error: the
   file ends there. CUSTIN as a folder gives status 30. (Runtime)
 - **FR-007** A write that fails is a file error, with status 34 if the disk is full and 30
   for most other reasons. CUSTOUT is written record by record. Text output is written in
   blocks of 4,096 bytes, so an error shows up with the line that goes past a block.
   (Runtime)
-- **FR-008** An error while the last block is written at the end of a run is a file error
-  like any other, with the same message, status and return code 16. **This is an intended
-  difference** ([decision], question 3). The old programs don't report it: the file is
-  incomplete, and the return code is the same as with a complete file. (`CLOSE` in LWBILL:392, LWDATX:65,
-  LWSUMM:107; runtime)
+  - A terminal gets each line at once.
+  - If the output is a pipe that nobody reads any more, the program ends by the signal
+    `SIGPIPE`, like most programs in a pipeline. This also goes for messages. If whoever
+    started the program ignores this signal, it's a file error with status 30.
+- **FR-008** An error while the last block is written at the end of a run, or while the file is
+  closed, is a file error like any other, whatever its reason, with the same message, status
+  and return code 16. A network drive, for example, can report a failed write only when the file
+  is closed. This also goes for CUSTOUT.
+  **This is an intended difference** ([question 3][decision] for a full disk,
+  [question 8][decision-3] for every other reason). The old programs don't report it: the file
+  is incomplete, and the return code is the same as with a complete file. (`CLOSE` in
+  LWBILL:392, LWDATX:65, LWSUMM:107; runtime)
 - **FR-009** Messages go to the standard output, and nothing goes to the error output. Files
-  that were open when a program stops keep what was written until then. **The empty error
+  that were open when a program stops keep what was written until then. A program says first why
+  it stops, and then writes what is left of its text files. That shows if both go to the same
+  place, such as `/dev/stdout`. If a program is started with closed standard streams, its
+  messages can be lost, but never get into a file. **That is an intended difference**
+  ([question 9][decision-3]): in the old programs, messages or warnings end up in one of the
+  files if two of the three streams are closed. **The empty error
   output is an intended difference** ([question 7][decision-2]): when `lwdatx` or `lwsumm`
   stops with a file error, GnuCOBOL adds a line for each file that is still open, such as
   `libcob: warning: implicit CLOSE of RESULT-FILE ('DATERES')`. (`DISPLAY`, `STOP RUN`;
@@ -205,6 +225,9 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   ([decision], question 2). The old program goes on: it completes the record with the
   bytes of the customer before it, or with binary zeros for the first, so a member can be
   billed with another member's balance. (`READ` in LWBILL:329; runtime)
+  If a pipe delivers a record in parts, the program waits for the rest. **That is an intended
+  difference, too** ([question 9][decision-3]): the old program takes each part for a record,
+  and completes it in the same way.
 
 - **FR-059** An account number of seven bytes `FF` is treated like any other damaged one: the
   customer gets E01 and is copied. A transaction gets E41, or E42 if CUSTIN has a customer with
@@ -334,7 +357,7 @@ They contradict no written rule, so the new code does the same.
 - In the summary, bills of an unknown class are listed but not counted (FR-034).
 - In the summary, negative amounts to pay and negative totals have no sign (FR-032, FR-036).
 - A balance of exactly 5.00 has no late payment charge, and 5.01 has one of 1.00 (FR-066).
-- A CR at the very end of a text file gives status 06, not 09 (FR-003).
+- A CR at the very end of a text file gives status 06, and in a pipe 09 (FR-003).
 
 ## Where the old result is undefined
 
@@ -348,7 +371,8 @@ It happens only for a pair that counts as 255 by FR-013, and only in these two c
 
 - **Both numbers have the same sign:** both have such a pair at the same place.
 - **The signs differ,** so the smaller number is taken from the larger one: the smaller one has
-  such a pair, and the larger one doesn't have one at the same place.
+  such a pair, and the larger one doesn't have one at the same place. Which one is smaller
+  follows from their bytes without the signs, from left to right, and not from their values.
 
 Every other combination has a defined result, also with damaged digits. Example: amounts to pay
 of `000000500`, `0000000O0` and `0000000O0` add up to 45.50, because the second sum already has
@@ -366,6 +390,23 @@ This was checked with random files, many of them damaged:
 | `lwsumm` | 10,000 | 29 | 0 |
 | `lwbill` | 12,000 | 15 | 0 |
 
+## Where the new programs keep data apart
+
+In a few rare situations, the old programs lose, mix up or hide data only because of how GnuCOBOL
+or the operating system handles files, pipes, locks or a failed write. A [standing
+decision][decision-3] says that the new programs keep the data apart there, and report the failure
+like every other file error. It doesn't cover anything that changes the result for valid records.
+These are all the situations that were found:
+
+| Situation | Old programs | New programs | Shown by |
+| --- | --- | --- | --- |
+| CUSTIN ends in the middle of a record (FR-052) | Complete it with the data of the member before it | Status 04 | Cases |
+| A pipe delivers a record of CUSTIN in parts (FR-052) | Take each part for a record | Wait for the rest | Test |
+| The last block of a text file can't be written (FR-008) | Say nothing | Report the status | Cases for a full disk, test for another reason |
+| An output file can't be closed, because an earlier write failed after all (FR-008) | Say nothing | Report the status | Tests for DATERES, CUSTOUT, BILLS and EXCEPT |
+| Two runs write the same file, and the first one is at its last block (FR-005) | Let the second run write into it | Status 61 for the second run | Test |
+| A program is started with at least two closed standard streams (FR-009) | Write their messages or GnuCOBOL's warnings into one of the files | Lose the messages | Test |
+
 ## What the new programs no longer have
 
 GnuCOBOL gives every program some features of its own. The old documentation mentions none of
@@ -375,7 +416,8 @@ them, and the new programs don't have them. That's an intended difference
 - GnuCOBOL's settings: environment variables such as `COB_FILE_PATH` or `COB_LS_VALIDATE`, and
   its configuration file.
 - Special file names: quotes around a name, `$NAME` in a path, and a leading `-F` or `-D`.
-- Its warnings on the error output (FR-009).
+- Its warnings and messages on the error output (FR-009), also `broken pipe (signal)`.
 
 [decision]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642
 [decision-2]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289396988
+[decision-3]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421

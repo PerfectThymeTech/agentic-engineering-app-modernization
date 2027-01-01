@@ -1,0 +1,5662 @@
+[
+  {
+    "name": "generated-001",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDI2MDIyOSAxOTk5MDMyNiAtICAgOTYKRFVFRCAyMDk2MTIwMSAyMDI0MTEyNyB4ICAgNjQKVkFMRCAyMDk5MDEyNSAxOTk5MDkyOSArMDAwMDYKRFVFRCAyOCA3/zkwMiAyMDIzMDIyOSArMDAwMDMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAxMCAyMDI2MDIyOSAxOTk5MDMyNiAtMDAwOTYKRFVFRCAwMCAyMDk2MTIwMSAyMDk3MDIwNCArMDAwNjQKVkFMRCAwMCAyMDk5MDEyNSAxOTk5MDkyOSArMDAwMDYKRFVFRCAxMCAyOCA3/zkwMiAyMDIzMDIyOSArMDAwMDMK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-002",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxf09PeDItNiAwMDAwMDUwNSArMDAwMDEKRElGRiAxOTAwMDExNSAxOTk5MDgyOCA0b08zT28KRElGRiAyMDAwMDEyNyAyMDU0MTAwMSA2PzgwIDkKRFVFRCAxOTk5MTAyOCAyMDAxMTAyNyD/NE81NDkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 10 1OOx2-6 00000505 +00001\nDIFF 00 19000115 19990828 +36384\nDIFF 00 20000127 20541001 +19971\nDUED 00 19991028 21511129 +4?549\n"
+      }
+    }
+  },
+  {
+    "name": "generated-003",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDI0MTIyNiAyMDk2MDQzMSAybzEzMzEKV0lORCA3Tzh4K385/yAxOTAxMDMwOCArMDAwMDMKVkFMRCAyMDI0MDQwMSAyMDk2MTAwMiAtOTk5OTkKV0lORCAyMDk5MDEwMSAyMDAwMDEwMiAtMDAwMDEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMSAyMDI0MTIyNiAyMDk2MDQzMSArPzEzMzEKV0lORCAxMCA3Tzh4K385/yAxOTAxMDMwOCArMDAwMDMKVkFMRCAwMCAyMDI0MDQwMSAyMDk2MTAwMiAtOTk5OTkKV0lORCAwMCAyMDk5MDEwMSAxOTk5MDEwMSAtMDAwMDEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-004",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19001227 00000505 +  892\nDUED 0-0+OO- 19010202 o O???\nWIND 20960102 19010825 +00002\nWIND 20011130 20010729 -00003\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19001227 00000505 +00892\nDUED 10 0-0+OO- 19010202 +0????\nWIND 00 20960102 19960102 +00002\nWIND 00 20011130 20011130 -00003\n"
+      }
+    }
+  },
+  {
+    "name": "generated-005",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19990305 19010527 -00109\nDUED 20241111 20001029 -00000\nDIFF 19000527 18990706    981\nVALD 20240501 18990214 -00028\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19990305 19981116 -00109\nDUED 00 20241111 20241111 -00000\nDIFF 11 19000527 18990706 +00981\nVALD 00 20240501 18990214 -00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-006",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAxOTA0MDcyOCAyMDIzMDMxNSArMDAzNjUKV0lORCAwMDAwMDcyMCAxOTAxMTIwMiAtMDAwMjgKQURERCAxOTAwMDYwMiAyMDk2MDcyOSArMDAwMTQKVkFMRCAxOTg1MDMyNyD/cH8tMjdw/yArMDAyNjMK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAxOTA0MDcyOCAyMDA0MDcyOCArMDAzNjUKV0lORCAwMCAwMDAwMDcyMCAyMDAwMDcyMCAtMDAwMjgKQURERCAwMCAxOTAwMDYwMiAxOTAwMDYxNiArMDAwMTQKVkFMRCAwMCAxOTg1MDMyNyD/cH8tMjdw/yArMDAyNjMK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-007",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDIzMTAyOSAyMDI3MDIyOCAtMDAwMjgKVkFMRCAyMDIzMDEwMSAyMDk2MTAwNCArMDAwMjEKRFVFRCBPODd/fzQgeCB//yAzNngrMCA0MDE2NDcKVkFMRCAyMDAxMDQyMCAyMDk5MDIyOSB4ICA4OTkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDIzMTAyOSAyMDIzMTAyOSAtMDAwMjgKVkFMRCAwMCAyMDIzMDEwMSAyMDk2MTAwNCArMDAwMjEKRFVFRCAxMCBPODd/fzQgeCB//yAzNngrMCArMDE2NDcKVkFMRCAwMCAyMDAxMDQyMCAyMDk5MDIyOSArMDA4OTkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-008",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20230927 20961128 47A5  \nDIFF 19010328 20000731 o-46O0\nVALD 20010630 19990202 -00002\nVALD 20001101 20240202 -00007\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20230927 22190702 +71500\nDIFF 00 19010328 20000731 +36285\nVALD 00 20010630 19990202 -00002\nVALD 00 20001101 20240202 -00007\n"
+      }
+    }
+  },
+  {
+    "name": "generated-009",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19001101 20241224 -00365\nDIFF 20010231 20961029 +97574\nDIFF 20261225 20270430 -  415\nDIFF 18991221 19000601 -00366\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19001101 18991101 -00365\nDIFF 10 20010231 20961029 +97574\nDIFF 00 20261225 20270430 +00126\nDIFF 10 18991221 19000601 -00366\n"
+      }
+    }
+  },
+  {
+    "name": "generated-010",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19010717 19010701 +00006\nDUED 19991101 20000631 3?2-1O\nDIFF 20240901 20230531 -00021\nADDD 19721229 19991027 -99999\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19010717 19010723 +00006\nDUED 00 19991101 24190816 +?2=1?\nDIFF 00 20240901 20230531 -00459\nADDD 00 19721229 16990316 -99999\n"
+      }
+    }
+  },
+  {
+    "name": "generated-011",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20010228 20000402 ?4731o\nDUED 20010902 19350729 0  372\nWIND 20241231 21000707 -00319\nADDD 20561228 19990428 +00366\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20010228 21300925 +4731?\nDUED 00 20010902 20020909 +00372\nWIND 00 20241231 20241231 -00319\nADDD 00 20561228 20571229 +00366\n"
+      }
+    }
+  },
+  {
+    "name": "generated-012",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDIzMDEwMSAyMDAwMDIwMiA1LTdB//8KQURERCAyMDI0MTIwMiAyMDI2MTIyNiAtMDAwMDcKRElGRiAyMDAxMDUyNyAyMDk5MDIzMCArMDAzNjUKRFVFRCAyMDI2MTIzMSAyMDIzMDUwMSArMDAwMjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20230101 20000202 +=71??\nADDD 00 20241202 20241125 -00007\nDIFF 11 20010527 20990230 +00365\nDUED 00 20261231 20270121 +00021\n"
+      }
+    }
+  },
+  {
+    "name": "generated-013",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAxOTk5MDYzMCAyMDAxMTIyOSAtMDAwMDMKRFVFRCD/NzJBQTBBTyAyMDk5MDYzMSArMjMxNDYKRFVFRCAyMDI1MDEwMSAyMDk2MDMyOSBvMi05LTIKQURERCAxOTAxMDYwMSAxOTAxMTIzMSArMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAwMCAxOTk5MDYzMCAxOTk5MDYyNyAtMDAwMDMKRFVFRCAxMCD/NzJBQTBBTyAyMDk5MDYzMSArMjMxNDYKRFVFRCAwMCAyMDI1MDEwMSAyMTE4MDMwNyArMj05PTIKQURERCAwMCAxOTAxMDYwMSAxOTAxMDYyOSArMDAwMjgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-014",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 99990521 20251225 +00000\nDUED 00001300 20230229 0+A03o\nDUED 75O5 6Ox 19000802 +23518\nDUED 19000628 20990420 +00006\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 10 99990521 20251225 +00000\nDUED 10 00001300 20230229 +;103?\nDUED 10 75O5 6Ox 19000802 +23518\nDUED 00 19000628 19000704 +00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-015",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDAwMTExOCAyMDI2MTIyNCAgLTL/N08KVkFMRCAyMDIzMDkyOSAxODk5MTAxNSD/QT83bzUKRFVFRCAxOTA0MDUyNyAyMDAwMDkwMSArMDAxMDQKRElGRiAyMDIzMDQzMCAyMDk2MDIyOSArICA5NzgK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20001118 23660817 +=2?7?\nVALD 00 20230929 18991015 +1?7?5\nDUED 00 19040527 19040908 +00104\nDIFF 00 20230430 20960229 +26603\n"
+      }
+    }
+  },
+  {
+    "name": "generated-016",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDAwMDEyOCAxOTAxMDgwMSAtMDAwMDcKQURERCAyMDAwMDgwMiAxOTA0MDIzMSArICA2NjkKRFVFRCAyMDI0MDQwMiAxOTk5MTAyOSB4ICA3NjcKQURERCBPoDI4NjZPMyAyMDk5MDgzMCAtMDAwMDIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDAwMDEyOCAyMDAwMDEyOCAtMDAwMDcKQURERCAwMCAyMDAwMDgwMiAyMDAyMDYwMiArMDA2NjkKRFVFRCAwMCAyMDI0MDQwMiAyMDI2MDUxMSArMDA3NjcKQURERCAxMCBPoDI4NjZPMyAyMDk5MDgzMCAtMDAwMDIK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-017",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20731227 20241002 +00014\nDUED 00001327 464O x+ -00007\nDIFF 20960130 19780831 -00365\nDIFF 20000930 19041028 +60624\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20731227 19731227 +00014\nDUED 10 00001327 464O x+ -00007\nDIFF 00 20960130 19780831 -42886\nDIFF 00 20000930 19041028 -35036\n"
+      }
+    }
+  },
+  {
+    "name": "generated-018",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20010630 20241228 ---2-8\nDIFF  +4309A7 00001310 +00014\nDIFF 21000424 19000331 +00001\nWIND 20960328 19001101 -  412\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20010630 20241228 +08582\nDIFF 10  +4309A7 00001310 +00014\nDIFF 10 21000424 19000331 +00001\nWIND 00 20960328 19960328 -00412\n"
+      }
+    }
+  },
+  {
+    "name": "generated-019",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDAxMDczMSA5OTk5MDcyNiAzMysgKysKRFVFRCAyMDAxMDEzMSAwMDAwMTIxOSAyNzM/NysKRFVFRCB/M/83oDlPNyAyMDI1MDIyOCArOTk5OTkKRFVFRCAxOTAxMDkyNyAyMDk5MDgyOSAtMDAwMDIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAyMDAxMDczMSAyMTE0MDMwMiArMzswOzsKRFVFRCAwMCAyMDAxMDEzMSAyMjA1MDQxNSArNzM/NzsKRFVFRCAxMCB/M/83oDlPNyAyMDI1MDIyOCArOTk5OTkKRFVFRCAwMCAxOTAxMDkyNyAxOTAxMDkyNSAtMDAwMDIK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-020",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDk2MDczMCAxOTAwMDUwMSA5IP80/zYKRElGRiAxOTAwMDQzMCAyMDIzMTIyNSB4ICAyMDYKV0lORCAxOTAwMTEyOSAwMDAwMDQyNiAtICAzNDIKRFVFRCAxOTk5MDUyOCAxOTk5MDkyOSAgICA4MjMK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20960730 19000501 +0?4?6\nDIFF 00 19000430 20231225 +45164\nWIND 00 19001129 20001129 -00342\nDUED 00 19990528 20010828 +00823\n"
+      }
+    }
+  },
+  {
+    "name": "generated-021",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDI3MDIyOCAxOTA0MTEyOSArMDAwMjEKV0lORCAxOTAwMTAyOSAyMDk5MDIyOSA2NzU4LTAKRElGRiAyMTAwMDAyOSAtTzB/MTUyoCAgICAzMjgKRFVFRCAwMDAwMDgxMSAxOTA0MDIzMSAtMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDI3MDIyOCAyMDI3MDIyOCArMDAwMjEKV0lORCAwMCAxOTAwMTAyOSAyMDAwMTAyOSArNzU4PTAKRElGRiAxMCAyMTAwMDAyOSAtTzB/MTUyoCArMDAzMjgKRFVFRCAxMCAwMDAwMDgxMSAxOTA0MDIzMSAtMDAwMDYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-022",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTk5MTAyMCAyMDk5MTIwMiA1IDQw/28KV0lORCAxOTAwMDIyNyAyMDk5MTIyNyAtMDAwMDcKV0lORCAwMDAwMTIzMSAxOTA0MDcyOCAtMDAwMTQKRFVFRCAxOTAwMDMyNyAyMDk2MTIwMSArMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 19991020 20991202 +36568\nWIND 00 19000227 20000227 -00007\nWIND 00 00001231 20001231 -00014\nDUED 00 19000327 19000424 +00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-023",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAxOTAwMTEyOCAyMDk2MDQxNCArMDAwMDcKV0lORCAyMDIzMTAwMSAyMTAwMDcyNSA2T08xNm8KQURERCAxOTA0MDgzMSAyMDAwMDgxNSA1/zYtT28KVkFMRCAyMDAxMDUwMSAyMDAwMDkyOCAtOTk5OTkK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19001128 19001205 +00007\nWIND 00 20231001 20231001 +??16?\nADDD 00 19040831 23351016 +?6=??\nVALD 00 20010501 20000928 -99999\n"
+      }
+    }
+  },
+  {
+    "name": "generated-024",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19010131 20010501 +00003\nDIFF 19000431 19040929 -00002\nDIFF 20270229 20960602 -00002\nVALD 20260101 20250501 6-A3A7\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19010131 19010203 +00003\nDIFF 10 19000431 19040929 -00002\nDIFF 10 20270229 20960602 -00002\nVALD 00 20260101 20250501 +=1317\n"
+      }
+    }
+  },
+  {
+    "name": "generated-025",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAxOTAxMDcwMSAyMDAwMDgyOSAtMjY0NjUKRElGRiAxOTk5MDkzMCA0fy04oDkwTyArMDAwMDAKRFVFRCAyMDAwMDgzMCAyMDIzMDEwMSAtMDAwMDYKQURERCAyMDI0MDIyOSAyMDAxMDEyOCArICA2MzUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAwMCAxOTAxMDcwMSAxODI5MDExNCAtMjY0NjUKRElGRiAxMSAxOTk5MDkzMCA0fy04oDkwTyArMDAwMDAKRFVFRCAwMCAyMDAwMDgzMCAyMDAwMDgyNCAtMDAwMDYKQURERCAwMCAyMDI0MDIyOSAyMDI1MTEyNSArMDA2MzUK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-026",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAxOTAxMDUwMyAyMDI2MTIyNCArMDAwMDYKQURERCAxOTAwMDMyOCAxOTY2MDQwMSBPMDct/y0KVkFMRCAyMDAxMDUwMiAyMDI1MTIyNiAtICA5ODcKRElGRiAyMDI0MDQzMCAyMDk5MDUzMSAtMDAwMDMK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19010503 20010503 +00006\nADDD 00 19000328 19230530 +07=?=\nVALD 00 20010502 20251226 -00987\nDIFF 00 20240430 20990531 +27424\n"
+      }
+    }
+  },
+  {
+    "name": "generated-027",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDk2MTIwMiAzOTNw/38xNSAwICA4OTAKRFVFRCAyMDIzMDkzMSAyMDAwMDYzMCArMDAzNjUKRFVFRCAyMDk5MTIyOSAyMDI0MTIyNiAtMDAwMDIKVkFMRCAxOTA0MDUyOSAyMDYxMDcyNyArMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20961202 20990511 +00890\nDUED 10 20230931 20000630 +00365\nDUED 00 20991229 20991228 -00002\nVALD 00 19040529 20610727 +00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-028",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAxODk5MDYyMSCgfzVBMjlwOSAtMDAwMTQKRElGRiAyMDI0MDMwMiAyMDI0MDcyNyArMDAzNjUKRElGRiAyMDAwMDYwMiAyMDk2MDUwMSArMDAzNjYKVkFMRCAyMDI0MDMyOCB4fzF4QaBPoCAtMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAxMCAxODk5MDYyMSCgfzVBMjlwOSAtMDAwMTQKRElGRiAwMCAyMDI0MDMwMiAyMDI0MDcyNyArMDAxNDcKRElGRiAwMCAyMDAwMDYwMiAyMDk2MDUwMSArMzUwMzIKVkFMRCAwMCAyMDI0MDMyOCB4fzF4QaBPoCAtMDAwMDYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-029",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiBwLTE1MDWgMyAyMDAxMDEyOSAtMDAwMDEKQURERCAyMDAwMDQyNiAyMDM2MDIzMCAtMDAwMDAKVkFMRCAyMDAxMDczMCAyMDAxMTEyMSAtMDAwMDcKV0lORCAxOTk5MTIyOCAyMDk2MDUyOCArMDAwMDcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMCBwLTE1MDWgMyAyMDAxMDEyOSAtMDAwMDEKQURERCAwMCAyMDAwMDQyNiAyMDAwMDQyNiAtMDAwMDAKVkFMRCAwMCAyMDAxMDczMCAyMDAxMTEyMSAtMDAwMDcKV0lORCAwMCAxOTk5MTIyOCAxOTk5MTIyOCArMDAwMDcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-030",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19000701 20960427 +00014\nDUED 7x582O  20250228 4O16A?\nDUED 19010227 20230728 +00028\nDUED 19001030 20010530 -00000\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19000701 19000715 +00014\nDUED 10 7x582O  20250228 +?161?\nDUED 00 19010227 19010327 +00028\nDUED 00 19001030 19001030 -00000\n"
+      }
+    }
+  },
+  {
+    "name": "generated-031",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 99990114 19040202 -00094\nVALD 00000822 19000707 +00028\nDUED 99990304 18991204 -  831\nADDD 19000628 20231224 -00365\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 10 99990114 19040202 -00094\nVALD 10 00000822 19000707 +00028\nDUED 10 99990304 18991204 -00831\nADDD 00 19000628 18990628 -00365\n"
+      }
+    }
+  },
+  {
+    "name": "generated-032",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMjagIDageCAyMDAxMTEyOSAtICA3MTEKRElGRiAxOTA0MTIxOSAxOTAxMDUzMCAgICAzMTQKRElGRiAxOTk5MTIzMCAyMDI2MTIyNiAtMDAxOTEKV0lORCAxOTA0MDkwMiAyMDIzMDQwMiAtMDAzNjYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAxMCAyMjagIDageCAyMDAxMTEyOSAtMDA3MTEKRElGRiAwMCAxOTA0MTIxOSAxOTAxMDUzMCAtMDEyOTkKRElGRiAwMCAxOTk5MTIzMCAyMDI2MTIyNiArMDk4NTgKV0lORCAwMCAxOTA0MDkwMiAyMDA0MDkwMiAtMDAzNjYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-033",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDIzMDQzMSAyMDE0MDIzMSAtMDAwMDYKVkFMRCAxOTAwMDcyNyAyMDIzMDczMCArMDAwMDEKRFVFRCAyMDIzMDQzMCAyMDk5MTEzMCAwNP8yQTUKRFVFRCAyMDIyMTEwMSAwT3g3oDMxMiBPNis2/0EK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 10 20230431 20140231 -00006\nVALD 00 19000727 20230730 +00001\nDUED 00 20230430 21740704 +4?215\nDUED 00 20221101 22190414 +6;6?1\n"
+      }
+    }
+  },
+  {
+    "name": "generated-034",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 19010129 20240214 -00001\nADDD 20960202 20990228 +00006\nADDD 19991014 20990802 +00002\nWIND 20991002 19990302 0  160\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 19010129 20240214 +44941\nADDD 00 20960202 20960208 +00006\nADDD 00 19991014 19991016 +00002\nWIND 00 20991002 19991002 +00160\n"
+      }
+    }
+  },
+  {
+    "name": "generated-035",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDIzMDIyOSCgMU94OTI2OCAtMDAwMDMKV0lORCAt/zNPOTgrOCAyMDIzMDgzMCAgICA0NjEKVkFMRCAxOTAwMDMzMSAxOTk5MTEzMCAtMDAwMjgKV0lORCAyMDAxMDcwMiAyMDAxMDQzMCA2MSA1/zMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAxMCAyMDIzMDIyOSCgMU94OTI2OCAtMDAwMDMKV0lORCAxMCAt/zNPOTgrOCAyMDIzMDgzMCArMDA0NjEKVkFMRCAwMCAxOTAwMDMzMSAxOTk5MTEzMCAtMDAwMjgKV0lORCAwMCAyMDAxMDcwMiAyMDAxMDcwMiArMTA1PzMK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-036",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAwMDAwMDAwNSAyMDAwMDczMCAtMDAwMDEKVkFMRCAyMDAwMDYzMCAyMDAwMTEwMSD/MU8yLTQKQURERCAyMDk5MTEyOCAyMDI0MDcwMiArNTc3MzkKRElGRiAyMDE0MDcwMiAxOTAxMDIzMCB4ICA3MjkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 10 00000005 20000730 -00001\nVALD 00 20000630 20001101 +1?2=4\nADDD 00 20991128 22571229 +57739\nDIFF 11 20140702 19010230 +00729\n"
+      }
+    }
+  },
+  {
+    "name": "generated-037",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCA5OTk5MDQwNyA2M3ggoDQzNCD/bzFvTzYKRFVFRCAyMDIzMDkyNSAxOTA0MTAyOCArMDAwMTQKV0lORCAyMDI2MDIyOSAyMDAxMTAwNSAwICAzMzUKVkFMRCAxOTU5MDUzMSAxOTAxMDUyOCAwICA5MjkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAxMCA5OTk5MDQwNyA2M3ggoDQzNCArPzE/PzYKRFVFRCAwMCAyMDIzMDkyNSAyMDIzMTAwOSArMDAwMTQKV0lORCAxMCAyMDI2MDIyOSAyMDAxMTAwNSArMDAzMzUKVkFMRCAwMCAxOTU5MDUzMSAxOTAxMDUyOCArMDA5MjkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-038",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDIzMDkzMSAxOTA0MTAyOSArMDAwMDcKV0lORCAyMDAxMDgwNSBBOTM3NDY2oCAgICAxMjMKRElGRiAyMTAwMDUyMCAyMDAwMTAyOSAtMDAwMjgKQURERCAyMDAwMDkyOSAxOTAwMDUyOSA0TzUtNDIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 10 20230931 19041029 +00007\nWIND 00 20010805 20010805 +00123\nDIFF 10 21000520 20001029 -00028\nADDD 00 20000929 24281017 +?5=42\n"
+      }
+    }
+  },
+  {
+    "name": "generated-039",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20240228 00000403 -00003\nDUED 20011229 19990202 +00001\nWIND 6A9A4124 19041102 +99999\nADDD 19010705 20240102 -00003\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20240228 20240228 -00003\nDUED 00 20011229 20011231 +00001\nWIND 10 6A9A4124 19041102 +99999\nADDD 00 19010705 19010702 -00003\n"
+      }
+    }
+  },
+  {
+    "name": "generated-040",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCCgNHgwK38tLSAyMDAxMDMyNyAxMzM5OTAKRFVFRCAyMDk5MDkwMiAxOTk5MDcyOCAtMDAwMTQKVkFMRCAyMDI0MTIzMSAyMDk2MTIzMCArMDAwMDMKRElGRiAyMDI0MDQzMCAyMDczMTAyOSArMDAwMDMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAxMCCgNHgwK38tLSAyMDAxMDMyNyArMzM5OTAKRFVFRCAwMCAyMDk5MDkwMiAyMDk5MDgxOSAtMDAwMTQKVkFMRCAwMCAyMDI0MTIzMSAyMDk2MTIzMCArMDAwMDMKRElGRiAwMCAyMDI0MDQzMCAyMDczMTAyOSArMTgwNzkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-041",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19991128 19200908 -00007\nADDD 20230328 20230502 +00000\nDUED x542657  444 167 +00021\nADDD 20000302 A139 5-3 -00006\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19991128 19200908 -00007\nADDD 00 20230328 20230328 +00000\nDUED 10 x542657  444 167 +00021\nADDD 00 20000302 20000225 -00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-042",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAxOTAwMDIyOSD/NTUgLTM5fyB4ICA0NzAKQURERCAyMDI0MDEyNyAwcC1PoDE5NSAtMDAwMDAKVkFMRCAyMDk5MTEwMyAxOTAwMDMwMSAtMDAwMDYKV0lORCAyMTAwMDUwOSAyMDI3MTIyNCAtMDAwMjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAxMCAxOTAwMDIyOSD/NTUgLTM5fyArMDA0NzAKQURERCAwMCAyMDI0MDEyNyAyMDI0MDEyNyAtMDAwMDAKVkFMRCAwMCAyMDk5MTEwMyAxOTAwMDMwMSAtMDAwMDYKV0lORCAwMCAyMTAwMDUwOSAyMDAwMDUwOSAtMDAwMjEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-043",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20590329 00000325 -00001\nVALD 19010831 20240709 -00007\nDUED 19150329 19010501 -00003\nWIND 20960102 19040530 6?9478\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 11 20590329 00000325 -00001\nVALD 00 19010831 20240709 -00007\nDUED 00 19150329 19150326 -00003\nWIND 00 20960102 19960102 +?9478\n"
+      }
+    }
+  },
+  {
+    "name": "generated-044",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDI0MDUwMSAyMDI1MTIyNiArMDAwMDcKRFVFRCA5OTk5MTAwNCA1Mzg5Tzk4NSAgICA3MjUKV0lORCAyMDkxMDEzMSAxODk5MDkxNiD/N09BMTAKRElGRiAxOTk5MTEwMiAyMDIzMDYyOSArICA2NjMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20240501 20240508 +00007\nDUED 10 99991004 5389O985 +00725\nWIND 00 20910131 19910131 +7?110\nDIFF 00 19991102 20230629 +08640\n"
+      }
+    }
+  },
+  {
+    "name": "generated-045",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDAxMDYwMSA5oC0rOXAxICArMDAwMDEKVkFMRCAyMDk2MDEyOCAyMDAxMDQzMCAtMDAwMDYKV0lORCAyMDI3MTIyNCAyMDI0MDIzMSAtMDAwMjgKV0lORCA4LaB4MP8yNiAyMDk5MDMyOSB4ICA3NDQK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAwMCAyMDAxMDYwMSAyMDAxMDYwMiArMDAwMDEKVkFMRCAwMCAyMDk2MDEyOCAyMDAxMDQzMCAtMDAwMDYKV0lORCAwMCAyMDI3MTIyNCAyMDI3MTIyNCAtMDAwMjgKV0lORCAxMCA4LaB4MP8yNiAyMDk5MDMyOSArMDA3NDQK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-046",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19001202 20240429 1-208?\nWIND 20230828 19991131 +00365\nDUED 19011213 19991230 3 907+\nWIND 19990502 99990323 -  463\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19001202 22620801 +=208?\nWIND 00 20230828 20230828 +00365\nDUED 00 19011213 19261025 +0907;\nWIND 00 19990502 19990502 -00463\n"
+      }
+    }
+  },
+  {
+    "name": "generated-047",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19000729 20241216 x  999\nDUED 20231226 20991021 -29620\nVALD 20011031 20010702 -  884\nDUED 20230101 20260501 -00365\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19000729 19030424 +00999\nDUED 00 20231226 19421123 -29620\nVALD 00 20011031 20010702 -00884\nDUED 00 20230101 20220103 -00365\n"
+      }
+    }
+  },
+  {
+    "name": "generated-048",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDgwMDkyNyA0LSD/MDgtICAtMDAzNjYKRFVFRCAyMDIzMTEwMiAyMDI0MDkxOCAtNDYyMTkKVkFMRCAyMDk2MTIzMCAyMDI2MTIzMSArMDAwMTQKRFVFRCAxOTc5MTAyOCAxOTAxMTEwMSAgICAgMjEK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20800927 20790927 -00366\nDUED 00 20231102 18970419 -46219\nVALD 00 20961230 20261231 +00014\nDUED 00 19791028 19791119 +00021\n"
+      }
+    }
+  },
+  {
+    "name": "generated-049",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19001129 20240430    831\nDIFF 20250101 20001030 +00007\nDIFF 20240727 5A+A6 7 +99999\nVALD 20230228 03 1-A+ -00014\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19001129 19030310 +00831\nDIFF 00 20250101 20001030 -08829\nDIFF 11 20240727 5A+A6 7 +99999\nVALD 00 20230228 03 1-A+ -00014\n"
+      }
+    }
+  },
+  {
+    "name": "generated-050",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCArNaA4MTQgMSAxOTk5MDkzMCArMDAwMDYKQURERCAyMDAwMDcyNyAxOTA0MDIyOCAtMDAwMjgKRElGRiAyMDAxMDkwOSAyMDk2MDQwMSAtMDQxNzUKVkFMRCAyMDk2MDQxMiAyMDI0MDIyOCA2MjM3LSAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAxMCArNaA4MTQgMSAxOTk5MDkzMCArMDAwMDYKQURERCAwMCAyMDAwMDcyNyAyMDAwMDYyOSAtMDAwMjgKRElGRiAwMCAyMDAxMDkwOSAyMDk2MDQwMSArMzQ1MzgKVkFMRCAwMCAyMDk2MDQxMiAyMDI0MDIyOCArMjM3PTAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-051",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDAwMDEyOSAyMDk2MDIyNyArICA0NTgKV0lORCB4LaAtMS01MiAxOTYyMDgwNyAgICA1OTEKV0lORCAxOTU2MDQwMiAyMDAxMDMwMiA1ODY3NTEKQURERCAxOTA0MDQwMSA5OTk5MTAyMCA1IDMwMTkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDAwMDEyOSAyMDAwMDEyOSArMDA0NTgKV0lORCAxMCB4LaAtMS01MiAxOTYyMDgwNyArMDA1OTEKV0lORCAwMCAxOTU2MDQwMiAxOTU2MDQwMiArODY3NTEKQURERCAwMCAxOTA0MDQwMSAxOTEyMDcwNyArMDMwMTkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-052",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDI1MTIyNCAyMTAwMDYzMSArICAyNDUKV0lORCAxOTUxMDIyOSAyMDIzMDUwMiBPIP8wMW8KRFVFRCAyMDk2MDUwMiAyMDAxMDkzMSArMDAwMDAKRFVFRCAyMDk5MTEwOCAxOTAwMDIwMSAtMDAxMTUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20251224 20260826 +00245\nWIND 10 19510229 20230502 +0?01?\nDUED 00 20960502 20960502 +00000\nDUED 00 20991108 20990716 -00115\n"
+      }
+    }
+  },
+  {
+    "name": "generated-053",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAxOTA0MDYwMSAxOTA0MDUwMSA3TzQyMTQKQURERCAyMDk5MDIyOSAxOTAxMDcwMiAtICAgNzIKRElGRiAyMDI2MTIyNCAyMDk2MDIwMSArMDAwMDMKQURERCB4LU85oDk0NSAyMDAxMTIwMSAtMzgzNzkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAxOTA0MDYwMSAyMzI2MDgyMyArPzQyMTQKQURERCAxMCAyMDk5MDIyOSAxOTAxMDcwMiAtMDAwNzIKRElGRiAwMCAyMDI2MTIyNCAyMDk2MDIwMSArMjUyNDEKQURERCAxMCB4LU85oDk0NSAyMDAxMTIwMSAtMzgzNzkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-054",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19041130 18990807    604\nWIND 20990508 19040513 +00014\nWIND 20990729 20000328 -00028\nWIND 19010101 20000801 +99999\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19041130 18990807 +00604\nWIND 00 20990508 19990508 +00014\nWIND 00 20990729 19990729 -00028\nWIND 00 19010101 20010101 +99999\n"
+      }
+    }
+  },
+  {
+    "name": "generated-055",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20261231 19990624 +00002\nWIND 19000727 20991130 1A314?\nADDD 20240602 19000802 +00028\nADDD 20010230 20271226 - 9?9o\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20261231 20270104 +00002\nWIND 00 19000727 20000727 +1314?\nADDD 00 20240602 20240630 +00028\nADDD 10 20010230 20271226 -09?9?\n"
+      }
+    }
+  },
+  {
+    "name": "generated-056",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDI0MDUyNyAyMDk2MDMzMCAgICAgNzUKRFVFRCAyMDAwMDczMSB/QTIzMU+gMiA0PzRvMzcKRElGRiAyMDAwMDYyOCAxODk5MDIzMCArOTk5OTkKVkFMRCAxOTk5MDYyNyAyMDAwMDEyNyArMDAwMDAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20240527 20240812 +00075\nDUED 00 20000731 24260605 +?4?37\nDIFF 11 20000628 18990230 +99999\nVALD 00 19990627 20000127 +00000\n"
+      }
+    }
+  },
+  {
+    "name": "generated-057",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19990127 20000702 +00002\nADDD 19000927 20270228 75-+ 5\nWIND 21000526 20240229 +00003\nDUED 20240630 20991027 -00366\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19990127 19990129 +00002\nADDD 00 19000927 20760401 +5=;05\nWIND 00 21000526 20000526 +00003\nDUED 00 20240630 20230630 -00366\n"
+      }
+    }
+  },
+  {
+    "name": "generated-058",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCBBMzhBcEGgOCAyMTAwMTMxOCArMDAwMDcKV0lORCAyMDAwMTAwMiAyMDk2MTEyOSAwICAyMzEKVkFMRCAyMDI1MDIyOSA5eDg5fzA2LSAg/zYwM28KVkFMRCAyMDk5MDkyOCAyMDI0MDYwMSAtMDAwMDIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAxMCBBMzhBcEGgOCAyMTAwMTMxOCArMDAwMDcKV0lORCAwMCAyMDAwMTAwMiAyMDAwMTAwMiArMDAyMzEKVkFMRCAxMCAyMDI1MDIyOSA5eDg5fzA2LSArPzYwMz8KVkFMRCAwMCAyMDk5MDkyOCAyMDI0MDYwMSAtMDAwMDIK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-059",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDkzMTAyNyAxOTAxMDMwMiArMDAwMDIKQURERCAtOTkycDF/NCAxODk5MDIyNiA/MjQxNTkKVkFMRCAxOTA0MTAyOSAyMDAxMDIzMCAw/y1PMjYKVkFMRCAyMDY1MTAyNyAyMDMzMDQxNCArMDAwMDEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20931027 20931029 +00002\nADDD 10 -992p14 18990226 +24159\nVALD 00 19041029 20010230 +?=?26\nVALD 00 20651027 20330414 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "generated-060",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20990918 19540727 -23346\nDUED 63A5x720 20010229 x  794\nADDD 19000830 00000909 -00000\nWIND 20080430 19990629 +  604\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20990918 19990918 -23346\nDUED 10 63A5x720 20010229 +00794\nADDD 00 19000830 19000830 -00000\nWIND 00 20080430 20080430 +00604\n"
+      }
+    }
+  },
+  {
+    "name": "generated-061",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 19040201 19990302 -41338\nVALD 00000028 20240229 29 +35\nADDD 19010810 20500602 +11999\nDUED 20990731 20990628 +00006\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19040201 20040201 -41338\nVALD 10 00000028 20240229 +90;35\nADDD 00 19010810 19340617 +11999\nDUED 00 20990731 20990806 +00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-062",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20960501 20011031 +00990\nADDD 19000801 18990500 +00001\nDUED 99990122 20960727 0  981\nWIND 20270228 20230228 +00002\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20960501 19960501 +00990\nADDD 00 19000801 19000802 +00001\nDUED 10 99990122 20960727 +00981\nWIND 00 20270228 20270228 +00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-063",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAxOTA0MTAyNyAyMDI2MDUwMSAgICA4MzkKRFVFRCAyMDIzMTIyOSB4cDEt/zIxcCAtMDAzNjUKRFVFRCAzcDQ4oP8zNSAyMDk2MDgzMSAtMDAzNzYKV0lORCAxOTk5MDgzMCAxOTg5MDUwMSArMDAzNjYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAxOTA0MTAyNyAxOTA3MDIxMyArMDA4MzkKRFVFRCAwMCAyMDIzMTIyOSAyMDIyMTIyOSAtMDAzNjUKRFVFRCAxMCAzcDQ4oP8zNSAyMDk2MDgzMSAtMDAzNzYKV0lORCAwMCAxOTk5MDgzMCAxOTk5MDgzMCArMDAzNjYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-064",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 19010502 20990830 x  781\nADDD + 448657 18990026  211O1\nWIND 99990028 20240430     60\nVALD 99991125 19040802 -00002\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 19010502 20990830 +72439\nADDD 10 + 448657 18990026 +211?1\nWIND 10 99990028 20240430 +00060\nVALD 10 99991125 19040802 -00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-065",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAtNDArNTkrNSAxOTg2MDIwMSAtMT//Mj8KRFVFRCAyMTAwMTMyMyAxOTAxMDYyMCA2MTY/TzAKV0lORCAxOTAwMTAzMCAxOTAxMTAzMSArICA2MTIKV0lORCAyMDAxMTAyOCAxOTk5MDYyOSAtMDAyNTAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 10 -40+59+5 19860201 -1??2?\nDUED 10 21001323 19010620 +16??0\nWIND 00 19001030 20001030 +00612\nWIND 00 20011028 20011028 -00250\n"
+      }
+    }
+  },
+  {
+    "name": "generated-066",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDk2MDYzMSAyMDk5MDMyOSArICAzNTQKRElGRiAyMDk2MTAwMiAyMDI0MDMzMCAtMDAwMTQKVkFMRCAxODk5MDQwNiAyMDI0MTAzMCAtNjhBMjIKRFVFRCAxOTA0MDQwMSAyMDI0MDEwMSD/P/8wPzgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 10 20960631 20990329 +00354\nDIFF 00 20961002 20240330 -26484\nVALD 10 18990406 20241030 -68122\nDUED 00 19040401 23560608 +??0?8\n"
+      }
+    }
+  },
+  {
+    "name": "generated-067",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20241130 99990508 -00006\nADDD 20010401 20990802 +00007\nWIND 20000428 19040831 -00028\nDUED 20011001 19990628 +00001\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20241130 99990508 -00006\nADDD 00 20010401 20010408 +00007\nWIND 00 20000428 20000428 -00028\nDUED 00 20011001 20011002 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "generated-068",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDAxMDQyNyAxOTAwMDYwMiAxNm83NzMKQURERCAxOTA0MDgyOSAxOTk5MTAyOSAtOTk5OTkKRFVFRCB/NzYzfzk3oCD/QXgx/zMxcCBPNzUyPy0KRElGRiA3NH8yQSt/eCAxOTAwMDMyNyAtMDAwMDIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDAxMDQyNyAxOTAwMDYwMiAtMzY4NTQKQURERCAwMCAxOTA0MDgyOSAxNjMwMTExNCAtOTk5OTkKRFVFRCAxMCB/NzYzfzk3oCD/QXgx/zMxcCArNzUyPz0KRElGRiAxMCA3NH8yQSt/eCAxOTAwMDMyNyAtMDAwMDIK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-069",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDIzMDgwMSAxOTQwMTEyNyA2IEE2MT8KRFVFRCAyMDAwMDUyOSAwMDAwMDQwNCArNC0tMkEKRFVFRCB4fzYyT3D/cCAxODk5MDkyNiA/MjQzKzIKRFVFRCAxOTAxMTAwMyAyMDAwMTAwMSAtMDAwNDkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDIzMDgwMSAyMDIzMDgwMSArMDE2MT8KRFVFRCAwMCAyMDAwMDUyOSAyMTQ5MDIxOCArND09MjEKRFVFRCAxMCB4fzYyT3D/cCAxODk5MDkyNiArMjQzOzIKRFVFRCAwMCAxOTAxMTAwMyAxOTAxMDgxNSAtMDAwNDkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-070",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTA0MDEzMCAxOTk5MDgyOCArMDAwMDIKVkFMRCAxOTk5MDMyOCD/OCugOTg2OCAtICA5MTMKV0lORCAyMDk5MDEwMSAxOTAwMTAyOCArMDAzNjYKRElGRiAyMDI2MTIzMSAxOTAwMTIyOCB4ICA2MzEK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAxOTA0MDEzMCAxOTk5MDgyOCArMzQ5MDkKVkFMRCAwMCAxOTk5MDMyOCD/OCugOTg2OCAtMDA5MTMKV0lORCAwMCAyMDk5MDEwMSAxOTk5MDEwMSArMDAzNjYKRElGRiAwMCAyMDI2MTIzMSAxOTAwMTIyOCAtNDYwMjQK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-071",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20990531 20240101 +00069\nWIND 20960127 20990402 -00000\nWIND 20240302 20000428 -  536\nDIFF 20991026 20000928 +00365\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20990531 20990808 +00069\nWIND 00 20960127 19960127 -00000\nWIND 00 20240302 20240302 -00536\nDIFF 00 20991026 20000928 -36187\n"
+      }
+    }
+  },
+  {
+    "name": "generated-072",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAxOTk5MDUzMCA5OTk5MTExMSArMDAwMjgKQURERCAyMDI0MDIwMSAyMDk5MDQzMSD/LUEtODIKV0lORCA5OTk5MDczMCA5OTk5MDgyMiArMjAxNTIKRElGRiAxOTk5MDUwMyAyMDI0MDIyMSBBQT85My0K"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19990530 19990627 +00028\nADDD 00 20240201 23860715 +=1=82\nWIND 00 99990730 19990730 +20152\nDIFF 00 19990503 20240221 +09060\n"
+      }
+    }
+  },
+  {
+    "name": "generated-073",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDIzMTIyNCAyMDUzMDUwMSA3/0E5/zUKRFVFRCAxOTk5MDcyOSAyMDI0MTEyNyAtMDAwMTQKRFVFRCAyMDk5MTAzMSAyMDI2MTIyNCArMDAwMTQKV0lORCAxOTk5MDIwMiAyMDAwMDEyNyAzPzA1IDAK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20231224 24400416 +?19?5\nDUED 00 19990729 19990715 -00014\nDUED 00 20991031 20991116 +00014\nWIND 00 19990202 19990202 +?0500\n"
+      }
+    }
+  },
+  {
+    "name": "generated-074",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20241028 19081008 -00014\nDUED 19040825 19000228 -99999\nVALD 20990501 20240427 +00001\nVALD 20001030 20961008 -  719\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20241028 19081008 -00014\nDUED 00 19040825 16301111 -99999\nVALD 00 20990501 20240427 +00001\nVALD 00 20001030 20961008 -00719\n"
+      }
+    }
+  },
+  {
+    "name": "generated-075",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMTAwMDAwNiAyMDIzMDIyOCAtMDAwMDcKRFVFRCBwODB/TzgzTyAyMDIzMDYzMCA3QTD/OSsKRElGRiAyMDAwMDcyOCAyMDIzMTIzMSAtMDAwMDEKRFVFRCAyMDAwMDczMSAxOTA0MTAwMiArMDAwMDIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 10 21000006 20230228 -00007\nDUED 10 p80O83O 20230630 +10?9;\nDIFF 00 20000728 20231231 +08556\nDUED 00 20000731 20000802 +00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-076",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCBBMH81MaBwMiAyMDk2MDQwMSA1Kys1NzIKRElGRiAyMDI0MDgxNCAyMDAxMDQyOCArMDAwMDMKV0lORCAyMDk5MDYyOCAxOTAwMDMxMSAtMDAzNjUKVkFMRCA5OTk5MDcyOCAyMDAxMDQyOSAtMDAwMDAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAxMCBBMH81MaBwMiAyMDk2MDQwMSArOzs1NzIKRElGRiAwMCAyMDI0MDgxNCAyMDAxMDQyOCAtMDg1MDkKV0lORCAwMCAyMDk5MDYyOCAxOTk5MDYyOCAtMDAzNjUKVkFMRCAxMCA5OTk5MDcyOCAyMDAxMDQyOSAtMDAwMDAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-077",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19040202 00001201 -   70\nADDD 20640927 3O7 94p +00365\nWIND 19011027 20960230 +  966\nADDD 20961129 19990830 -00006\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19040202 19031124 -00070\nADDD 00 20640927 20650927 +00365\nWIND 00 19011027 20011027 +00966\nADDD 00 20961129 20961123 -00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-078",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTA2MDkzMSAyMDI0MDQzMCAgICA2OTcKQURERCAyMTAwMDMyNyAxOTAxMTIyNyAtMDAwMDcKQURERCAxOTA0MDcwMiAyMDAwMTIzMSA2M/84Tz8KRFVFRCAxOTAxMDEzMCAxOTAwMDgzMSArMDAwMDIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 10 19060931 20240430 +00697\nADDD 10 21000327 19011227 -00007\nADDD 00 19040702 20300507 +3?8??\nDUED 00 19010130 19010201 +00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-079",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAxOTA0MDcxOSAyMDAwMDYzMCArOTk5OTkKRFVFRCAyMDIzMDEwMSAyMDAwMDQzMSArMDAzNjYKV0lORCAyMTAwMTAwNiB/MqA0fzU5eCB4ICA3MDQKV0lORCAxOTAwMTIwMSAxOTI3MDcyNyAwICA5NTcK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19040719 21780502 +99999\nDUED 00 20230101 20240102 +00366\nWIND 00 21001006 20001006 +00704\nWIND 00 19001201 20001201 +00957\n"
+      }
+    }
+  },
+  {
+    "name": "generated-080",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCCgNDgrNH8zNSBwcKAxMDktMyAwICA0OTAKQURERCAyMDk2MDUzMSAxOTAwMTIzMSA5LTEtM28KV0lORCAxOTI0MDYyOCAyMDI2MTIyNCArOTk5OTkKV0lORCAyMDk5MDYzMSAyMDI0MDEyMyArMDAzNjUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAxMCCgNDgrNH8zNSBwcKAxMDktMyArMDA0OTAKQURERCAwMCAyMDk2MDUzMSAyNDU4MTAwNiArPTE9Mz8KV0lORCAwMCAxOTI0MDYyOCAyMDI0MDYyOCArOTk5OTkKV0lORCAxMCAyMDk5MDYzMSAyMDI0MDEyMyArMDAzNjUK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-081",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAxOTAwMTAyNiAyMDIzMDMyOCD/KzFPNf8KVkFMRCAxOTA0MDgyNyAxOTA0MDMwMSAxNjhvPzQKVkFMRCAyMDAwMDIwMiAxODk5MDExMSAtICAgMzUKV0lORCAxOTAxMDYwMiAyMDIzMDIyOCAtMDAwMTQK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19001026 22090104 +;1?5?\nVALD 00 19040827 19040301 +68??4\nVALD 00 20000202 18990111 -00035\nWIND 00 19010602 20010602 -00014\n"
+      }
+    }
+  },
+  {
+    "name": "generated-082",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDAxMDEyNyAyMDI0MDUwMiArMDAzNjUKVkFMRCAyMDkxMTAyNyAyMDI0MDcyNyAgICA2MDEKRFVFRCA4cH9BMDkrcCAyMDk2MTIyOCAtMDAwMDcKQURERCAxOTAwMTEyNyAxODk5MTAxNyAwOf82MEEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20010127 20020128 +00365\nVALD 00 20911027 20240727 +00601\nDUED 10 8pA09+p 20961228 -00007\nADDD 00 19001127 21900111 +9?601\n"
+      }
+    }
+  },
+  {
+    "name": "generated-083",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19001102 20960227 +00006\nADDD 20000431 19991031 x  626\nADDD 00000017 19040302 0  779\nWIND 20270229 19000431 90o9O-\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19001102 19001108 +00006\nADDD 10 20000431 19991031 +00626\nADDD 10 00000017 19040302 +00779\nWIND 10 20270229 19000431 +0?9?=\n"
+      }
+    }
+  },
+  {
+    "name": "generated-084",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDAwMDgyOSAxOTAxMTEwMiArICA0NzYKRElGRiD/QTI5M/8yNiAxOTA0MTAwMiAtMDAzNjUKVkFMRCAxOTAxMDIwNCA3NystLTZPNCArMDAwMDcKVkFMRCAxOTAxMDIzMCAyMDk5MDgzMSArMDAwMDcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDAwMDgyOSAxOTAxMTEwMiAtMzYwOTUKRElGRiAxMCD/QTI5M/8yNiAxOTA0MTAwMiAtMDAzNjUKVkFMRCAwMCAxOTAxMDIwNCA3NystLTZPNCArMDAwMDcKVkFMRCAxMCAxOTAxMDIzMCAyMDk5MDgzMSArMDAwMDcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-085",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDk2MTIyOCAyMDAwMDcwMSAtMDAwMTQKQURERCAxM3g3eDJwNSA1fzWgODQtNyArMDAwMDAKV0lORCAxOTk5MDUyOSAyMDIzMDQwMiAtMDAwMDEKRElGRiA0cP8rLTB4TyAyMDAwMDIyOCArMDAwMjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAyMDk2MTIyOCAyMDAwMDcwMSAtMDAwMTQKQURERCAxMCAxM3g3eDJwNSA1fzWgODQtNyArMDAwMDAKV0lORCAwMCAxOTk5MDUyOSAxOTk5MDUyOSAtMDAwMDEKRElGRiAxMCA0cP8rLTB4TyAyMDAwMDIyOCArMDAwMjEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-086",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19990826 20010227    826\nDIFF 20260501 20000801 +99999\nDUED 99991329 20000401 -00007\nDUED 19041031 20240631 2-?5++\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19990826 20011129 +00826\nDIFF 00 20260501 20000801 -09404\nDUED 10 99991329 20000401 -00007\nDUED 00 19041031 23030713 +=?5;;\n"
+      }
+    }
+  },
+  {
+    "name": "generated-087",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD x82617O 20240229 572219\nDIFF 20240529 19040929 x  742\nADDD 20000530 19010722 3+18A2\nWIND 19001230 19000927 -00365\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 10 x82617O 20240229 +72219\nDIFF 00 20240529 19040929 -43707\nADDD 00 20000530 23060718 +;1812\nWIND 00 19001230 20001230 -00365\n"
+      }
+    }
+  },
+  {
+    "name": "generated-088",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20990430 18990103 -00002\nWIND 19011127 20010427 47?62-\nDIFF 19910127 20960802 +  635\nDUED 20960229 20270228 -00007\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20990430 20990428 -00002\nWIND 00 19011127 20011127 +7?62=\nDIFF 00 19910127 20960802 +38539\nDUED 00 20960229 20960222 -00007\n"
+      }
+    }
+  },
+  {
+    "name": "generated-089",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20010101 20241128 -99999\nADDD 19990529 19990631 +00002\nDIFF 19040101 20230302 +00014\nADDD 20990328 19041030 -41415\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20010101 20010101 -99999\nADDD 00 19990529 19990531 +00002\nDIFF 00 19040101 20230302 +43525\nADDD 00 20990328 19851106 -41415\n"
+      }
+    }
+  },
+  {
+    "name": "generated-090",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDAxMTIzMCAyMDQ4MDQwMSArMDAxNDIKRElGRiD/NzEwKzIxNiAyMDAwMTEwMSA5IC3//zIKV0lORCAwTys3NUEgMSAxODk5MTEyNyD/NDE4OTMKRFVFRCAyMDk5MDMzMSAyMDI1MTIyNCAtMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDAxMTIzMCAyMDQ4MDQwMSArMTY4OTQKRElGRiAxMCD/NzEwKzIxNiAyMDAwMTEwMSArMD0/PzIKV0lORCAxMCAwTys3NUEgMSAxODk5MTEyNyArNDE4OTMKRFVFRCAwMCAyMDk5MDMzMSAyMDk5MDMwMyAtMDAwMjgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-091",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 00000811 19990330 -00365\nDUED 20010402 49640298    586\nDUED 23xOp 2 19000521 x  587\nDIFF 20251224 18991126 +00001\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10 00000811 19990330 -00365\nDUED 00 20010402 20021111 +00586\nDUED 10 23xOp 2 19000521 +00587\nDIFF 11 20251224 18991126 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "generated-092",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDIzMDIyOCAxOTAxMTEzMSA/MTIg/zUKV0lORCAyMDk5MDEyOCAyMDAxMDIyOSArMDAwMDAKQURERCAyMDAxMTIwMiAyMDk2MDcyMCAwICA1NTIKQURERCAyMDI3MTIyNiAzMitwOS0rOCArICA5OTcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 11 20230228 19011131 +120?5\nWIND 00 20990128 19990128 +00000\nADDD 00 20011202 20030607 +00552\nADDD 00 20271226 20300918 +00997\n"
+      }
+    }
+  },
+  {
+    "name": "generated-093",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCBBIDIgMjcrQSAxOTAwMDIwMiArNjEzMDcKRElGRiA0OTdBKzAwQSAyMDIzMDUwMiAtMDAwMDYKQURERCAgMn8z/38rNiAyMTAwMTIzMiArMDAwMDEKVkFMRCAxOTAxMDQwMiAxOTk5MTEyNyArOTk5OTkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAxMCBBIDIgMjcrQSAxOTAwMDIwMiArNjEzMDcKRElGRiAxMCA0OTdBKzAwQSAyMDIzMDUwMiAtMDAwMDYKQURERCAxMCAgMn8z/38rNiAyMTAwMTIzMiArMDAwMDEKVkFMRCAwMCAxOTAxMDQwMiAxOTk5MTEyNyArOTk5OTkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-094",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDk2MDYzMCAyMDI3MDEwMSAtMDAwMDAKRElGRiAyMDAwMDgzMSAyMTAwMTIwMCArMDAwNDcKVkFMRCAxOTgxMDUyOCAxOTMyMDEwMiAwICA1NjMKRFVFRCCg/3//MiA1MCA3NjVBNTRBKyD/Nv8wM28K"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDk2MDYzMCAyMDI3MDEwMSAtMjUzODMKRElGRiAxMSAyMDAwMDgzMSAyMTAwMTIwMCArMDAwNDcKVkFMRCAwMCAxOTgxMDUyOCAxOTMyMDEwMiArMDA1NjMKRFVFRCAxMCCg/3//MiA1MCA3NjVBNTRBKyArNj8wMz8K"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-095",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20241128 3 ++1109 +  329\nDUED 19010927 19000802 +00000\nDUED 20990228 20990631 +   97\nDUED 20240518 20960801 -  448\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20241128 20241128 +00329\nDUED 00 19010927 19010927 +00000\nDUED 00 20990228 20990605 +00097\nDUED 00 20240518 20230227 -00448\n"
+      }
+    }
+  },
+  {
+    "name": "generated-096",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDIzMTAyOSBBNU//Lf81LSArMDAwMDYKV0lORCB/OHA5NzX/OSAyMDI0MDIzMSAtMDAwMjgKVkFMRCAxOTQ1MTEzMSAyMDI2MDIyOCB4ICAgIDAKVkFMRCAyMDAwMTAwNSAwMDAwMDgwOCAtMDAwMTQK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMSAyMDIzMTAyOSBBNU//Lf81LSArMDAwMDYKV0lORCAxMCB/OHA5NzX/OSAyMDI0MDIzMSAtMDAwMjgKVkFMRCAxMCAxOTQ1MTEzMSAyMDI2MDIyOCArMDAwMDAKVkFMRCAwMCAyMDAwMTAwNSAwMDAwMDgwOCAtMDAwMTQK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-097",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAxOTAwMDkwMSAyMDAxMDkyNyB4ICA0NzQKRFVFRCAyMDQxMDkyOSAyMDAxMDIwMSBPKzk1Mj8KQURERCAyMDI3MTIyNiCgIC0teEE1fyAtOTk5OTkKV0lORCAyMDAwMDUxNiAyMDgzMDIyOSArMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19000901 19011219 +00474\nDUED 00 20410929 23690108 +;952?\nADDD 00 20271226 17540313 -99999\nWIND 00 20000516 20000516 +00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-098",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20990601 19040731 +  211\nVALD 18991104 19991205 +10434\nWIND 19041031 99990417 +00000\nVALD 20000916 19040630 -00021\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20990601 20991229 +00211\nVALD 10 18991104 19991205 +10434\nWIND 00 19041031 20041031 +00000\nVALD 00 20000916 19040630 -00021\n"
+      }
+    }
+  },
+  {
+    "name": "generated-099",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19620502 20010431 +  864\nDIFF 20010430 20960729 -00007\nWIND 19041204 19010731 569-14\nVALD 20961024 20230229 -00021\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19620502 19640912 +00864\nDIFF 00 20010430 20960729 +34789\nWIND 00 19041204 20041204 +69=14\nVALD 00 20961024 20230229 -00021\n"
+      }
+    }
+  },
+  {
+    "name": "generated-100",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAxOTAxMDkyOCAyMDI2MTIzMSAwICAxMzAKV0lORCAwMDAwMDcwMCAyMDI0MTIyNiArICAyNzUKRFVFRCD/T3igM3g2OCAxOTk5MTIzMSArMDAwMDYKQURERCAxOTAwMTEwMSAyMDk5MDMxMyA5QTAzMTcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAxOTAxMDkyOCAxOTAyMDIwNSArMDAxMzAKV0lORCAxMCAwMDAwMDcwMCAyMDI0MTIyNiArMDAyNzUKRFVFRCAxMCD/T3igM3g2OCAxOTk5MTIzMSArMDAwMDYKQURERCAwMCAxOTAwMTEwMSAxOTI5MDEzMCArMTAzMTcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-101",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 18990522 20991229    568\nDUED 20470429 0 89854+ +  140\nVALD 21000818 20001025 -00028\nWIND 19761102 19001029 -00006\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 10 18990522 20991229 +00568\nDUED 00 20470429 20470916 +00140\nVALD 10 21000818 20001025 -00028\nWIND 00 19761102 19761102 -00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-102",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20270228 19001030 +00006\nVALD 19001102 20010529 +00028\nVALD 19990530 20000930 +  262\nWIND 19990231 20961031 +00014\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20270228 20270308 +00006\nVALD 00 19001102 20010529 +00028\nVALD 00 19990530 20000930 +00262\nWIND 10 19990231 20961031 +00014\n"
+      }
+    }
+  },
+  {
+    "name": "generated-103",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCA1MyA0M080LSAyMDg3MDcyOCAtMDAwMDAKRFVFRCAtMTMwK6A4NiAxOTA0MDkwMiArICA4MTcKRFVFRCAyMDI1MTIyNCAyMDI3MDQzMCArMDAxNjIKRFVFRCAxOTAwMDgwMiAyMDAxMDkwMSArMDAwMDIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAxMCA1MyA0M080LSAyMDg3MDcyOCAtMDAwMDAKRFVFRCAxMCAtMTMwK6A4NiAxOTA0MDkwMiArMDA4MTcKRFVFRCAwMCAyMDI1MTIyNCAyMDI2MDYwNCArMDAxNjIKRFVFRCAwMCAxOTAwMDgwMiAxOTAwMDgwNiArMDAwMDIK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-104",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20960828 20990731 -00014\nADDD 19010128 20230101 ?31A 7\nDIFF 19001102 20230629 86o8?9\nWIND 19991131 19011029 +00066\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20960828 20960814 -00014\nADDD 00 19010128 19860330 +31107\nDIFF 00 19001102 20230629 +44799\nWIND 10 19991131 19011029 +00066\n"
+      }
+    }
+  },
+  {
+    "name": "generated-105",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDk2MTIwMSA5OTk5MDUwNyAtMDAwMDIKRFVFRCAxOTAwMDYzMCAyMDI3MTIzMSAwICA3OTMKVkFMRCAxODk5MTAwOSA1NTQ0MP9PKyArMjP/LT8KRElGRiAxOTAwMDYyOSAxOTA0MDYzMSBPIEEwNzMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAyMDk2MTIwMSAyMDk2MTEyOSAtMDAwMDIKRFVFRCAwMCAxOTAwMDYzMCAxOTAyMDkwMSArMDA3OTMKVkFMRCAxMCAxODk5MTAwOSA1NTQ0MP9PKyArMjM/PT8KRElGRiAxMSAxOTAwMDYyOSAxOTA0MDYzMSArMDEwNzMK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-106",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDAxMTAyOSAxOTA0MDgzMSAtMDAwMDAKQURERCA1NzZBKyA2/yAyMDk5MDMzMCAwICAxMTkKRElGRiAyMDAxMDQyOSAwMDAwMDgwNyAtMDAwMDcKV0lORCD/oEE1Nv+gTyAyMDI3MDUwMSAtMDAwMTQK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAyMDAxMTAyOSAyMDAxMTAyOSAtMDAwMDAKQURERCAxMCA1NzZBKyA2/yAyMDk5MDMzMCArMDAxMTkKRElGRiAxMSAyMDAxMDQyOSAwMDAwMDgwNyAtMDAwMDcKV0lORCAxMCD/oEE1Nv+gTyAyMDI3MDUwMSAtMDAwMTQK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-107",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDAxMTAzMCAxOTAwMTEzMCAtMDAwMDcKRFVFRCAxOTk5MDQyNyAxOTAwMDYwMiArICA2OTAKRElGRiAxOTAwMDczMSAxOTA0MDQzMCAgICA1MTcKRElGRiAxOTAxMDIyNyAyMDAwMTIyOCBBOP8yNDUK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20011030 19001130 -00007\nDUED 00 19990427 20010319 +00690\nDIFF 00 19000731 19040430 +01369\nDIFF 00 19010227 20001228 +36464\n"
+      }
+    }
+  },
+  {
+    "name": "generated-108",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDI0MTAyOSAyMDk2MDgyOCAwICA2NTAKV0lORCAxOTk5MDMzMCAyMDI2MDIyOCAtMDAwMDYKRElGRiAyMDk5MDYzMCAyMDI0MTIyOCAtMDAwMDMKRFVFRCAxOTAxMDcyNyA2cH//KzErOCAtMDAwMDIK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20241029 20241029 +00650\nWIND 00 19990330 19990330 -00006\nDIFF 00 20990630 20241228 -27212\nDUED 00 19010727 19010725 -00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-109",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20001229 20230927 O8853A\nVALD 20960430 19990127 +00028\nDIFF 19001131 19000229 +00000\nWIND 19990801 19990630 +  573\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20001229 20230927 +88531\nVALD 00 20960430 19990127 +00028\nDIFF 10 19001131 19000229 +00000\nWIND 00 19990801 19990801 +00573\n"
+      }
+    }
+  },
+  {
+    "name": "generated-110",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19010923 19931227 ?5A8?-\nVALD 20000825 19080727 +00366\nADDD 20251224 19660827 +00003\nWIND 20230228 20780229 265871\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19010923 19931227 +518?=\nVALD 00 20000825 19080727 +00366\nADDD 00 20251224 20251227 +00003\nWIND 00 20230228 20230228 +65871\n"
+      }
+    }
+  },
+  {
+    "name": "generated-111",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20000501 20230701 +00003\nVALD 19040701 20230630 +  448\nADDD 20000706 20240628 -  806\nWIND 20000228 19000129 -00003\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20000501 20000501 +00003\nVALD 00 19040701 20230630 +00448\nADDD 00 20000706 19980422 -00806\nWIND 00 20000228 20000228 -00003\n"
+      }
+    }
+  },
+  {
+    "name": "generated-112",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20231209 18990401 +00366\nADDD 20011001 4 p405A0 +00000\nWIND 20240401 2A8A2864 -00001\nADDD 19990826 19000928 +00174\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20231209 20231209 +00366\nADDD 00 20011001 20011001 +00000\nWIND 00 20240401 20240401 -00001\nADDD 00 19990826 20000216 +00174\n"
+      }
+    }
+  },
+  {
+    "name": "generated-113",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDI0MDIzMCAxOTA0MDgzMSAtMDAzMDIKRElGRiAxOTEyMDMyOCAyMDAwMDQxNyA3ODE2QSAKRFVFRCAyMTAwMDIyMSBPOKA5cE+gTyArICA2NDEKRElGRiAxOTAwMDEyNyAyMDIzMDIyOCBPMP8wMC0K"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAxMCAyMDI0MDIzMCAxOTA0MDgzMSAtMDAzMDIKRElGRiAwMCAxOTEyMDMyOCAyMDAwMDQxNyArMzIxNjIKRFVFRCAxMCAyMTAwMDIyMSBPOKA5cE+gTyArMDA2NDEKRElGRiAwMCAxOTAwMDEyNyAyMDIzMDIyOCArNDQ5NTcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-114",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 19040327 19041227 +00006\nADDD 19011202 19010301 -00006\nDUED 19011229 18990411 -00001\nDUED 20960131 -A6+99 -00021\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19040327 20040327 +00006\nADDD 00 19011202 19011126 -00006\nDUED 00 19011229 19011230 -00001\nDUED 00 20960131 20960110 -00021\n"
+      }
+    }
+  },
+  {
+    "name": "generated-115",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20990802 19040629 +00001\nVALD 20960230 19010327 +00007\nDIFF 19010804 20990631 -00021\nADDD 19291021 20010831 -  518\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20990802 19040629 +00001\nVALD 10 20960230 19010327 +00007\nDIFF 11 19010804 20990631 -00021\nADDD 00 19291021 19280521 -00518\n"
+      }
+    }
+  },
+  {
+    "name": "generated-116",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAxOTk5MDQyOCAyMDAxMDUyOSAxQTA5/zkKRFVFRCAyMDIzMDEwMiAyMDk5MDIzMCAtMDAxNjEKV0lORCAyMDI0MDQyNyAyMDAwMTAzMSArMDAwMDYKV0lORCAxOTk5MDcwMSA0oDE3MDf/NiArODU5ODMK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19990428 19990428 +109?9\nDUED 00 20230102 20220725 -00161\nWIND 00 20240427 20240427 +00006\nWIND 00 19990701 19990701 +85983\n"
+      }
+    }
+  },
+  {
+    "name": "generated-117",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAzNTAzOKA0ICAyMDAxMDYwMiAtMDAzNjUKV0lORCAyMDAxMDQxMiAxOTk5MDUxMSAtMDAzNjUKVkFMRCAyMDI3MTIyNSBPOTAwfzc2QSAtMDAwMDEKQURERCAxOTk5MDcwMSAyMDAwMDQzMSAtMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAxMCAzNTAzOKA0ICAyMDAxMDYwMiAtMDAzNjUKV0lORCAwMCAyMDAxMDQxMiAyMDAxMDQxMiAtMDAzNjUKVkFMRCAwMCAyMDI3MTIyNSBPOTAwfzc2QSAtMDAwMDEKQURERCAwMCAxOTk5MDcwMSAxOTk5MDYwMyAtMDAwMjgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-118",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDIzMDgwMSAyMTAwMTEwMiArMDAzNjYKRFVFRCAyMDI2MDIyOCAyMDI0MDIyOCA0Mf84Mj8KV0lORCAxOTAxMTIzMSAyMDAxMDgyNCArNDQyNzgKRFVFRCAyMDAwMDkwMSAyMDI0MDEwMSArMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20230801 20230801 +00366\nDUED 00 20260228 20961122 +1?82?\nWIND 00 19011231 20011231 +44278\nDUED 00 20000901 20000907 +00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-119",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD x7p4OA 20961002 993968\nDIFF 19000730 19000231 -00366\nDUED 20020627 19041120 +00000\nDIFF 20241225 19040931 -00021\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10 x7p4OA 20961002 +93968\nDIFF 11 19000730 19000231 -00366\nDUED 00 20020627 20020627 +00000\nDIFF 11 20241225 19040931 -00021\n"
+      }
+    }
+  },
+  {
+    "name": "generated-120",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19010401 20961131 -82896\nVALD 20231226 20001030 +00006\nVALD 20230501 20240527 +00001\nADDD 20001131 20990528 x  987\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19010401 16740414 -82896\nVALD 00 20231226 20001030 +00006\nVALD 00 20230501 20240527 +00001\nADDD 10 20001131 20990528 +00987\n"
+      }
+    }
+  },
+  {
+    "name": "generated-121",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19000101 20231116 4?71--\nVALD 20240501 20001130 +99999\nWIND 20990631 20270430 258016\nDIFF 20230501 5A2OAx2 +00003\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19000101 20231116 +?71==\nVALD 00 20240501 20001130 +99999\nWIND 10 20990631 20270430 +58016\nDIFF 11 20230501 5A2OAx2 +00003\n"
+      }
+    }
+  },
+  {
+    "name": "generated-122",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDk5MTIyOSAyMDk5MDkzMSAtNThvLTIKVkFMRCAyMDk2MTExOSAgOC04MzYtNyAwICA2NjQKQURERCA1MH80NS00oCAxODk5MTEwNCArMDAwMDMKRFVFRCA5/6ArfytwTyAzMTYzM/9/NCArMDAwMDcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDk5MTIyOSAxOTk5MTIyOSAtNTg/PTIKVkFMRCAwMCAyMDk2MTExOSAgOC04MzYtNyArMDA2NjQKQURERCAxMCA1MH80NS00oCAxODk5MTEwNCArMDAwMDMKRFVFRCAxMCA5/6ArfytwTyAzMTYzM/9/NCArMDAwMDcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-123",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDIzMTIzMCAyMDAxMTExNiAtMDAwMDEKQURERCAxOTAxMDcyOSAyMDQ4MTIzMCAtMDAwMDIKQURERCAyMDI0MDkzMSAxOTk5MDIwMiAwICAzMTcKV0lORCAwOTRwMXB//yAyMDI0MTIyNCAxNj9BLTAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDIzMTIzMCAyMDIzMTIzMCAtMDAwMDEKQURERCAwMCAxOTAxMDcyOSAxOTAxMDcyNyAtMDAwMDIKQURERCAxMCAyMDI0MDkzMSAxOTk5MDIwMiArMDAzMTcKV0lORCAxMCAwOTRwMXB//yAyMDI0MTIyNCArNj8xPTAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-124",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20240601 19990627 -00007\nADDD 19010702 20241231 +00003\nVALD 20000231 19010402 -00290\nADDD 20000828 20240228    503\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20240601 19990627 -00007\nADDD 00 19010702 19010705 +00003\nVALD 10 20000231 19010402 -00290\nADDD 00 20000828 20020113 +00503\n"
+      }
+    }
+  },
+  {
+    "name": "generated-125",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDk5MTIwOSAyMDAxMTEwMSAtMzU2NjIKV0lORCAxOTA0MDMzMSAyMDI0MDEwMSAtMDAzNjYKV0lORCAyMDk5MDkyOSAyMDI3MTIyNiA/NzExNS0KV0lORCA5OTY4LXD/ICAyMDI0MTIyNSAgbz8gOTcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDk5MTIwOSAyMDAxMTEwMSAtMzU4MzIKV0lORCAwMCAxOTA0MDMzMSAyMDA0MDMzMSAtMDAzNjYKV0lORCAwMCAyMDk5MDkyOSAxOTk5MDkyOSArNzExNT0KV0lORCAxMCA5OTY4LXD/ICAyMDI0MTIyNSArPz8wOTcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-126",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19010527 19001201 -64759\nVALD 20241231 20240501 +00368\nDUED 20960927 20001215 +  648\nVALD 20230829 19040903 -99999\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19010527 19001201 -64759\nVALD 00 20241231 20240501 +00368\nDUED 00 20960927 20980707 +00648\nVALD 00 20230829 19040903 -99999\n"
+      }
+    }
+  },
+  {
+    "name": "generated-127",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDI0MDIyMCAxOTk5MDIwMSAgICA5NzgKQURERCAxOTk5MDIzMCAyMDk5MTIzMCAtMDAwMDcKRElGRiAxOTA0MDIyNyAyMDIzMDkxMCAwICAzNzQKRElGRiBPfzR//zAzMCAyMDI1MTIzMSArMDAzNjUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAwMCAyMDI0MDIyMCAyMDI2MTAyNSArMDA5NzgKQURERCAxMCAxOTk5MDIzMCAyMDk5MTIzMCAtMDAwMDcKRElGRiAwMCAxOTA0MDIyNyAyMDIzMDkxMCArNDM2NjAKRElGRiAxMCBPfzR//zAzMCAyMDI1MTIzMSArMDAzNjUK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-128",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19040906 20001113 +00000\nWIND 19990728 20230929 -00182\nWIND 20010730 19040727 -00002\nWIND 19810514 20990528 6+2-2-\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19040906 20001113 +00000\nWIND 00 19990728 19990728 -00182\nWIND 00 20010730 20010730 -00002\nWIND 00 19810514 19810514 +;2=2=\n"
+      }
+    }
+  },
+  {
+    "name": "generated-129",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20960531 20000612 +00021\nADDD 20230901 19000930 -00365\nVALD 20960728 18990017 +00000\nWIND 19120930 19000230 546O?o\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20960531 20960621 +00021\nADDD 00 20230901 20220901 -00365\nVALD 00 20960728 18990017 +00000\nWIND 00 19120930 20120930 +46???\n"
+      }
+    }
+  },
+  {
+    "name": "generated-130",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTAwMDUxOSAxOTk5MDMzMCAtMDAwMDIKRElGRiAyMDk2MTIzMCA5OTk5MDUxMyA2Qf//OTEKRElGRiAyMDIzMDcwMiAxOTAxMDQyOSAtMDAwMjgKRElGRiAyMDI0MDEwMSAyMDI0MDQyOCArMDAxOTgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 19000519 19990330 +36109\nDIFF 11 20961230 99990513 +1??91\nDIFF 00 20230702 19010429 -44624\nDIFF 00 20240101 20240428 +00118\n"
+      }
+    }
+  },
+  {
+    "name": "generated-131",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19040627 21000200 412+4o\nWIND 19619-6  19990427 3 +95O\nDIFF 19000329 20011112 -oo2+8\nWIND 20961102 00001013 -00365\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19040627 21000200 +12;4?\nWIND 10 19619-6  19990427 +0;95?\nDIFF 00 19000329 20011112 +37118\nWIND 00 20961102 19961102 -00365\n"
+      }
+    }
+  },
+  {
+    "name": "generated-132",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20010328 19990831    776\nADDD 19040430 20240429 +00007\nADDD 4 95 p9 20960627 +00007\nADDD 19010830 20990529 9+030?\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20010328 19990831 -00575\nADDD 00 19040430 19040507 +00007\nADDD 10 4 95 p9 20960627 +00007\nADDD 00 19010830 22030911 +;030?\n"
+      }
+    }
+  },
+  {
+    "name": "generated-133",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDI0MDUzMCAyMDAxMDIwMiAtMDAzNjYKV0lORCB4/zR/NjEyNSAyMDAwMDYzMCAtMDAwMDcKRFVFRCA5OTk5MDcxMSAyMTAwMDEwOCAtICA1MTcKV0lORCAxOTk4MDUzMCAyMDk2MDMwNSArMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAyMDI0MDUzMCAyMDIzMDUzMCAtMDAzNjYKV0lORCAxMCB4/zR/NjEyNSAyMDAwMDYzMCAtMDAwMDcKRFVFRCAxMCA5OTk5MDcxMSAyMTAwMDEwOCAtMDA1MTcKV0lORCAwMCAxOTk4MDUzMCAxOTk4MDUzMCArMDAwMjgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-134",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCB/NjYgK6AwMCAyMDI2MTIzMSAtMDAwMDMKRElGRiAyMDI0MTIzMSAxOTk5MDIzMSAtMDAwMDIKVkFMRCAyMDAwMTEzMSAxODk5MDczMCAtMDAwMjEKVkFMRCAyMTAwMDAwNSAxOTk5MDczMSAwICA3NjMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAxMCB/NjYgK6AwMCAyMDI2MTIzMSAtMDAwMDMKRElGRiAxMSAyMDI0MTIzMSAxOTk5MDIzMSAtMDAwMDIKVkFMRCAxMCAyMDAwMTEzMSAxODk5MDczMCAtMDAwMjEKVkFMRCAxMCAyMTAwMDAwNSAxOTk5MDczMSArMDA3NjMK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-135",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCArOHg3/3gxICAyMDk2MTAwMiArMDAzNjYKQURERCAyMTAwMTEwMyBPLS2gOHB4oCAtMDAzNjUKRElGRiAxODk5MTMxMCAxOTA0MDkyOSAtMDAwMDIKVkFMRCAyMDIzMDgzMCAyMDAwMDkyOCAtMDAwMDEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAxMCArOHg3/3gxICAyMDk2MTAwMiArMDAzNjYKQURERCAxMCAyMTAwMTEwMyBPLS2gOHB4oCAtMDAzNjUKRElGRiAxMCAxODk5MTMxMCAxOTA0MDkyOSAtMDAwMDIKVkFMRCAwMCAyMDIzMDgzMCAyMDAwMDkyOCAtMDAwMDEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-136",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20990129 99990303 7--627\nWIND 19000128 093344 +00021\nWIND 20000127 19000501 -99999\nDUED 20270430 19010401 -00002\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20990129 24920425 +==627\nWIND 00 19000128 20000128 +00021\nWIND 00 20000127 20000127 -99999\nDUED 00 20270430 20270428 -00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-137",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMTAwMTEyMiAyMDk5MTAyNyArMisgNi0KQURERCAyMDk5MDUyNyCgIHigOC02MyB4ICA5NDgKVkFMRCAxOTA0MDMyOSAyMDI0MDIyOSArMDAwMDcKRElGRiAyMDk5MDcyNyAyT3greDg3MCAtMDAzNjUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 10 21001122 20991027 +2;06=\nADDD 00 20990527 21011231 +00948\nVALD 00 19040329 20240229 +00007\nDIFF 11 20990727 2Ox+x870 -00365\n"
+      }
+    }
+  },
+  {
+    "name": "generated-138",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDk5MDgyOSAxODk5MDEwNSAtMDAwMTQKRElGRiAyMDAwMTEyMCBBNDkrMTEwNCAtICAyMTYKRFVFRCAyMTAwMDMyMyAyMDk5MTIwMiAwICA1ODkKRElGRiB/oEE2QTcrMSAxOTAxMDUyOCAtMDAzNjYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDk5MDgyOSAxOTk5MDgyOSAtMDAwMTQKRElGRiAxMSAyMDAwMTEyMCBBNDkrMTEwNCAtMDAyMTYKRFVFRCAxMCAyMTAwMDMyMyAyMDk5MTIwMiArMDA1ODkKRElGRiAxMCB/oEE2QTcrMSAxOTAxMDUyOCAtMDAzNjYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-139",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20001202 19000629 -  421\nADDD 19120927 99990905 0  924\nVALD 20231022 19990630 -  255\nDUED 19040429 20240902 +  478\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20001202 19000629 -36681\nADDD 00 19120927 19150409 +00924\nVALD 00 20231022 19990630 -00255\nDUED 00 19040429 19050821 +00478\n"
+      }
+    }
+  },
+  {
+    "name": "generated-140",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAxOTAxMTAwMiAyMDIzMDUzMCArICA2OTQKRElGRiAyMDI0MDQzMCAyMDIzMDUzMCArICA2NjcKRFVFRCAyMDk5MDYzMCAxODk5MTMxMyArMDAwMjEKQURERCAxOTk5MDgyNyAyMDAxMDcwMSBvKzNBT/8K"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19011002 19030827 +00694\nDIFF 00 20240430 20230530 -00336\nDUED 00 20990630 20990721 +00021\nADDD 00 19990827 23091006 +;31??\n"
+      }
+    }
+  },
+  {
+    "name": "generated-141",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTAxMTEyOCAyMDIzMDgwNSArMDAwMDMKRFVFRCAyMDk5MDYyOCAyMDI0MTEzMCAtMDAwMDEKRFVFRCAyMDI1MTIyNiAxOTAwMDgxNCArMDAzNjUKRFVFRCArNqD/eDgzNCAyMDk5MDQwMiB4ICAzNzAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAxOTAxMTEyOCAyMDIzMDgwNSArNDQ0NDUKRFVFRCAwMCAyMDk5MDYyOCAyMDk5MDYyOSAtMDAwMDEKRFVFRCAwMCAyMDI1MTIyNiAyMDI2MTIyOCArMDAzNjUKRFVFRCAxMCArNqD/eDgzNCAyMDk5MDQwMiArMDAzNzAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-142",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20040902 20230229 +  619\nDUED 20250501 20231202 -00001\nDUED 19041031 20960527 -00367\nWIND 20230602 20251226 -00028\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20040902 20040902 +00619\nDUED 00 20250501 20250430 -00001\nDUED 00 19041031 19031030 -00367\nWIND 00 20230602 20230602 -00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-143",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMTAwMTIxOCAyMDk5MDYyOSD/LW9PODUKVkFMRCAyMDk5MDIzMCAyMDIzMDUwOCAgICA2MzQKQURERCAtNDg1NzMtMiAxOTk5MDgxOSArMDAwMTQKVkFMRCAyMDI0MDEwMSAxOTAwMDUyNyAtICAzNTYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 10 21001218 20990629 +=??85\nVALD 10 20990230 20230508 +00634\nADDD 10 -48573-2 19990819 +00014\nVALD 00 20240101 19000527 -00356\n"
+      }
+    }
+  },
+  {
+    "name": "generated-144",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20000707 19990330 +00003\nADDD 20960530 19990528 -00000\nADDD 20231001 20230402 +  528\nDUED 19040327 19010830 +00021\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20000707 20000710 +00003\nADDD 00 20960530 20960530 -00000\nADDD 00 20231001 20250312 +00528\nDUED 00 19040327 19040418 +00021\n"
+      }
+    }
+  },
+  {
+    "name": "generated-145",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAxOTMyMDkzMSAyMDI2MTIyNiAtMDAwMjEKV0lORCAxOTAxMTEyOSAxOTk5MDIzMSAtMDAwMDMKRFVFRCAxOTAwMDIzMSAyMDk2MTEyOCArLTQgKzMKQURERCAyMDk2MDgyOCAyMDk2MDczMCD/N0FPTysK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10 19320931 20261226 -00021\nWIND 00 19011129 20011129 -00003\nDUED 10 19000231 20961128 +=40;3\nADDD 00 20960828 22950807 +71??;\n"
+      }
+    }
+  },
+  {
+    "name": "generated-146",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCA3NaAyNTdPOSAtT08w/ystOSArMDAwMjgKRFVFRCAyMDk2MTIwMSA4MDRwOXj/eCAtMDAwMDIKVkFMRCAxOTA0MDMzMCAxOTAxMDEzMCAtICAzMjQKQURERCAxOTAxMTEwMiAyMDAwMDQwMSB4ICA4OTUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAxMCA3NaAyNTdPOSAtT08w/ystOSArMDAwMjgKRFVFRCAwMCAyMDk2MTIwMSAyMDk2MTEyOSAtMDAwMDIKVkFMRCAwMCAxOTA0MDMzMCAxOTAxMDEzMCAtMDAzMjQKQURERCAwMCAxOTAxMTEwMiAxOTA0MDQxNSArMDA4OTUK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-147",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19041004 19010231 -00006\nDUED 20010101 19010727 -  809\nDIFF 20990530 20010828 +00021\nDIFF 20001202 -+053634 0  535\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19041004 19040928 -00006\nDUED 00 20010101 19981015 -00809\nDIFF 00 20990530 20010828 -35704\nDIFF 11 20001202 -+053634 +00535\n"
+      }
+    }
+  },
+  {
+    "name": "generated-148",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAxOTU5MDMzMSAyMDk2MTEwMSArICAzNjYKQURERCAyMDI3MTIyNiAxOTUxMDMwOSAtMDAwMDEKRElGRiAyMDk5MDkzMSAyMDAwMDEzMSAtMDAzNjUKRElGRiAyMDIzMDcwMSAzLTYr/y1wLSA2T0ExNTEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAxOTU5MDMzMSAxOTYwMDMzMSArMDAzNjYKQURERCAwMCAyMDI3MTIyNiAyMDI3MTIyNSAtMDAwMDEKRElGRiAxMCAyMDk5MDkzMSAyMDAwMDEzMSAtMDAzNjUKRElGRiAxMSAyMDIzMDcwMSAzLTYr/y1wLSArPzExNTEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-149",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19991029 20000631 -00092\nDUED 20271224 20230502    545\nVALD 19041202 20230102 -  248\nVALD 20241230 18990531    835\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19991029 19990729 -00092\nDUED 00 20271224 20290621 +00545\nVALD 00 19041202 20230102 -00248\nVALD 00 20241230 18990531 +00835\n"
+      }
+    }
+  },
+  {
+    "name": "generated-150",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 19991230 20260228 x  801\nWIND 20240929 18990010 +  843\nADDD 8084O367 18990629 OA7+6A\nDIFF 20250101 19991027 -00314\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 19991230 20260228 +09557\nWIND 00 20240929 20240929 +00843\nADDD 10 8084O367 18990629 +17;61\nDIFF 00 20250101 19991027 -09198\n"
+      }
+    }
+  },
+  {
+    "name": "generated-151",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDI0MDkyOSAtLU9POSAtNSAtMDAzNjYKV0lORCAyMDk5MDQzMSAxOTAxMDQwMiAtMDAwMjEKRElGRiAxOTAxMTAwMSAxOTA0MDUzMSAwM/8gND8KV0lORCAyMDAxMDYzMCAyMDI0MTIyNiA1IDX/MD8K"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20240929 20230929 -00366\nWIND 10 20990431 19010402 -00021\nDIFF 00 19011001 19040531 +00973\nWIND 00 20010630 20010630 +05?0?\n"
+      }
+    }
+  },
+  {
+    "name": "generated-152",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20240702 20370501 ?4o 05\nADDD 20960228 00000607 -28991\nADDD 20260229 19010929 +00001\nWIND 19990102 19010401 O65+53\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20240702 21750206 +4?005\nADDD 00 20960228 20161014 -28991\nADDD 10 20260229 19010929 +00001\nWIND 00 19990102 19990102 +65;53\n"
+      }
+    }
+  },
+  {
+    "name": "generated-153",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDAwMDEyNyAxOTA0MDgwMSArMDAzNTMKQURERCAyMDAxMDkyOCAxOTAxMDMzMSArOTk5OTkKRFVFRCAyMDAxMDYxNiA1/383NX85OSAtMDAzNjYKRFVFRCAyMDAxMDYyOSAgLTI2/zhwMSArMjU3NzIK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20000127 20010114 +00353\nADDD 00 20010928 22750713 +99999\nDUED 00 20010616 20000615 -00366\nDUED 00 20010629 20720120 +25772\n"
+      }
+    }
+  },
+  {
+    "name": "generated-154",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDAxMDIwMiAxMTk5Kzg0MCAtMTc2NjYKRFVFRCAyMDk2MDkzMSAxODk5MTMzMSA//zBvPyAKVkFMRCAyMDk2MDgwMSAyMDk2MDEyOSAtICA2MzMKQURERCAyMDAwMTAyOCAyMDAwMDExOSAtODUyMDEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 11 20010202 1199+840 -17666\nDUED 10 20960931 18991331 +?0??0\nVALD 00 20960801 20960129 -00633\nADDD 00 20001028 17670721 -85201\n"
+      }
+    }
+  },
+  {
+    "name": "generated-155",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20240501 18991025 +  152\nADDD 00000621 +28561+A -00007\nVALD 99990906 19000501 4o?-12\nDUED 20990702 20240728 -00366\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 11 20240501 18991025 +00152\nADDD 10 00000621 +28561+A -00007\nVALD 10 99990906 19000501 +??=12\nDUED 00 20990702 20980701 -00366\n"
+      }
+    }
+  },
+  {
+    "name": "generated-156",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19990828 19001231    361\nWIND 20230802 19990230 +99999\nVALD 20010330 19040922 -   50\nWIND 20991125 19990708    896\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19990828 20000823 +00361\nWIND 00 20230802 20230802 +99999\nVALD 00 20010330 19040922 -00050\nWIND 00 20991125 19991125 +00896\n"
+      }
+    }
+  },
+  {
+    "name": "generated-157",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCB4fzUyME81/yAxOTAxMDYyOCAtMDAzOTMKQURERCAyMDk2MDYzMCCgcDJwMTcyeCAtMDAwMDMKVkFMRCAyMDAwMDkzMSAxOTk5MTEwMSArOTk5OTkKQURERCAyMTAwMDQwNCAxOTc1MTIyNyAtMDAxMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAxMCB4fzUyME81/yAxOTAxMDYyOCAtMDAzOTMKQURERCAwMCAyMDk2MDYzMCAyMDk2MDYyNyAtMDAwMDMKVkFMRCAxMCAyMDAwMDkzMSAxOTk5MTEwMSArOTk5OTkKQURERCAxMCAyMTAwMDQwNCAxOTc1MTIyNyAtMDAxMjgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-158",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20991030 20230101 -00014\nDIFF 19991115 19991004    497\nDIFF 19010326 19000828 -  942\nDIFF 20230302 20250628 -00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20991030 19991030 -00014\nDIFF 00 19991115 19991004 -00042\nDIFF 00 19010326 19000828 -00210\nDIFF 00 20230302 20250628 +00849\n"
+      }
+    }
+  },
+  {
+    "name": "generated-159",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDI1MDIyOCAxOTAwMDYwMiArMDAzNjUKRFVFRCAxOTAwMTAwMiAxOTAwMDUwMyAwOf8gMzgKVkFMRCAxODk5MDkzMCAyMDAxMTIzMSAtMDAwMDIKQURERCAyMDIzMDkxNiAyMDI1MTIyNCAtMDAzNjUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20250228 19000602 -45562\nDUED 00 19001002 21880502 +9?038\nVALD 10 18990930 20011231 -00002\nADDD 00 20230916 20220916 -00365\n"
+      }
+    }
+  },
+  {
+    "name": "generated-160",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20231130 99990321 1-6+9 \nWIND 19010101 20780428 +99999\nVALD 20000801 20011030 -00014\nADDD 19040217 19861101 +00001\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20231130 23990712 +=6;90\nWIND 00 19010101 20010101 +99999\nVALD 00 20000801 20011030 -00014\nADDD 00 19040217 19040218 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "generated-161",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDAxMDMwMiAyMDIzMDMyOCAtMDAwMDMKRElGRiAyMDk2MDkwMSAxOTA0MTEwMiArMDAwNTUKV0lORCAxK/8z/zYgcCAyMDAxMDkwOCAwICA5ODIKRElGRiAxOTk5MDMwOCAyMDAwMDIyOCArICA0NjkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDAxMDMwMiAyMDAxMDMwMiAtMDAwMDMKRElGRiAwMCAyMDk2MDkwMSAxOTA0MTEwMiAtNzAwNjYKV0lORCAxMCAxK/8z/zYgcCAyMDAxMDkwOCArMDA5ODIKRElGRiAwMCAxOTk5MDMwOCAyMDAwMDIyOCArMDAzNTcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-162",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 21001127 19010531 +00006\nWIND 20960501 20990428 +00021\nADDD 20960530 19000501 +00014\nDUED 19990630 20230427 +00233\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 10 21001127 19010531 +00006\nWIND 00 20960501 19960501 +00021\nADDD 00 20960530 20960613 +00014\nDUED 00 19990630 20000218 +00233\n"
+      }
+    }
+  },
+  {
+    "name": "generated-163",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDk5MDEyNyAyMDAxMDUwMiArMDAwMDMKRElGRiAyMDIzMDIyOCAyMDk2MDEwNSArMDAwMDMKRElGRiAyMDI3MDEwMSAyMDAwMDIzMSAtMDAwMDcKQURERCA5OTk5MDkwMyAxOTk5MDMwMSA0OTf/OCsK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20990127 20010502 +00003\nDIFF 00 20230228 20960105 +26609\nDIFF 11 20270101 20000231 -00007\nADDD 10 99990903 19990301 +97?8;\n"
+      }
+    }
+  },
+  {
+    "name": "generated-164",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20000328 19000828 +00014\nVALD 20240827 20960628 +00007\nDUED 20270228 20000328 +00365\nVALD 19011101 19010930 -65729\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20000328 20000411 +00014\nVALD 00 20240827 20960628 +00007\nDUED 00 20270228 20280228 +00365\nVALD 00 19011101 19010930 -65729\n"
+      }
+    }
+  },
+  {
+    "name": "generated-165",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDg1MTAyNyAyMDAwMDYwMiArMDAwMDEKRFVFRCAyMDAxMDMxMCAyMDAwMDMwMiAtMDAwMDIKRElGRiBwOaAzeCsgoCAxOTAxMTAyOSArNDg2NjcKV0lORCAyMDk5MDkzMSAwMDAwMDYyOCArMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAwMCAyMDg1MTAyNyAyMDg1MTAyOCArMDAwMDEKRFVFRCAwMCAyMDAxMDMxMCAyMDAxMDMwOCAtMDAwMDIKRElGRiAxMCBwOaAzeCsgoCAxOTAxMTAyOSArNDg2NjcKV0lORCAxMCAyMDk5MDkzMSAwMDAwMDYyOCArMDAwMjgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-166",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAxOTAxMDQyMyAxOTA0MDIyOCAtMDAwMDIKQURERCAxOTAxMDQyOSAxOTAxMDIyNyAtMDAwMDIKRElGRiAyMDAwMDUyOSAxODk5MTMxNiArMDAwMDEKRElGRiAyMDAxMDYyOSAyMDI2MDIyOSA4byD/Lf8K"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19010423 20010423 -00002\nADDD 00 19010429 19010427 -00002\nDIFF 11 20000529 18991316 +00001\nDIFF 11 20010629 20260229 +?0?=?\n"
+      }
+    }
+  },
+  {
+    "name": "generated-167",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19010902 20010601 +00028\nADDD 20990130 20961002 18?49 \nVALD 20960401 18991306 -00003\nADDD 19990828 21000124 +59585\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19010902 20010601 +00028\nADDD 00 20990130 23600711 +8?490\nVALD 00 20960401 18991306 -00003\nADDD 00 19990828 21621017 +59585\n"
+      }
+    }
+  },
+  {
+    "name": "generated-168",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCCgMDQ5/zb/OCAyMDAwMDUxMyArOTk5OTkKQURERCAwMDAwMTMxNSAyMDk2MDUwMiArMDAwMDIKQURERCAyMDk2MDEzMSAyMDk5MTIzMSArMDAwMjgKVkFMRCAyMDI0MTIyNSAxOTk5MDMwMyArMDAwMDMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAxMCCgMDQ5/zb/OCAyMDAwMDUxMyArOTk5OTkKQURERCAxMCAwMDAwMTMxNSAyMDk2MDUwMiArMDAwMDIKQURERCAwMCAyMDk2MDEzMSAyMDk2MDIyOCArMDAwMjgKVkFMRCAwMCAyMDI0MTIyNSAxOTk5MDMwMyArMDAwMDMK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-169",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19000929 19991127 -00006\nWIND 20010627 20241001 +00366\nADDD 20240430 21000403 +00028\nVALD 20990129 19040429 +99999\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19000929 19991127 -00006\nWIND 00 20010627 20010627 +00366\nADDD 00 20240430 20240528 +00028\nVALD 00 20990129 19040429 +99999\n"
+      }
+    }
+  },
+  {
+    "name": "generated-170",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDIzMTEyNyAyMDAwMTIwNiAtMDAwMTQKRFVFRCAyMDI3MTIzMSAxMkEwfzUrcCArMDAzMzgKVkFMRCBPNTBwNTEt/yAxOTA0MTAzMSArMDAzNjUKQURERCAyMDk5MDYzMSAyMDk2MDMyOCArMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAyMDIzMTEyNyAyMDAwMTIwNiAtMDAwMTQKRFVFRCAwMCAyMDI3MTIzMSAyMDI4MTIwNCArMDAzMzgKVkFMRCAxMCBPNTBwNTEt/yAxOTA0MTAzMSArMDAzNjUKQURERCAxMCAyMDk5MDYzMSAyMDk2MDMyOCArMDAwMDYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-171",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDk5MDIwOCAxOTA0MDgwNCAwICAxNjQKV0lORCB4cHA1NCs5OCAyMDUwMDUzMCB4ICA4MjUKRElGRiAxOTA0MDIyOSAxOTAxMDkyOCAtNDg3Nv8KVkFMRCAxOTQ5MDEwNSAxOTA0MDcyOSAtICAzNDYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20990208 19990208 +00164\nWIND 10 xpp54+98 20500530 +00825\nDIFF 00 19040229 19010928 -00884\nVALD 00 19490105 19040729 -00346\n"
+      }
+    }
+  },
+  {
+    "name": "generated-172",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAxOTg0MDEzMSAyMDI2MDEwMSArOTk5OTkKVkFMRCB4Mf9wLTM0OSAyMDI2MTIzMSAtMDAwMDIKRElGRiAyMDI3MDEwMSAxOTAwMDczMCArMDAzNjYKV0lORCAgMHg3MCBPMyAxOTA0MDUzMCAtMDAwMDMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAxOTg0MDEzMSAyMDI2MDEwMSArOTk5OTkKVkFMRCAxMCB4Mf9wLTM0OSAyMDI2MTIzMSAtMDAwMDIKRElGRiAwMCAyMDI3MDEwMSAxOTAwMDczMCAtNDYxNzYKV0lORCAxMCAgMHg3MCBPMyAxOTA0MDUzMCAtMDAwMDMK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-173",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDQwMDQyOCAyMDI0MDcyOSBvOTH/bzQKRElGRiAyMDk2MDMwMSAyMDAxMDUyNyAyMTH/ME8KV0lORCAxOTA0MDcyOSAwMDkgMEGgMyB4ICA0NzYKRFVFRCAxM3AwMzgtMyAyMDk2MDcyNyArMDAwMjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20400428 22940102 +91??4\nDIFF 00 20960301 20010527 -34612\nWIND 00 19040729 20040729 +00476\nDUED 10 13p038-3 20960727 +00021\n"
+      }
+    }
+  },
+  {
+    "name": "generated-174",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20230129 20270101 +24309\nVALD 19521201 19010227 +59521\nADDD 99990822 19010602 -  560\nVALD 19010730 19040102 +99999\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20230129 20270101 +24309\nVALD 00 19521201 19010227 +59521\nADDD 10 99990822 19010602 -00560\nVALD 00 19010730 19040102 +99999\n"
+      }
+    }
+  },
+  {
+    "name": "generated-175",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDI3MTIyNSAyMDIzMTIyOCA0Mf8xTzkKRElGRiAyMDI2MDIyOSAyMDI0MDIwMiA/MyAzOTcKRFVFRCAxOTk5MDIzMSB4N09wIEE2NyAgNTM0M0EKRElGRiAyMDI0MDMyOCAxOTAxMDUwMSArMDAwMjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20271225 20231228 -01458\nDIFF 10 20260229 20240202 +30397\nDUED 10 19990231 x7Op A67 +53431\nDIFF 00 20240328 19010501 -44892\n"
+      }
+    }
+  },
+  {
+    "name": "generated-176",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20230729 20260229 +  217\nDUED 19000701 20961001 957o51\nWIND 00000729 20270228 x  479\nDUED 20961028 20000101 o+? 3O\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20230729 20260229 +00217\nDUED 00 19000701 20601020 +57?51\nWIND 00 00000729 20000729 +00479\nDUED 00 20961028 24390310 +;?03?\n"
+      }
+    }
+  },
+  {
+    "name": "generated-177",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19000231 19990201 -00001\nADDD 19011104 20011130 +94o4o\nDIFF 19990729 19010729 +00001\nDIFF 20230430 20000728 0  279\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 10 19000231 19990201 -00001\nADDD 00 19011104 21630618 +94?4?\nDIFF 00 19990729 19010729 -35794\nDIFF 00 20230430 20000728 -08311\n"
+      }
+    }
+  },
+  {
+    "name": "generated-178",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAxOTk5MDIyNyAyMDAxMDgyOCArMDAzNjUKQURERCAyMDI1MTIzMSAyMDk5MDUzMCBvMi0w/zcKQURERCAxOTAwMTAyNyAyMDAxMDcyOCA5NDQwbzMKV0lORCAxOTAwMDQyOCAxOTA0MDIzMSAtMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19990227 19990227 +00365\nADDD 00 20251231 21161012 +2=0?7\nADDD 00 19001027 20210915 +440?3\nWIND 00 19000428 20000428 -00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-179",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDIzMDUwMSAyMDk5MDIzMCArMDAwMTQKQURERCAxOTk5MDEwMiAxOTk5MDYyOCAw/zFvMTMKV0lORCBwN0FBoHAyNSAxOTAwMTEwMiAtMjczNDUKV0lORCAyMDk5MDgyNyAyMDI1MTIyNSA5NyA0PzUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDIzMDUwMSAyMDIzMDUwMSArMDAwMTQKQURERCAwMCAxOTk5MDEwMiAyNDE2MDcyNyArPzE/MTMKV0lORCAxMCBwN0FBoHAyNSAxOTAwMTEwMiAtMjczNDUKV0lORCAwMCAyMDk5MDgyNyAxOTk5MDgyNyArNzA0PzUK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-180",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAxOTAxMDgwOSArMXAgOXCgMSArOTk5OTkKQURERCAxOTk5MTIzMSAxOTAwMDIyNyArMDAwMTQKRElGRiAyMDk5MDEyNyAyMDIzMTIyNCAtMDAwMjEKVkFMRCAyMDI0MDcyNyAyQTlBNzkxQSArMDAwMDAK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAxOTAxMDgwOSArMXAgOXCgMSArOTk5OTkKQURERCAwMCAxOTk5MTIzMSAyMDAwMDExNCArMDAwMTQKRElGRiAwMCAyMDk5MDEyNyAyMDIzMTIyNCAtMjc0MjgKVkFMRCAwMCAyMDI0MDcyNyAyQTlBNzkxQSArMDAwMDAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-181",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTAwMDIyOCAyMDAxMDMzMCAgICA5NTgKVkFMRCAyMDI0MDEwMSAyMDAwMTEyMyArMDAzNjUKRElGRiAyMDI0MDczMCB/NCAwK/8xMiArMDAwMDYKQURERCAyMDI0MTExNiAwOTEyQS1PoCAtICA2NjYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAxOTAwMDIyOCAyMDAxMDMzMCArMzY5MjAKVkFMRCAwMCAyMDI0MDEwMSAyMDAwMTEyMyArMDAzNjUKRElGRiAxMSAyMDI0MDczMCB/NCAwK/8xMiArMDAwMDYKQURERCAwMCAyMDI0MTExNiAyMDIzMDEyMCAtMDA2NjYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-182",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19790231 19001228 A-o698\nADDD 20261231 20260501 -  418\nWIND 20230901 18990824 +00014\nDUED 19040328 20991030 766351\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10 19790231 19001228 +=?698\nADDD 00 20261231 20251108 -00418\nWIND 00 20230901 20230901 +00014\nDUED 00 19040328 20851126 +66351\n"
+      }
+    }
+  },
+  {
+    "name": "generated-183",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDk5MDkzMCAyMDIzMDIyOCArMDAwMDEKV0lORCA2MS01MKA4MyB/NjkgeDAwTyArMDAzNjUKRFVFRCAyMDI2MTIzMSAyMDk5MDYyNyAtMDAwMDEKVkFMRCAyMDk2MTAxOSAxOTAxMTAwOSAtMDAwMjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDk5MDkzMCAyMDIzMDIyOCAtMjc5NzMKV0lORCAxMCA2MS01MKA4MyB/NjkgeDAwTyArMDAzNjUKRFVFRCAwMCAyMDI2MTIzMSAyMDI2MTIzMCAtMDAwMDEKVkFMRCAwMCAyMDk2MTAxOSAxOTAxMTAwOSAtMDAwMjEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-184",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 31O- 6+7 20010702 +00365\nADDD 21001015 20990330 -00006\nDIFF 20000231 20960230 -00021\nVALD 20010302 19991201 -00006\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 10 31O- 6+7 20010702 +00365\nADDD 10 21001015 20990330 -00006\nDIFF 10 20000231 20960230 -00021\nVALD 00 20010302 19991201 -00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-185",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19010931 99990010 -00006\nDIFF 19000825 19041202 -  612\nDIFF 20990531 20990114 +00007\nVALD Axx00730 20230501 +00028\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 10 19010931 99990010 -00006\nDIFF 00 19000825 19041202 +01560\nDIFF 00 20990531 20990114 -00137\nVALD 10 Axx00730 20230501 +00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-186",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAxOTAxMTAwMSAyMDAxMDEyNyAzMjQ3ODEKRFVFRCAgQf9PMSstICAyMDk5MDIyNCArMDAxOTIKVkFMRCAxOTM4MDcwMiAyMDAwMDMzMCArICA2ODUKQURERCAyMDk5MTAzMSAxOTA0MDkwMSAtMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAwMCAxOTAxMTAwMSAxOTY5MDgwNiArMjQ3ODEKRFVFRCAxMCAgQf9PMSstICAyMDk5MDIyNCArMDAxOTIKVkFMRCAwMCAxOTM4MDcwMiAyMDAwMDMzMCArMDA2ODUKQURERCAwMCAyMDk5MTAzMSAyMDk5MTAyNSAtMDAwMDYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-187",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20010602 18990612 +  186\nDUED 19600218 19000129 20A-oO\nVALD 18991126 19040902 9273?1\nDIFF 20230830 20230502 0o+670\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20010602 20011205 +00186\nDUED 00 19600218 19661118 +01=??\nVALD 10 18991126 19040902 +273?1\nDIFF 00 20230830 20230502 -00120\n"
+      }
+    }
+  },
+  {
+    "name": "generated-188",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20010901 20260501 +00001\nVALD 19010431 20240531 +00003\nDUED 20230417 19161031 -00007\nVALD 19040630 20261224 +00002\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20010901 20260501 +09008\nVALD 10 19010431 20240531 +00003\nDUED 00 20230417 20230410 -00007\nVALD 00 19040630 20261224 +00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-189",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAxOTEyMDkyOCAxOTA0MDIyOSArMDAwMDMKVkFMRCAyMDI2MDUwMSAxOTA0MDgyOCArMDAwMTQKRFVFRCA1NqA0LTl4MSAyMDI1MDUwMSA/NjA3MjcKRFVFRCAyMDI0MTIyNiAtNf84NDZ4eCAwICA1NjcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAxOTEyMDkyOCAyMDEyMDkyOCArMDAwMDMKVkFMRCAwMCAyMDI2MDUwMSAxOTA0MDgyOCArMDAwMTQKRFVFRCAxMCA1NqA0LTl4MSAyMDI1MDUwMSArNjA3MjcKRFVFRCAwMCAyMDI0MTIyNiAyMDI2MDcxNiArMDA1NjcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-190",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20010929 19650730 -00006\nVALD 20241226 19371228 A+ +74\nWIND 20230829 18991023 +00366\nADDD 20241028 20000802 -00002\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20010929 20010929 -00006\nVALD 00 20241226 19371228 +;0;74\nWIND 00 20230829 20230829 +00366\nADDD 00 20241028 20241026 -00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-191",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCD/KzYwQTF4eCAyMDk5MDkwMSArMDAzNjYKRFVFRCAyMDk2MDMyOSAyMDI1MTIyNiArMDAzNjYKV0lORCAxOTk5MDkwMSAxOTAxMDkwMiArMDAwMDIKRElGRiAxOTAwMTEwMiAxODk5MDkxMCArICAyOTcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAxMCD/KzYwQTF4eCAyMDk5MDkwMSArMDAzNjYKRFVFRCAwMCAyMDk2MDMyOSAyMDk3MDQwMSArMDAzNjYKV0lORCAwMCAxOTk5MDkwMSAxOTk5MDkwMSArMDAwMDIKRElGRiAxMSAxOTAwMTEwMiAxODk5MDkxMCArMDAyOTcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-192",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19040628 20241224 +00000\nWIND 20960128 20240230 +99999\nADDD 20240228 20261224 -99999\nDUED 20960130 20000627    500\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19040628 20241224 +00000\nWIND 00 20960128 19960128 +99999\nADDD 00 20240228 17500516 -99999\nDUED 00 20960130 20970613 +00500\n"
+      }
+    }
+  },
+  {
+    "name": "generated-193",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDAwMDIxOSAyMDk2MTEwMiAgNi05MW8KQURERCAwMDAwMDQwOCArMzH/ODY5TyAzNW9PNSsKRElGRiA5OTk5MTExOCAyMDg4MDUzMSAgICA5NDYKRFVFRCAyMDIzMTIzMSAyMDYyMDcwMSArMDAwNzEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAyMDAwMDIxOSAyMDk2MTEwMiArNj05MT8KQURERCAxMCAwMDAwMDQwOCArMzH/ODY5TyArNT8/NTsKRElGRiAxMCA5OTk5MTExOCAyMDg4MDUzMSArMDA5NDYKRFVFRCAwMCAyMDIzMTIzMSAyMDI0MDMxMSArMDAwNzEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-194",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDAxMDYyOCAyMDIzMDgyNyAtMDAwMDEKRElGRiAxOTAwMDgyNyAyMDcwMTEwMSA5MCBPKy0KRElGRiBw/zmgQf8zoCAyMDI0MDUwMSAtMDAzNTkKV0lORCAxOTAwMDczMSAxOTAwMTIzMCArMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAwMCAyMDAxMDYyOCAyMDAxMDYyNyAtMDAwMDEKRElGRiAwMCAxOTAwMDgyNyAyMDcwMTEwMSArNjIxNTgKRElGRiAxMCBw/zmgQf8zoCAyMDI0MDUwMSAtMDAzNTkKV0lORCAwMCAxOTAwMDczMSAyMDAwMDczMSArMDAwMjgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-195",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20230401 19041131 +99999\nADDD 20001127 19990828 +00014\nADDD 20880731 20001001 +00028\nWIND 19010115 19991101  824+2\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20230401 20230401 +99999\nADDD 00 20001127 20001211 +00014\nADDD 00 20880731 20880828 +00028\nWIND 00 19010115 20010115 +824;2\n"
+      }
+    }
+  },
+  {
+    "name": "generated-196",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 19321230 20231129 -00366\nDIFF 20230301 8++368  +00274\nDIFF 20571028 20010928 +00028\nDUED 20240929 19990628 -99494\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19321230 20321230 -00366\nDIFF 11 20230301 8++368  +00274\nDIFF 00 20571028 20010928 -20484\nDUED 00 20240929 17520504 -99494\n"
+      }
+    }
+  },
+  {
+    "name": "generated-197",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDk5MDUyNyAxOTk5MTAzMSAtMDAzNjUKRFVFRCA5OTk5MDcwOCA2NDgxNTdwNiArMDAwMDMKRElGRiAxOTAwMTEwMiAyMDAwMDcyOCAwICA3MDUKQURERCA3N6CgTzdPTyAxOTk5MTIyOSAtMDAzNjYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDk5MDUyNyAxOTk5MTAzMSAtMzYzNjgKRFVFRCAxMCA5OTk5MDcwOCA2NDgxNTdwNiArMDAwMDMKRElGRiAwMCAxOTAwMTEwMiAyMDAwMDcyOCArMzY0MjgKQURERCAxMCA3N6CgTzdPTyAxOTk5MTIyOSAtMDAzNjYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-198",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20961101 19010927 0  104\nDUED 00001307 19010601 +00000\nADDD 19000902 3-1+9303 +00007\nDUED 21000129 20000329 +00003\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20961101 19010927 -71259\nDUED 10 00001307 19010601 +00000\nADDD 00 19000902 19000909 +00007\nDUED 10 21000129 20000329 +00003\n"
+      }
+    }
+  },
+  {
+    "name": "generated-199",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDI1MTIyNSAyMDAxMDYwMiAtMDAzNjYKQURERCAyMDI0MTIyNyAwMDAwMDkxOSAwICAxODgKRFVFRCAyMDk5MDMzMCAxOTMyMDkwMiArMDAwMTQKRElGRiAzQTUgfzIr/yAxOTAxMDQwMyArOTk5OTkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDI1MTIyNSAyMDI1MTIyNSAtMDAzNjYKQURERCAwMCAyMDI0MTIyNyAyMDI1MDcwMyArMDAxODgKRFVFRCAwMCAyMDk5MDMzMCAyMDk5MDQxMyArMDAwMTQKRElGRiAxMCAzQTUgfzIr/yAxOTAxMDQwMyArOTk5OTkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-200",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDk5MTEyNyAwMDAwMDAzMSAwICA2MzMKRFVFRCD/MnA2oHAwOSAxOTAxMTIyNyAtMDAzNjYKRFVFRCAyMDIzMDEwMSAxOTA0MTIzMSAtNUE2QUEKQURERCAxOTAwMDkzMCAyMDk2MDEyNyArMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDk5MTEyNyAxOTk5MTEyNyArMDA2MzMKRFVFRCAxMCD/MnA2oHAwOSAxOTAxMTIyNyAtMDAzNjYKRFVFRCAwMCAyMDIzMDEwMSAxODgxMDkxMiAtNTE2MTEKQURERCAwMCAxOTAwMDkzMCAxOTAwMTAwNiArMDAwMDYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-201",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDEzMTIyOCAxOTAxMDEzMCAtMDAwMTQKQURERCAxOTA0MDYwMSAyMDIzMDczMCAgICAgNzQKV0lORCAyMDAwMDQyNyAyMDIzMDgyOSArICA4MDcKQURERCCgNjkrKy03/yAxOTA0MTEzMCAtICA1NDQK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDEzMTIyOCAxOTAxMDEzMCAtNDEyNDAKQURERCAwMCAxOTA0MDYwMSAxOTA0MDgxNCArMDAwNzQKV0lORCAwMCAyMDAwMDQyNyAyMDAwMDQyNyArMDA4MDcKQURERCAxMCCgNjkrKy03/yAxOTA0MTEzMCAtMDA1NDQK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-202",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAxOTk5MDYzMCAyMDAwMDMzMSD/QSBPIDYKRElGRiAyMDgxMTEyOSAyMDI0MTEwMSArMDAzNjYKV0lORCAyMDIzMDYxMyAxOTAxMDQyOSAtICA0NjUKQURERCAxODk5MDUxMyAyMDA0MDQzMCAtMDAzMjkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19990630 20301230 +10?06\nDIFF 00 20811129 20241101 -20847\nWIND 00 20230613 20230613 -00465\nADDD 10 18990513 20040430 -00329\n"
+      }
+    }
+  },
+  {
+    "name": "generated-203",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDAwMDEzMSAyMDk2MTEzMSArMDAzNjYKV0lORCAxOTAwMDYwMSAyMDI1MDkyOCA3Nz9vTzQKRElGRiAwMDAwMDMzMCAxOTAwMTEyNyArMDAzNjYKRFVFRCA4/0Gg/zc4QSAxOTk5MDYyOCAzODdPOW8K"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAyMDAwMDEzMSAyMDk2MTEzMSArMDAzNjYKV0lORCAwMCAxOTAwMDYwMSAyMDAwMDYwMSArNz8/PzQKRElGRiAxMCAwMDAwMDMzMCAxOTAwMTEyNyArMDAzNjYKRFVFRCAxMCA4/0Gg/zc4QSAxOTk5MDYyOCArODc/OT8K"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-204",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20270430 20990129 -00014\nWIND 20230929 20240824 0  255\nWIND 20010827 19010531 x  785\nDUED 19040702 19041231 +46332\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20270430 20990129 +26207\nWIND 00 20230929 20230929 +00255\nWIND 00 20010827 20010827 +00785\nDUED 00 19040702 20310509 +46332\n"
+      }
+    }
+  },
+  {
+    "name": "generated-205",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDAxMDIwMiAyMDI2MTIzMSArMDAwMDEKQURERCAwTys0fys0KyAyMDAxMDEzMCAtMDAwMjEKRElGRiAyMDI0MDgzMCAyMDIzMDkyOCArMDAwMDcKQURERCAxOTAxMDMyOCCgIDg2oCAtNyArMDAwMTQK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20010202 20010205 +00001\nADDD 10 0O+4+4+ 20010130 -00021\nDIFF 00 20240830 20230928 -00337\nADDD 00 19010328 19010411 +00014\n"
+      }
+    }
+  },
+  {
+    "name": "generated-206",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDk5MDcyOCAyMDk5MDcyOCArICAzNDYKV0lORCA3MDE4/zUxKyAyMDIzMDMzMSAtMDAwMTQKVkFMRCAxOTAxMTAwMSAyMTAwMDkwNiAtMDAwMDYKRElGRiAyMDI0MDQzMCAyMDk5MDQyOCA0MTg2NDMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDk5MDcyOCAxOTk5MDcyOCArMDAzNDYKV0lORCAxMCA3MDE4/zUxKyAyMDIzMDMzMSAtMDAwMTQKVkFMRCAwMCAxOTAxMTAwMSAyMTAwMDkwNiAtMDAwMDYKRElGRiAwMCAyMDI0MDQzMCAyMDk5MDQyOCArMjczOTEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-207",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDk2MDgzMCAxOTAxMDUzMCArMDAxNjEKQURERCAyMDI1MDIyOSAr/zB/Mf85OCAtMDAzNjUKRFVFRCAyMDk5MTIyNyAyMDIzMTIwMSAgICAyOTEKVkFMRCAxOTAxMDQzMSAyMDk5MDEwMSAtICA0OTYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAwMCAyMDk2MDgzMCAyMDk3MDIwNyArMDAxNjEKQURERCAxMCAyMDI1MDIyOSAr/zB/Mf85OCAtMDAzNjUKRFVFRCAwMCAyMDk5MTIyNyAyMTAwMTAxNCArMDAyOTEKVkFMRCAxMCAxOTAxMDQzMSAyMDk5MDEwMSAtMDA0OTYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-208",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAxOTAwMDYwMiAyMTAwMDkyMCAtMS0ybzcKQURERCAyMDk5MTIyOSAyMDI0MTIwNSBvMDk/Of8KQURERCAxOTA0MTEwMSAxOTk5MDEwMiB4ICA4MzUKVkFMRCAyMDk5MDMyOSAyMDI1MDUwMSA1NzRBP0EK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19000602 20000602 -1=2?7\nADDD 00 20991229 21290111 +09?9?\nADDD 00 19041101 19070214 +00835\nVALD 00 20990329 20250501 +741?1\n"
+      }
+    }
+  },
+  {
+    "name": "generated-209",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMTAwMDgyNCAyMDAwMDMyNyAgICA2OTkKV0lORCAyMDI3MDUwMSAxOTAxMTEyOSArICA5MjMKRFVFRCAyKzkwMS02NiA5Nnj/Mf9wNSAtMDAzNjUKVkFMRCAxOTA0MDgyOCAyMDIzMDIyOCAtOTk5OTkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAxMCAyMTAwMDgyNCAyMDAwMDMyNyArMDA2OTkKV0lORCAwMCAyMDI3MDUwMSAyMDI3MDUwMSArMDA5MjMKRFVFRCAxMCAyKzkwMS02NiA5Nnj/Mf9wNSAtMDAzNjUKVkFMRCAwMCAxOTA0MDgyOCAyMDIzMDIyOCAtOTk5OTkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-210",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDI0MDIwMSAyMTAwMDExOSArMDAzNjYKRFVFRCAxOTA0MDczMCAwMzg0QTYzQSA/MTI1QTAKRElGRiAyMDI1MTIzMSAyMDQ0MDQyNyAwQTH/KzIKRFVFRCAxOTA0MDYyNyAxOTk5MDMyNyArMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20240201 20250201 +00366\nDUED 00 19040730 19381031 +12510\nDIFF 00 20251231 20440427 +06692\nDUED 00 19040627 19040725 +00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-211",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20241231 19011101 ?3o 9O\nWIND 20230329 20241231 0  439\nDIFF 20230729 20011001 -00000\nWIND 19990429 20000702 -  621\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20241231 20241231 +3?09?\nWIND 00 20230329 20230329 +00439\nDIFF 00 20230729 20011001 -07971\nWIND 00 19990429 19990429 -00621\n"
+      }
+    }
+  },
+  {
+    "name": "generated-212",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDI2MDIyOCAyMDAxMDIxNyAtMDAwMDEKV0lORCAxOTM3MDUzMSAyMDAxMDQzMCArMDAwMDIKRElGRiAyMDQ4MTAzMCAxOTA0MDYzMCAtMDAwMDcKRElGRiA5OTk5MDAyMyBwfyAx/y0tcCArNzg1MzEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAyMDI2MDIyOCAyMDAxMDIxNyAtMDAwMDEKV0lORCAwMCAxOTM3MDUzMSAyMDM3MDUzMSArMDAwMDIKRElGRiAwMCAyMDQ4MTAzMCAxOTA0MDYzMCAtNTI3MTgKRElGRiAxMCA5OTk5MDAyMyBwfyAx/y0tcCArNzg1MzEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-213",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20000502 20250501 x  813\nWIND 19990428 21000009 -  877\nDUED 20271231 19040427 -00006\nDUED 20011002 1-A62p0 +00003\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20000502 20250501 +09130\nWIND 00 19990428 19990428 -00877\nDUED 00 20271231 20271227 -00006\nDUED 00 20011002 20011005 +00003\n"
+      }
+    }
+  },
+  {
+    "name": "generated-214",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDAxMDYyNyAxOTAwMDgzMSArMDAwMDMKRElGRiAyMDI0MDYyNyAyMDk5MDYzMCAxTzYgOf8KRFVFRCAxOTQ1MDgyNyA5QSszQXAtcCAxKzk2NSAKV0lORCAyMDk2MTIzMSAyMDAwMTAyOSArMDAwMzMK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20010627 19000831 -36825\nDIFF 00 20240627 20990630 +27396\nDUED 00 19450827 22730331 +;9650\nWIND 00 20961231 19961231 +00033\n"
+      }
+    }
+  },
+  {
+    "name": "generated-215",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20961028 20231224 0  769\nADDD 82102642 99990105 -00002\nDIFF 20960531 20010831 -00050\nWIND 20990702 20961002 -00028\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20961028 20231224 -26607\nADDD 10 82102642 99990105 -00002\nDIFF 00 20960531 20010831 -34607\nWIND 00 20990702 19990702 -00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-216",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiBwK3g3MzRBNCAyMDIzMTEyNyBBNTc2ICAKRElGRiAxOTk5MDMwMiAxOTk5MDkyOCAgICA4OTgKQURERCAtOaB/cP9BICAyMDAxMDUwMiAxNS0wNP8KRFVFRCCgT0E3NzYz/yAxOTk5MTEyOSAtMDAwNTAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMCBwK3g3MzRBNCAyMDIzMTEyNyArNTc2MDAKRElGRiAwMCAxOTk5MDMwMiAxOTk5MDkyOCArMDAyMTAKQURERCAxMCAtOaB/cP9BICAyMDAxMDUwMiArNT0wND8KRFVFRCAxMCCgT0E3NzYz/yAxOTk5MTEyOSAtMDAwNTAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-217",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDk5MDMyNSAxOTAwMDIyMSAtICA3MjAKV0lORCAxOTA0MDIyOCAyMDk5MDgzMSAtMDAwMDIKRElGRiAtMC00LUFPcCAyMDIzMTIwMiAgICAzMjkKV0lORCAyMDk2MDgyNyAyMDI2MDEwMSA1Tys1/zYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20990325 19000221 -00720\nWIND 00 19040228 20040228 -00002\nDIFF 10 -0-4-AOp 20231202 +00329\nWIND 00 20960827 19960827 +?;5?6\n"
+      }
+    }
+  },
+  {
+    "name": "generated-218",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20990402 20230501 +00366\nDUED 19001018 20230231 0  353\nWIND 20230430 20240727 +00002\nADDD 20010102 19041001 +00365\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20990402 19990402 +00366\nDUED 00 19001018 19011007 +00353\nWIND 00 20230430 20230430 +00002\nADDD 00 20010102 20020102 +00365\n"
+      }
+    }
+  },
+  {
+    "name": "generated-219",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDk5MDIzMSAyMDAxMDYzMCArMDAwMzgKQURERCAxOTk5MTAwMiAxOTQ2MTEyOCArMDAzNjYKVkFMRCCgMTP/ICA3/yAyMDAwMDcwMiArMDAwMDIKRFVFRCAyMDAwMDUyOSAyMDk2MDgyOCA2QTAzMDAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAxMCAyMDk5MDIzMSAyMDAxMDYzMCArMDAwMzgKQURERCAwMCAxOTk5MTAwMiAyMDAwMTAwMiArMDAzNjYKVkFMRCAxMCCgMTP/ICA3/yAyMDAwMDcwMiArMDAwMDIKRFVFRCAwMCAyMDAwMDUyOSAyMDI4MDgxMCArMTAzMDAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-220",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDk2MDYyOCAxOTk5MDkwMiArMDAwMjgKVkFMRCAyMDk5MDcyNyAyMDk5MDczMCB4ICA0NzEKRElGRiAyMDk5MDcwMSAxOTAwMDkxMyAtLS3/PzcKV0lORCAxOTAwMDIzMCAxOTAxMTAwMiAtMDAxMzAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20960628 19990902 -35364\nVALD 00 20990727 20990730 +00471\nDIFF 00 20990701 19000913 -72610\nWIND 10 19000230 19011002 -00130\n"
+      }
+    }
+  },
+  {
+    "name": "generated-221",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAxOTAxMDQyNCAyMDI0MDcwMiArMDAwMDEKQURERCA2IDk1eE8zNyAyMDY1MTIzMSAtMDAwMTQKVkFMRCAyMDk2MDQyNyBBN6ArNX9/NyAgICA0MTUKRFVFRCAxOTk5MDUzMCAxOTAwMDYwMSArOTk5OTkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAxOTAxMDQyNCAyMDI0MDcwMiArMDAwMDEKQURERCAxMCA2IDk1eE8zNyAyMDY1MTIzMSAtMDAwMTQKVkFMRCAwMCAyMDk2MDQyNyBBN6ArNX9/NyArMDA0MTUKRFVFRCAwMCAxOTk5MDUzMCAyMjczMDMxMyArOTk5OTkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-222",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 19040811 2O 9A622 -00021\nDIFF 20960129 20251225 +30985\nADDD 20240629 20961131 +00002\nADDD 20001201 20960727 +00007\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 11 19040811 2O 9A622 -00021\nDIFF 00 20960129 20251225 -25602\nADDD 00 20240629 20240701 +00002\nADDD 00 20001201 20001208 +00007\n"
+      }
+    }
+  },
+  {
+    "name": "generated-223",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20990902 20230730 +00021\nWIND 20321229 19010202 -00001\nWIND 19780627 19040502 -00000\nVALD 19040929 20250101 0  803\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20990902 20230730 -27793\nWIND 00 20321229 20321229 -00001\nWIND 00 19780627 19780627 -00000\nVALD 00 19040929 20250101 +00803\n"
+      }
+    }
+  },
+  {
+    "name": "generated-224",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAzcCBBoHBBNSAxOTAxMTEyNyAtMDAwMDEKV0lORCAxOTAwMTEyOSAyMDk5MTIzMSAyQTNvMTcKVkFMRCAyMDgwMDYyOCAyMDAwMDkwMSA2NU83/zcKVkFMRCAxOTAwMTAzMCAxOTAwMTIyOSA0QTA4/08K"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMCAzcCBBoHBBNSAxOTAxMTEyNyAtMDAwMDEKV0lORCAwMCAxOTAwMTEyOSAyMDAwMTEyOSArMTM/MTcKVkFMRCAwMCAyMDgwMDYyOCAyMDAwMDkwMSArNT83PzcKVkFMRCAwMCAxOTAwMTAzMCAxOTAwMTIyOSArMTA4Pz8K"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-225",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTk5MDcyMyAwMDAwMTAxOCAtICA3NjEKRElGRiAt/3g4KysrLSAxOTk5MDgzMCArOTk5OTkKV0lORCAxOTcyMDIwNiBwK/83KzBwcCA2bzIyMTMKRFVFRCAyMDAwMTIwMiAyMDIzMTEzMSAtbzM4bzEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMSAxOTk5MDcyMyAwMDAwMTAxOCAtMDA3NjEKRElGRiAxMCAt/3g4KysrLSAxOTk5MDgzMCArOTk5OTkKV0lORCAwMCAxOTcyMDIwNiAxOTcyMDIwNiArPzIyMTMKRFVFRCAwMCAyMDAwMTIwMiAxNTc5MDYwNCAtPzM4PzEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-226",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAxOTYyMTIyNyAyMDI0MDYyOCArNzY3MjkKV0lORCAyMDAwMDYzMSAxOTAxMDIyOCA2MzAtMDUKVkFMRCAyMDI3MDUwMSAxOTAwMTAwMiAtMDAzNjYKQURERCA3Ty2gICs1MyB4LTktMTI5/yArMDAwMDAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAxOTYyMTIyNyAyMDI0MDYyOCArNzY3MjkKV0lORCAxMCAyMDAwMDYzMSAxOTAxMDIyOCArMzA9MDUKVkFMRCAwMCAyMDI3MDUwMSAxOTAwMTAwMiAtMDAzNjYKQURERCAxMCA3Ty2gICs1MyB4LTktMTI5/yArMDAwMDAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-227",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAwMDAwMDEzMCAyMDk5MDQwMSArMDAwMjgKVkFMRCAyMDIzMDgyOCAyMTAwMTIwNCBPMf//NTIKQURERCAxODk5MDEyNiAyMDI0MTAzMCArMDAwMjgKQURERCAyMDAwMDQyOCAxeDIrOTMr/yArMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 00000130 20000130 +00028\nVALD 00 20230828 21001204 +1??52\nADDD 10 18990126 20241030 +00028\nADDD 00 20000428 20000526 +00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-228",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDAxMDQzMCAyMDk5MTIyOCB4ICA5MDkKQURERCAxOTAwMDczMCAyMDI3MTIyNSAtMDAwMTQKRElGRiD/NTD/NSt/MCAxOTAwMDkyOCAtOTk5OTkKQURERCAxOTA0MDEzMSAyMDAxMDIzMCArICA3NjcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAyMDAxMDQzMCAyMDAzMTAyNyArMDA5MDkKQURERCAwMCAxOTAwMDczMCAxOTAwMDcxNiAtMDAwMTQKRElGRiAxMCD/NTD/NSt/MCAxOTAwMDkyOCAtOTk5OTkKQURERCAwMCAxOTA0MDEzMSAxOTA2MDMwOCArMDA3NjcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-229",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAxOTAwMTIzMSA2IHg3cDL/fyAtMDAzNjUKRFVFRCAweH82cDVwNiAxOTAwMDYyNyAwICA5MjMKVkFMRCAyMDAxMDQyOSAyMDAxMDYzMSArMDAwMDcKVkFMRCAyMDAwMDEwMSAyMDAwMDQyOCAtMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAxOTAwMTIzMSA2IHg3cDL/fyAtMDAzNjUKRFVFRCAxMCAweH82cDVwNiAxOTAwMDYyNyArMDA5MjMKVkFMRCAwMCAyMDAxMDQyOSAyMDAxMDYzMSArMDAwMDcKVkFMRCAwMCAyMDAwMDEwMSAyMDAwMDQyOCAtMDAwMDYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-230",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19040401 19040829 +99429\nDIFF 20990529 20240829 -00000\nADDD 20240629 19990301 -99999\nWIND 99991322 19991001 +00006\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19040401 21760622 +99429\nDIFF 00 20990529 20240829 -27301\nADDD 00 20240629 17500915 -99999\nWIND 10 99991322 19991001 +00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-231",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDk5MDEwMSAwMDAwMDEzMSAgICAxNzEKRFVFRCAyMDI0MTIyNSB4Ni3/MjY4NCArMDAzNjYKV0lORCAyMDI0MDUyOSA5OTk5MDYyMSAwICA1ODIKQURERCAyMDAwMDUzMCAxOTAxMDQyOCArOTk5OTkK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20990101 19990101 +00171\nDUED 00 20241225 20251229 +00366\nWIND 00 20240529 20240529 +00582\nADDD 00 20000530 22740314 +99999\n"
+      }
+    }
+  },
+  {
+    "name": "generated-232",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 7157p15  20230718 +00225\nDUED 19040129 20960430 +  889\nADDD 20230411 19010331 -00366\nWIND 19990530 20010101 +  211\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 10 7157p15  20230718 +00225\nDUED 00 19040129 19060706 +00889\nADDD 00 20230411 20220410 -00366\nWIND 00 19990530 19990530 +00211\n"
+      }
+    }
+  },
+  {
+    "name": "generated-233",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20241102 20960729 +00007\nVALD 19040102 19010627 +00366\nADDD 20010402 20991127 -00007\nADDD 19001031 18990601 x  943\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20241102 20960729 +00007\nVALD 00 19040102 19010627 +00366\nADDD 00 20010402 20010326 -00007\nADDD 00 19001031 19030601 +00943\n"
+      }
+    }
+  },
+  {
+    "name": "generated-234",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMTAwMDMwMiAxOTAxMDMwMiArMDAwMDMKRElGRiAxOTk5MDUzMSAyMDk5MDQyOCAzMTMxMf8KQURERCD/MzY3cCD/eCAyMTAwMTMyOSArMTI3MjcKRElGRiA5OTk5MTIwOSAxOTk5MDUwMSArMDAwMjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMCAyMTAwMDMwMiAxOTAxMDMwMiArMDAwMDMKRElGRiAwMCAxOTk5MDUzMSAyMDk5MDQyOCArMzY0OTIKQURERCAxMCD/MzY3cCD/eCAyMTAwMTMyOSArMTI3MjcKRElGRiAxMCA5OTk5MTIwOSAxOTk5MDUwMSArMDAwMjEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-235",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 19010929 00000114 +00002\nWIND 19990928 00001212 +00014\nWIND 18990219 20260229 +00003\nVALD 19991019 19990227 -00006\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19010929 00000114 +00002\nWIND 00 19990928 19990928 +00014\nWIND 00 18990219 19990219 +00003\nVALD 00 19991019 19990227 -00006\n"
+      }
+    }
+  },
+  {
+    "name": "generated-236",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20241227 19990809 -00006\nVALD 19011101 20991228 -  759\nVALD 20961227 8p308+5 -00021\nDUED 19500506 19010729 x  624\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20241227 20241227 -00006\nVALD 00 19011101 20991228 -00759\nVALD 00 20961227 8p308+5 -00021\nDUED 00 19500506 19520121 +00624\n"
+      }
+    }
+  },
+  {
+    "name": "generated-237",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAxOTk5MDMyOCAyMDIzMTAwMSAtMDAzNjUKVkFMRCArMjKgoDkgfyAxOTAwMDIwMSAtMDAwMDMKRElGRiAyMDAwMDIwMiAyMDAxMDkyMyAtMDAzNjAKRElGRiAyMDk5MTEyOSAyMDAwMTEzMSAtMDAwMDEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAxOTk5MDMyOCAxOTk4MDMzMCAtMDAzNjUKVkFMRCAxMCArMjKgoDkgfyAxOTAwMDIwMSAtMDAwMDMKRElGRiAwMCAyMDAwMDIwMiAyMDAxMDkyMyArMDA1OTkKRElGRiAxMSAyMDk5MTEyOSAyMDAwMTEzMSAtMDAwMDEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-238",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDI0MTEyNyAyMDI0MDEzMSA0LSsxMjQKV0lORCAyMTAwMTMwMyCgODkyNTArMSArMDAwMDEKVkFMRCAxOTk5MDEyOCBBMDkxMDAwfyArMDAzNjUKV0lORCAyMDIzMTEwMiAyMDIzMDIyOCArOTk5OTkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAyMDI0MTEyNyAyMDI0MDEzMSArPTsxMjQKV0lORCAxMCAyMTAwMTMwMyCgODkyNTArMSArMDAwMDEKVkFMRCAwMCAxOTk5MDEyOCBBMDkxMDAwfyArMDAzNjUKV0lORCAwMCAyMDIzMTEwMiAyMDIzMTEwMiArOTk5OTkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-239",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20231001 19040129 +00007\nWIND 00000527 20010531 2-OA6A\nDUED 20990502 19010501 +00006\nWIND 20271225 20261224 +00003\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20231001 20231009 +00007\nWIND 00 00000527 20000527 +=?161\nDUED 00 20990502 20990508 +00006\nWIND 00 20271225 20271225 +00003\n"
+      }
+    }
+  },
+  {
+    "name": "generated-240",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20011202 19991027 0  868\nVALD 20230631 19010328 +00007\nWIND 20230801 19001129 -99999\nVALD 45p+O98A 99990228 -00014\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20011202 20011202 +00868\nVALD 10 20230631 19010328 +00007\nWIND 00 20230801 20230801 -99999\nVALD 10 45p+O98A 99990228 -00014\n"
+      }
+    }
+  },
+  {
+    "name": "generated-241",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20010702 19991128 A 1733\nDIFF 20240817 20250430 -99999\nVALD 19000630 20960101 +   83\nDUED 20240131 20991029 -00002\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20010702 19991128 +01733\nDIFF 00 20240817 20250430 +00256\nVALD 00 19000630 20960101 +00083\nDUED 00 20240131 20240129 -00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-242",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19090302 20010928 -00001\nDUED 19040703 00000512 -00265\nVALD 20001008 20240228 -  478\nDUED +O88813  20011128 -  410\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19090302 19090301 -00001\nDUED 00 19040703 19031012 -00265\nVALD 00 20001008 20240228 -00478\nDUED 10 +O88813  20011128 -00410\n"
+      }
+    }
+  },
+  {
+    "name": "generated-243",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTAxMDMzMSA2eDkzK/8tQSArMDAwMDEKQURERCAyMDk2MTEzMCAyMTAwMDIxOSArMDQ3NzAKQURERCB/NCt4Nf82MSA1fzQ3/yAgMyArICAgIDkKV0lORCAyMDAwMDcwMiAxOTk5MDIyOSArMDAwMjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMSAxOTAxMDMzMSA2eDkzK/8tQSArMDAwMDEKQURERCAwMCAyMDk2MTEzMCAyMTA5MTIyMyArMDQ3NzAKQURERCAxMCB/NCt4Nf82MSA1fzQ3/yAgMyArMDAwMDkKV0lORCAwMCAyMDAwMDcwMiAyMDAwMDcwMiArMDAwMjEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-244",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiArMaA1LTJweCAyMDAxMDgyNyArMDAwMjgKVkFMRCAyMDIzMDIyOCAxOTAwMDMwMSAtMDAwMDIKRFVFRCAyMDAwMDQzMCAyMDAwMDYyOSArMDAwMjgKQURERCAyMDIzMTIyNCAxOTA0MDQwMSAgICA5OTYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMCArMaA1LTJweCAyMDAxMDgyNyArMDAwMjgKVkFMRCAwMCAyMDIzMDIyOCAxOTAwMDMwMSAtMDAwMDIKRFVFRCAwMCAyMDAwMDQzMCAyMDAwMDUyOSArMDAwMjgKQURERCAwMCAyMDIzMTIyNCAyMDI2MDkxNSArMDA5OTYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-245",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDI0MDIyOSAyMDIzMDQzMSAtMDAwMDMKQURERCAyMDIzMDUyOSAyMDk5MTEyOCAtOTk5OTkKQURERCAyMDAwMTIzMSAyMDk2MTAyNyAzMTL/QTAKVkFMRCAxOTAxMDYzMSA5OTk5MTMyNSAtMDAwMTQK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20240229 20240226 -00003\nADDD 00 20230529 17490814 -99999\nADDD 00 20001231 20371227 +12?10\nVALD 10 19010631 99991325 -00014\n"
+      }
+    }
+  },
+  {
+    "name": "generated-246",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTAxMDEyOCAyMDIzMDIyOSAtMDAwMTQKRElGRiA2/zAtfzP/QSAxOTAxMDgzMSAyLTg5ODcKRFVFRCAyMDAwMDUyNyAyMDI0MDEwMSAzLSA2MTQKVkFMRCAxOTk5MDkzMCAyMDkyMDcxNSArMTA/MW8K"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMSAxOTAxMDEyOCAyMDIzMDIyOSAtMDAwMTQKRElGRiAxMCA2/zAtfzP/QSAxOTAxMDgzMSArPTg5ODcKRFVFRCAwMCAyMDAwMDUyNyAyMzU4MDEwNiArPTA2MTQKVkFMRCAwMCAxOTk5MDkzMCAyMDkyMDcxNSArMTA/MT8K"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-247",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19010702 20230802 -00366\nDUED 19990407 19771129 +00006\nDUED 20960501 18990021 -00365\nWIND 99990101 19990801 0  453\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19010702 19000702 -00366\nDUED 00 19990407 19990413 +00006\nDUED 00 20960501 20950502 -00365\nWIND 00 99990101 19990101 +00453\n"
+      }
+    }
+  },
+  {
+    "name": "generated-248",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20990802 21000732 4 1728\nADDD 20271224 19010115 o40794\nDIFF 20241101 19991231 ?++97A\nVALD 20011230 20230528 -99999\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20990802 21000732 +01728\nADDD 00 20271224 21390902 +40794\nDIFF 00 20241101 19991231 -09072\nVALD 00 20011230 20230528 -99999\n"
+      }
+    }
+  },
+  {
+    "name": "generated-249",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCA5Kzk0NKAgNSA3Mn9BOCswcCBBM281ODEKVkFMRCAyNTgrf///fyAyMDAwMDYyNyArMDAwMDIKV0lORCAxOTAxMDcyOSAyMDAxMDgyNyAxIDUrQTMKV0lORCAyMDI0MDQyNyAxOTk5MDExNiArMDAzOTcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAxMCA5Kzk0NKAgNSA3Mn9BOCswcCArMz81ODEKVkFMRCAxMCAyNTgrf///fyAyMDAwMDYyNyArMDAwMDIKV0lORCAwMCAxOTAxMDcyOSAyMDAxMDcyOSArMDU7MTMKV0lORCAwMCAyMDI0MDQyNyAyMDI0MDQyNyArMDAzOTcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-250",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20271225 00001322 -00000\nADDD 00001020 8Ap3 -8 0  572\nWIND 99990329 20240501 +00007\nVALD 20230827 19991227 -00028\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20271225 00001322 -00000\nADDD 10 00001020 8Ap3 -8 +00572\nWIND 00 99990329 19990329 +00007\nVALD 00 20230827 19991227 -00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-251",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAr/zc2MTg3MCAxOTAxMTIwMiB4ICAxMzgKRElGRiAzNTY1cKA1fyAxOTk5MDIzMCArMDAwMDMKRElGRiAyMDAxMTIzMSAyMDIzMDMwMiArICAxMTUKVkFMRCAx/ys2LTg2QSAyMDAwMDgzMCAtICAzNzkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "QURERCAxMCAr/zc2MTg3MCAxOTAxMTIwMiArMDAxMzgKRElGRiAxMCAzNTY1cKA1fyAxOTk5MDIzMCArMDAwMDMKRElGRiAwMCAyMDAxMTIzMSAyMDIzMDMwMiArMDc3MzEKVkFMRCAxMCAx/ys2LTg2QSAyMDAwMDgzMCAtMDAzNzkK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-252",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDAwMDkwMiBBIHh4MqD/MyArMDAwMDEKRFVFRCAyMDIzMTAyNyAyMDI2MDUwMSArMDAwMjgKRElGRiAxOTA0MDQyOSAyMDIzMDEwNCAwICA4NzIKRFVFRCA5OTk5MDUxOCAxOTAwMTIyOCAtMDAwMDEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAyMDAwMDkwMiBBIHh4MqD/MyArMDAwMDEKRFVFRCAwMCAyMDIzMTAyNyAyMDIzMTEyNCArMDAwMjgKRElGRiAwMCAxOTA0MDQyOSAyMDIzMDEwNCArNDMzNDkKRFVFRCAxMCA5OTk5MDUxOCAxOTAwMTIyOCAtMDAwMDEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-253",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF -+33xO6  20960322 6-80 8\nADDD 00000724 20260228 -00000\nWIND p4p73xO 19000202 +00312\nVALD 20000602 19000328 -00002\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 10 -+33xO6  20960322 +=8008\nADDD 10 00000724 20260228 -00000\nWIND 10 p4p73xO 19000202 +00312\nVALD 00 20000602 19000328 -00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-254",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20231231 19001203 -00000\nADDD 20241225 4-AA7A3 -54486\nDIFF 19040402 842pxx5- +  748\nDUED 19011201 19990729 2197+A\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20231231 19001203 -44953\nADDD 00 20241225 18751022 -54486\nDIFF 11 19040402 842pxx5- +00748\nDUED 00 19011201 19560227 +197;1\n"
+      }
+    }
+  },
+  {
+    "name": "generated-255",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 20230702 20990931 -00365\nVALD 00001208 20241224 -00021\nVALD 00000722 99990318 -00366\nDUED 19991030 20990327 +00365\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 20230702 20990931 -00365\nVALD 10 00001208 20241224 -00021\nVALD 10 00000722 99990318 -00366\nDUED 00 19991030 20001030 +00365\n"
+      }
+    }
+  },
+  {
+    "name": "generated-256",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAxOTA0MTEyOSAxODk5MTEwOSAtMDAwMTQKVkFMRCAxOTAwMDYyOSA2NjgrN/81NSAtMDAzNjUKV0lORCAxOTU2MDIzMCAyMDAwMDgwMSAtMDAwMDIKRElGRiA1QS0rMC1/cCAxODk5MDQwOCArMDAwMDYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAwMCAxOTA0MTEyOSAxOTA0MTExNSAtMDAwMTQKVkFMRCAwMCAxOTAwMDYyOSA2NjgrN/81NSAtMDAzNjUKV0lORCAxMCAxOTU2MDIzMCAyMDAwMDgwMSAtMDAwMDIKRElGRiAxMCA1QS0rMC1/cCAxODk5MDQwOCArMDAwMDYK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-257",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAxOTk5MDQwMiAyMDI0MDUyNyAtMDAwMTQKVkFMRCAxOTk5MDkyNCAxOTk5MDUzMCArMDAwMDcKVkFMRCB4NjKgNzE1MSAyMDAxMDcyNyAtMDAwMDcKV0lORCAyMDI0MDkxMiAxOTk0MDkzMCAtMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAxOTk5MDQwMiAxOTk5MDQwMiAtMDAwMTQKVkFMRCAwMCAxOTk5MDkyNCAxOTk5MDUzMCArMDAwMDcKVkFMRCAxMCB4NjKgNzE1MSAyMDAxMDcyNyAtMDAwMDcKV0lORCAwMCAyMDI0MDkxMiAyMDI0MDkxMiAtMDAwMjgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-258",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDk2MDIyOCAyMDM5MDMwMiAtICA4OTcKRFVFRCAyMDI1MDIyOSAyMDAwMDUyOSAx/yA2IDIKVkFMRCAyMDAxMDEwMSAxOTk5MTEwMiArMDAzNjUKRFVFRCAyMDk2MTEyOCA5OTk5MDAwNCAtMDAwMDcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20960228 20930914 -00897\nDUED 10 20250229 20000529 +?0602\nVALD 00 20010101 19991102 +00365\nDUED 00 20961128 20961121 -00007\n"
+      }
+    }
+  },
+  {
+    "name": "generated-259",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDIzMDIyOSAxOTk1MDIyOSAtMDAwMDAKVkFMRCAyMDAxMDEzMCAyMTAwMTEwNSAtMTAzMDIKVkFMRCAyMDAxMTIwMSB/QTU5Lf9/KyAyLTL/NDUKRElGRiAyMDk5MDYwMiAyMDAxMDYwMSArMDAwMDIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAxMCAyMDIzMDIyOSAxOTk1MDIyOSAtMDAwMDAKVkFMRCAwMCAyMDAxMDEzMCAyMTAwMTEwNSAtMTAzMDIKVkFMRCAwMCAyMDAxMTIwMSB/QTU5Lf9/KyArPTI/NDUKRElGRiAwMCAyMDk5MDYwMiAyMDAxMDYwMSAtMzU3OTUK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-260",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAyMDk5MDgwMSAxOTk5MTEyOSAtMDAwMDYKV0lORCA2TzV4NTX/QSAxOTk5MDkzMSA3NDlPOTYKV0lORCAyMDAxMDYwMSAxOTAxMDMwMiArMDAwMTQKRFVFRCAyMDI0MTIyNiAyMDE1MDYwMiAxQTQ4NjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "VkFMRCAwMCAyMDk5MDgwMSAxOTk5MTEyOSAtMDAwMDYKV0lORCAxMCA2TzV4NTX/QSAxOTk5MDkzMSArNDk/OTYKV0lORCAwMCAyMDAxMDYwMSAyMDAxMDYwMSArMDAwMTQKRFVFRCAwMCAyMDI0MTIyNiAyMDY1MDkwMyArMTQ4NjEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-261",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20990727 20990830 939?21\nADDD 19040330 20910501 +00014\nDUED 19990231 20000929 0  674\nWIND 20011202 20001229 -00007\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20990727 20990830 +00034\nADDD 00 19040330 19040413 +00014\nDUED 10 19990231 20000929 +00674\nWIND 00 20011202 20011202 -00007\n"
+      }
+    }
+  },
+  {
+    "name": "generated-262",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxMzAxNDc0MSA5eDQzNDc4oCAgICA5OTQKRElGRiAwMDAwMDkxMSAxODk5MTExMCAtMDAwMDYKRElGRiAyMDIzMTIyOSAyMDI3MDQzMCArMDAwMDIKRElGRiAyMDk5MTIwMiAyMTAwMTExMiAtMDAwMjEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMCAxMzAxNDc0MSA5eDQzNDc4oCArMDA5OTQKRElGRiAxMCAwMDAwMDkxMSAxODk5MTExMCAtMDAwMDYKRElGRiAwMCAyMDIzMTIyOSAyMDI3MDQzMCArMDEyMTgKRElGRiAxMSAyMDk5MTIwMiAyMTAwMTExMiAtMDAwMjEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-263",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTAxMDQyOSAyMDI0MDEwMiAw/z8r/zYKQURERCBPNzk0NjYwoCAyMDAwMDUyOCArMDAwMDIKVkFMRCArcCCgT38rcCAxOTA0MDMzMCAtMDAwMDAKV0lORCAyMDIzMDEwMSAxOTAxMDQyOSAtMDAwMDAK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAxOTAxMDQyOSAyMDI0MDEwMiArNDQ4MDgKQURERCAxMCBPNzk0NjYwoCAyMDAwMDUyOCArMDAwMDIKVkFMRCAxMCArcCCgT38rcCAxOTA0MDMzMCAtMDAwMDAKV0lORCAwMCAyMDIzMDEwMSAyMDIzMDEwMSAtMDAwMDAK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-264",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19000831 20011101 +00028\nADDD 20000210 99991109 -00006\nADDD 19040702 19010430 +00021\nVALD 20271226 20230702 +00001\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19000831 19000928 +00028\nADDD 00 20000210 20000204 -00006\nADDD 00 19040702 19040723 +00021\nVALD 00 20271226 20230702 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "generated-265",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDI0MDUyNyAxOTA0MDMyOCArMDAwMjgKV0lORCAxOTAxMDgyOSAxOTA0MDEyNyA/Kz8xTzMKRFVFRCAxODk5MTMxNSCgeE8xLUE5eCAtMDAwMDcKV0lORCAwMDAwMTAxMSAyMDAwMDcyNyAyPz9BQTUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDI0MDUyNyAxOTA0MDMyOCAtNDM4OTAKV0lORCAwMCAxOTAxMDgyOSAyMDAxMDgyOSArOz8xPzMKRFVFRCAxMCAxODk5MTMxNSCgeE8xLUE5eCAtMDAwMDcKV0lORCAwMCAwMDAwMTAxMSAyMDAwMTAxMSArPz8xMTUK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-266",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20230711 99991331 +00003\nDUED 21000806 19040402 o73o?8\nVALD 20960830 04p2p849    650\nDUED 19071130 20960828 -  172\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 11 20230711 99991331 +00003\nDUED 10 21000806 19040402 +73??8\nVALD 00 20960830 04p2p849 +00650\nDUED 00 19071130 19070611 -00172\n"
+      }
+    }
+  },
+  {
+    "name": "generated-267",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDI0MDEwMSAyMDI0MTEwMSBBbzUzLUEKVkFMRCCgoEExcDF4OSB4NjA4fzRwOSAwICA4MDkKRElGRiAyMDAxMTIyOCAxOTAxMDgzMCAgICAzMTQKQURERCAyMDI0MDMyNyAyMTAwMDgyOCBPOCA3LTEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAwMCAyMDI0MDEwMSAyMDI0MDEwMSArPzUzPTEKVkFMRCAxMCCgoEExcDF4OSB4NjA4fzRwOSArMDA4MDkKRElGRiAwMCAyMDAxMTIyOCAxOTAxMDgzMCAtMzY2NDUKQURERCAwMCAyMDI0MDMyNyAyMjQ1MDcxOCArODA3PTEK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-268",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiBPOE//eDI3OSAyMDAxMDMwMSA1IP81MzIKQURERCAyMDY0MDIzMSArNk8zOX8roCBBMDQ4QTQKQURERCAyMDk2MDIzMCAyMDAwMDYyOSAg/z9vNTIKQURERCAxOTAwMDMxNyA5OTk5MDQyMyArNjQ4NDUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMCBPOE//eDI3OSAyMDAxMDMwMSArMD81MzIKQURERCAxMCAyMDY0MDIzMSArNk8zOX8roCArMDQ4MTQKQURERCAxMCAyMDk2MDIzMCAyMDAwMDYyOSArPz8/NTIKQURERCAwMCAxOTAwMDMxNyAyMDc3MDkyOSArNjQ4NDUK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-269",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAwMDAwMTAwOCAyMDAxMDUyOCArMDAwMTQKV0lORCAxOTAxMDUzMCAxOTA0MDUwMiAtMDAwMjEKRFVFRCAyMDI3MDEwMSCgKzP/oHg4MyArICA3MzEKV0lORCCg/3AweDk1fyAyMDk5MTIwMSB4ICA4NDcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RFVFRCAxMCAwMDAwMTAwOCAyMDAxMDUyOCArMDAwMTQKV0lORCAwMCAxOTAxMDUzMCAyMDAxMDUzMCAtMDAwMjEKRFVFRCAwMCAyMDI3MDEwMSAyMDI5MDEwMiArMDA3MzEKV0lORCAxMCCg/3AweDk1fyAyMDk5MTIwMSArMDA4NDcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-270",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 19010630 19990222 +00257\nWIND 20850830 20240329 +00365\nDIFF 20231131 20240327 -00365\nWIND 18990822 20240631 +00028\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19010630 20010630 +00257\nWIND 00 20850830 19850830 +00365\nDIFF 10 20231131 20240327 -00365\nWIND 00 18990822 19990822 +00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-271",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTAxMDEzMCAyMDAxMDQzMCAgICAzNTMKRFVFRCA4NTk0f3igICAxOTA0MDQwMiAzNTg5NTQKRElGRiAxOTAwMDkwMiAyMDAxMDMzMCArMDAyOTAKRFVFRCAyMDAxMTIyOCAxOTA0MTAyOCA5bzZvODMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAxOTAxMDEzMCAyMDAxMDQzMCArMzY2MTUKRFVFRCAxMCA4NTk0f3igICAxOTA0MDQwMiArNTg5NTQKRElGRiAwMCAxOTAwMDkwMiAyMDAxMDMzMCArMzY3MzQKRFVFRCAwMCAyMDAxMTIyOCAyNDMzMDYwOSArPzY/ODMK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-272",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 19260931 19001127 -00021\nADDD 20960629 20000811    689\nDIFF 20241030 4O01+364 +00006\nDUED 20011229 20230629 +00001\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 10 19260931 19001127 -00021\nADDD 00 20960629 20980519 +00689\nDIFF 11 20241030 4O01+364 +00006\nDUED 00 20011229 20011231 +00001\n"
+      }
+    }
+  },
+  {
+    "name": "generated-273",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 19040511 19040927 52 A2O\nDUED 8Ox 2O40 19040630 -00366\nDUED 19040428 19000127 -17? 5\nDIFF 19040727 20990231 +00000\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19040511 20040511 +2012?\nDUED 10 8Ox 2O40 19040630 -00366\nDUED 00 19040428 18530829 -17?05\nDIFF 11 19040727 20990231 +00000\n"
+      }
+    }
+  },
+  {
+    "name": "generated-274",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTAwMDMzMCAyMTAwMDgyNiD/NzA0NC0KRFVFRCAyMDI0MDUwMSAxOTA0MDUwMSAtMDAzNjUKVkFMRCAxOTA0MDQyNyAxOTAxMDcwMiAtMDAwMDIKQURERCAyMDI0MTIyOSAyMDk5MDYwMiAwICA1NjkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 11 19000330 21000826 +7044=\nDUED 00 20240501 20230502 -00365\nVALD 00 19040427 19010702 -00002\nADDD 00 20241229 20260721 +00569\n"
+      }
+    }
+  },
+  {
+    "name": "generated-275",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20011117 19000331 -38970\nDUED 20960931 20990828 +00001\nVALD 21000616 19040902 -00001\nDUED 19001228 19001030 3575O?\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20011117 18950308 -38970\nDUED 10 20960931 20990828 +00001\nVALD 10 21000616 19040902 -00001\nDUED 00 19001228 20581114 +575??\n"
+      }
+    }
+  },
+  {
+    "name": "generated-276",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDk2MDgzMSAyMDI1MDEwMSAtMDAwMDYKRFVFRCAyMDI0MDQyNyA5OTk5MTMyNSAtMDAwMDEKV0lORCAgcCsrIDI4NSAxOTAwMDMyNyAg/282NTUKQURERCA4ODQ2OTExNiAyMDI0MTIyOSArMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20960831 20960825 -00006\nDUED 00 20240427 20240426 -00001\nWIND 10  p++ 285 19000327 +??655\nADDD 10 88469116 20241229 +00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-277",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAyMDI0MDIyOSAxOTA0MDIwMyAtMDAwMTQKVkFMRCAyMDAwMTEyOSAyMDAwMDMwMiArMTM2MzkKRFVFRCAxODk5MDUyMiAyMDk2MDgxMCA/bysgIEEKRFVFRCCg/zcrNDk0NCAxOTA0MTEwMSB4ICAgMzgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAyMDI0MDIyOSAxOTA0MDIwMyAtNDM4NTYKVkFMRCAwMCAyMDAwMTEyOSAyMDAwMDMwMiArMTM2MzkKRFVFRCAxMCAxODk5MDUyMiAyMDk2MDgxMCArPzswMDEKRFVFRCAxMCCg/zcrNDk0NCAxOTA0MTEwMSArMDAwMzgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-278",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20240327 20961009 0   84\nVALD 20240729 20991228 +00021\nDIFF 19990429 19040729 +  174\nVALD 20250101 20961027 +00028\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20240327 20961009 +26494\nVALD 00 20240729 20991228 +00021\nDIFF 00 19990429 19040729 -34607\nVALD 00 20250101 20961027 +00028\n"
+      }
+    }
+  },
+  {
+    "name": "generated-279",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20990227 18990619 -00000\nDIFF 20240729 19000802 +21401\nDIFF 20251226 20141202 +34536\nVALD 19920502 20961027 -00001\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 11 20990227 18990619 -00000\nDIFF 00 20240729 19000802 -45287\nDIFF 00 20251226 20141202 -04042\nVALD 00 19920502 20961027 -00001\n"
+      }
+    }
+  },
+  {
+    "name": "generated-280",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20230428 99990327 -00007\nADDD 99990906 20990327 -99999\nWIND 19000104 18990131 -00000\nDUED 20230501 20260229 +00014\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20230428 20230428 -00007\nADDD 10 99990906 20990327 -99999\nWIND 00 19000104 20000104 -00000\nDUED 00 20230501 20230515 +00014\n"
+      }
+    }
+  },
+  {
+    "name": "generated-281",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "VALD 42098 x 20260101 -00028\nVALD 19011031 20231231 +00000\nADDD 20960229 20010129 +00003\nDIFF 20990701 20990131 -  106\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 10 42098 x 20260101 -00028\nVALD 00 19011031 20231231 +00000\nADDD 00 20960229 20960303 +00003\nDIFF 00 20990701 20990131 -00151\n"
+      }
+    }
+  },
+  {
+    "name": "generated-282",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20000601 20991029 -00028\nADDD 20990428 00000419 +00001\nDUED 20960702 32+7944- 8 264 \nDUED 20990927 20010427 +00003\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20000601 20991029 +36309\nADDD 00 20990428 20990429 +00001\nDUED 00 20960702 21030925 +02640\nDUED 00 20990927 20990930 +00003\n"
+      }
+    }
+  },
+  {
+    "name": "generated-283",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 20231129 19990801 +99999\nWIND 19011120 20000727 83 8A1\nADDD 20240127 p1+3868p +00021\nDIFF 19990128 19990427 +00014\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20231129 22970912 +99999\nWIND 00 19011120 20011120 +30811\nADDD 00 20240127 20240217 +00021\nDIFF 00 19990128 19990427 +00089\n"
+      }
+    }
+  },
+  {
+    "name": "generated-284",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 20000530 20010928 -00187\nWIND 20960230 21000204 +00021\nADDD 20000329 19041001 +00002\nDUED 19991031 20010629 +00007\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 20000530 20000530 -00187\nWIND 10 20960230 21000204 +00021\nADDD 00 20000329 20000331 +00002\nDUED 00 19991031 19991108 +00007\n"
+      }
+    }
+  },
+  {
+    "name": "generated-285",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RFVFRCAyMDI3MTIyNCAyMDk2MTAyOCArMDAwMDMKV0lORCAxOTA0MDMzMSA5OTk5MTExMyArMDAwMjEKRFVFRCAyMDk2MDkzMCAyMDk5MDMyOSAwICA2NjkKRFVFRCAyMDI0MDIwMSBBOTV/oDkt/yArICAgNjUK"
+      }
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20271224 20271227 +00003\nWIND 00 19040331 20040331 +00021\nDUED 00 20960930 20980731 +00669\nDUED 00 20240201 20240408 +00065\n"
+      }
+    }
+  },
+  {
+    "name": "generated-286",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxQf8tT39BKyAyMDI1MTIzMSAtMDAzNjUKRFVFRCAyMTAwMTAxNSAyMDI0MDYzMCArODEyMzQKVkFMRCAxOTAxMDMyOCAyMDI2MTIyNiAwICA5NjQKRElGRiAyMDAxMTIwMSAyMDk2MDgwMiBPOTlvbzIK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAxMCAxQf8tT39BKyAyMDI1MTIzMSAtMDAzNjUKRFVFRCAxMCAyMTAwMTAxNSAyMDI0MDYzMCArODEyMzQKVkFMRCAwMCAxOTAxMDMyOCAyMDI2MTIyNiArMDA5NjQKRElGRiAwMCAyMDAxMTIwMSAyMDk2MDgwMiArMzQ1NzgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-287",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTAxMDcyOCAyMDk5MTAzMSAtICA2MjUKV0lORCAyMDI1MTIyNiAxOTk5MDIyOSArMDAwMDMKQURERCA5OTk5MDMxOSAwMDAwMDIxNiArMjY2MjEKRFVFRCAyMDk5MDYyNyAxfzU1//81ICAtICA3OTUK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 19010728 20991031 +72414\nWIND 00 20251226 20251226 +00003\nADDD 10 99990319 00000216 +26621\nDUED 00 20990627 20970423 -00795\n"
+      }
+    }
+  },
+  {
+    "name": "generated-288",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCB/OTZPNTP/cCAxOTk5MDQyOCArMDAwMDcKV0lORCAxOTA0MTIyNyAxOTA0MDcyNyAgICAxODcKRFVFRCAyMDIzMTEyOSA3NjcwLTh/MSArMDAwMDEKVkFMRCAxOTAxMTIyOSB4LTU0MCsrMSBvOTdBNysK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAxMCB/OTZPNTP/cCAxOTk5MDQyOCArMDAwMDcKV0lORCAwMCAxOTA0MTIyNyAyMDA0MTIyNyArMDAxODcKRFVFRCAwMCAyMDIzMTEyOSAyMDIzMTEzMCArMDAwMDEKVkFMRCAwMCAxOTAxMTIyOSB4LTU0MCsrMSArOTcxNzsK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-289",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "QURERCAyMDI0MDIyOSB4M6D/MDEgeCAtMDAwMDcKRFVFRCAxOTA0MTAyMyAyMDAxMDUwMiAtMDAwMDIKV0lORCAyMDAxMTEzMSAyMDk2MTIwMSAtICA2MzgKRFVFRCAyMDk5MDgwNiAyMDAxMDQyNyA3NG8rKzYK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 20240229 20240222 -00007\nDUED 00 19041023 19041021 -00002\nWIND 10 20011131 20961201 -00638\nDUED 00 20990806 22530706 +4?;;6\n"
+      }
+    }
+  },
+  {
+    "name": "generated-290",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "VkFMRCAxOTk5MTIzMCAyMDk2MDMwMSAgICAyMzIKQURERCAyMDIzMDMwMSAyMDQ0MDQyOSArMDAwMTQKRElGRiAyMDI0MDYyNyAyMTAwMTMzMCA3QUE4M/8KRFVFRCAyMDAwMTEyNyAyMDk5MDEyOSAtICA1MTEK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "VALD 00 19991230 20960301 +00232\nADDD 00 20230301 20230315 +00014\nDIFF 11 20240627 21001330 +1183?\nDUED 00 20001127 19990705 -00511\n"
+      }
+    }
+  },
+  {
+    "name": "generated-291",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAzKzI5MkE4OSAyMDI3MDIyOCAtMDAwMDIKRElGRiBwN3B/oHggoCAyMDk2MDYzMCA3Nf84NDIKV0lORCAyMDk2MTAyOSAgLTlPoP8r/yAwICA4ODQKQURERCAyMDI1MTIyNSAxOTAwMDMyMCAtMDAwMDMK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAxMCAzKzI5MkE4OSAyMDI3MDIyOCAtMDAwMDIKRElGRiAxMCBwN3B/oHggoCAyMDk2MDYzMCArNT84NDIKV0lORCAwMCAyMDk2MTAyOSAxOTk2MTAyOSArMDA4ODQKQURERCAwMCAyMDI1MTIyNSAyMDI1MTIyMiAtMDAwMDMK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-292",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDIzMDkzMSAyMDk2MDUzMSA0MzIyMkEKRElGRiAxOTQ4MDgyNyAxOTAwMDkyNyAtMDAwMjgKV0lORCAxOTAwMDEyOCAyMTAwMDIyOSB4ICAxNzIKV0lORCAxOTAxMDYyOSAtTzegM3AxTyAwICA1NzkK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 10 20230931 20960531 +32221\nDIFF 00 19480827 19000927 -17501\nWIND 00 19000128 20000128 +00172\nWIND 00 19010629 20010629 +00579\n"
+      }
+    }
+  },
+  {
+    "name": "generated-293",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 19000531 20251231 -00003\nDUED 20241031 19990201 +  219\nADDD 20000429 20010831 -00002\nVALD 20000528 20230428 x   43\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 19000531 19000528 -00003\nDUED 00 20241031 20250609 +00219\nADDD 00 20000429 20000427 -00002\nVALD 00 20000528 20230428 +00043\n"
+      }
+    }
+  },
+  {
+    "name": "generated-294",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "V0lORCAyMDk5MDIzMSAwMDAwMTIzMiArMDAwMTQKVkFMRCAyMTAwMDkyNCB4oEEgNf83LSAzMDBBOS0KVkFMRCAyMDAxMDYyOSAxOTk5MDMwMSAtMDAwMDMKQURERCAyMDk2MDcyNyAyMDIzMDgyOCArNjg0NTcK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "V0lORCAxMCAyMDk5MDIzMSAwMDAwMTIzMiArMDAwMTQKVkFMRCAxMCAyMTAwMDkyNCB4oEEgNf83LSArMDAxOT0KVkFMRCAwMCAyMDAxMDYyOSAxOTk5MDMwMSAtMDAwMDMKQURERCAwMCAyMDk2MDcyNyAyMjg0MDEwMSArNjg0NTcK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-295",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "WIND 19000330 19010331 -00000\nADDD 20271226 20961125    171\nVALD 21000724 20271226 -53649\nVALD 19010930 19000328 -00365\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "WIND 00 19000330 20000330 -00000\nADDD 00 20271226 20280614 +00171\nVALD 10 21000724 20271226 -53649\nVALD 00 19010930 19000328 -00365\n"
+      }
+    }
+  },
+  {
+    "name": "generated-296",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 20240330 19010727 -26O?9\nWIND 20250228 18990714 +75224\nVALD 20690329 20230101 +00028\nADDD 20241231 20001229 +00002\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 20240330 19010727 -44807\nWIND 00 20250228 20250228 +75224\nVALD 00 20690329 20230101 +00028\nADDD 00 20241231 20250102 +00002\n"
+      }
+    }
+  },
+  {
+    "name": "generated-297",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED 20000202 20001202 +  823\nWIND 20990131 99990414 -00006\nADDD 20261231 20000501 -00003\nADDD 20230627 21000228 x  611\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 00 20000202 20020506 +00823\nWIND 00 20990131 19990131 -00006\nADDD 00 20261231 20261228 -00003\nADDD 00 20230627 20250227 +00611\n"
+      }
+    }
+  },
+  {
+    "name": "generated-298",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "ADDD 19041227 20261231 +00107\nADDD 20960831 20990413 +00007\nDUED 20990127 19660401 +  688\nWIND 19010801 20261224 -  147\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "ADDD 00 19041227 19050413 +00107\nADDD 00 20960831 20960907 +00007\nDUED 00 20990127 21001216 +00688\nWIND 00 19010801 20010801 -00147\n"
+      }
+    }
+  },
+  {
+    "name": "generated-299",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": {
+        "base64": "RElGRiAxOTk5MDQxMCAyMDk2MTEyMCArMDAwMDIKQURERCAxOTk5MDIyNyAyMDk2MTAxOCArMDAzNzEKV0lORCAyMDgyMDUwMSA5NCA4LS0rNSArMDAyODcKQURERCAxOKA0cDd4LSAwMDAwMTAwMyArMDAwMjgK"
+      }
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": {
+          "base64": "RElGRiAwMCAxOTk5MDQxMCAyMDk2MTEyMCArMzU2NTQKQURERCAwMCAxOTk5MDIyNyAyMDAwMDMwNCArMDAzNzEKV0lORCAwMCAyMDgyMDUwMSAxOTgyMDUwMSArMDAyODcKQURERCAxMCAxOKA0cDd4LSAwMDAwMTAwMyArMDAwMjgK"
+        }
+      }
+    }
+  },
+  {
+    "name": "generated-300",
+    "why": "Random dates and days, many at a limit, some not valid",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DUED x10pp-77 20010229    619\nDUED 20010828 20011028 -00080\nVALD 19000804 21000103 -00365\nWIND 19000131 20001201 -61789\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "",
+      "files": {
+        "DATERES": "DUED 10 x10pp-77 20010229 +00619\nDUED 00 20010828 20010611 -00080\nVALD 00 19000804 21000103 -00365\nWIND 00 19000131 20000131 -61789\n"
+      }
+    }
+  }
+]

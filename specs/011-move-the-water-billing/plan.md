@@ -13,7 +13,7 @@ can replace the old programs without changing a script.
 | --- | --- | --- |
 | Language | Rust 1.101.0, edition 2024, pinned in `water-billing/rust-toolchain.toml` | The issue names Rust. This is the current stable release |
 | Libraries | Only the standard library | See *Dependencies* |
-| Platform | 64-bit Linux, as before | The old programs run on Ubuntu |
+| Platform | Linux on x86-64 or ARM64 | The old programs run on Ubuntu. The numbers for `fcntl` differ on other processors, so the build refuses those |
 | Storage, hosting | The same files, the same batch runs | Nothing changes for operation |
 | Tests | `cargo test`, in `water-billing/tests/` | The test framework that comes with Rust |
 | Linter, formatter | `cargo clippy` with warnings as errors, `cargo fmt` | The standard tools |
@@ -27,7 +27,7 @@ water-billing/
   Cargo.toml, Cargo.lock, rust-toolchain.toml, README.md
   src/lib.rs             what the three programs share at start and end
   src/files.rs           opens, reads and writes files, and knows the file statuses
-  src/locks.rs           locks files in the same way as the old programs
+  src/system.rs          locks, closed pipes and errors at the end, as the old programs and operators need them
   src/fields.rs          numbers as they are stored in the files
   src/dates.rs           LWDATE
   src/date_utility.rs    LWDATX
@@ -53,7 +53,7 @@ water-billing/
 | `88` levels, codes | `enum` and `match`, or constants | |
 | `PERFORM`, working storage | Functions with parameters and results | No global state |
 | `CALL` | A function call | |
-| `FILE STATUS` and `STOP RUN` in the middle of a run | `Result<_, Stop>` and `?`. `Stop` has the message and the return code | One place ends the program |
+| `FILE STATUS` and `STOP RUN` in the middle of a run | `Result<_, Stop>` and `?`. `Stop` has the return code | One place ends the program |
 | Return code | `ExitCode` from `main` | |
 
 **Errors.** A function that can end the run returns `Result`. A rejected record or a bill
@@ -68,14 +68,27 @@ damaged numbers, too.
 **Locks (FR-005).** The old programs lock their files with `fcntl`, and so do the new ones. Rust's
 own `File::try_lock` takes another kind of lock, which the old programs and scripts with
 `fcntl` locks wouldn't notice. The standard library has no function for `fcntl`, so
-`locks.rs` declares it. That is the only `unsafe` code. `Cargo.toml` denies it everywhere else.
+`system.rs` declares it.
+
+**Closed pipes (FR-007).** Rust's runtime makes every program ignore the signal `SIGPIPE` before
+`main` starts. The old programs keep the reaction that they were started with, and normally end by
+the signal. So `system.rs` remembers that reaction before the runtime starts, and each program
+restores it with `signal`. Rust has an option for this only in nightly versions.
+
+**Errors at the end (FR-008).** A `File` that is dropped ignores an error of `close`, and the
+standard library has no function that returns it. So `system.rs` also calls `close` itself. These
+calls of `fcntl`, `signal` and `close` are the only `unsafe` code. `Cargo.toml` denies it
+everywhere else.
+
+**Messages (FR-009).** `Stop::because` prints the message at once, while the files are still open.
+What is left of their text is written when they are dropped, after that.
 
 ## Dependencies
 
 The old code needs only GnuCOBOL's runtime. What the app uses from it has an equivalent in
 Rust's standard library or is small: packed decimals, edited pictures, and text files with a
-fixed record length. The one exception is `fcntl`, a function of the C library that every Rust
-program on Linux is linked with anyway. So nothing is added.
+fixed record length. The exceptions are `fcntl`, `signal` and `close`, functions of the C library
+that every Rust program on Linux is linked with anyway. So nothing is added.
 
 ## Modules
 
@@ -106,7 +119,7 @@ when a file has a `FILE STATUS`. All files here have one. Every other condition 
 | `f64` for amounts | It can't represent cents exactly |
 | `BigDecimal`-like types for intermediate results | The largest product has 20 digits and is calculated in `i128` |
 | `File::try_lock` for the locks | It takes another kind of lock than the old programs, so they and scripts with `fcntl` locks wouldn't notice it |
-| The crate `libc` or `rustix` for `fcntl` | A dependency for one function with one structure |
+| The crate `libc` or `rustix` for `fcntl`, `signal` and `close` | A dependency for three functions and one structure |
 | `clap`, `anyhow`, `csv` | There are no arguments, one kind of error, and no CSV |
 | Five or more modules, with a COBOL driver for LWEDIT, LWTARF and LWCALC | Each driver would be new COBOL code between the old code and the results. All three can be reached through `lwbill` |
 | `lcov` for the old code | It reads the same gcov data, but knows only the C lines |

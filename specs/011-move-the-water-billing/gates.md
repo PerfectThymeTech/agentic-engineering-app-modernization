@@ -4,7 +4,7 @@ modernization: 011-move-the-water-billing
 issue: 11
 awaiting: agent
 understand: done
-step: understand
+step: dates
 step_state: done
 updated: 2027-01-01
 ---
@@ -47,3 +47,11 @@ anywhere else.
 - 2027-01-01 — corrected the description after the review: locks, limits of counters, days of DIFF and DUED, tariff dates, and six references to lines
 - 2027-01-01 — narrowed the undefined sums to the exact condition after the second review (spec.md, Where the old result is undefined)
 - 2027-01-01 — finished understand: the old code is described, 7 questions are answered, 11 cases from the old tests are recorded, and the review passed
+- 2027-01-01 — ported the date utility: 353 cases give the same results as the old program, and 1 differs on purpose (question 3)
+- 2027-01-01 — fixed after the review of fcf38ed: lines are read with a limit, pipes and terminals behave as before, and the exact rule for which files are locked
+- 2027-01-01 — agent decision: a lock lasts until the last block is written, not until just before — another process can only get status 61 an instant longer, and never a mixed file
+- 2027-01-01 — asked 2 questions in round 3, from the review of 530f2da: other errors at the end of a file, and situations in which the old programs mix up data
+- 2027-01-01 — applied the answers Q8: A, Q9: A and the standing decision — https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421
+- 2027-01-01 — fixed after the review of 530f2da: a message comes before the rest of the files, and a program keeps the caller's reaction to a closed pipe
+- 2027-01-01 — fixed after the review of 89cb1b3: errors that only closing a file reports, the test of the lock, and more combinations of closed streams
+- 2027-01-01 — finished dates: the date utility gives the same results as the old program in 361 cases and differs on purpose in 1, all new code is tested, and the review passed
