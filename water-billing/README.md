@@ -6,6 +6,7 @@ messages and return codes.
 
 | Program | What it does | Reads | Writes |
 | --- | --- | --- | --- |
+| `lwsumm` | Prints the bills of a run with totals for each class | BILLS | REPORT |
 | `lwdatx` | Answers questions about dates | DATEREQ | DATERES |
 
 What each program does, requirement by requirement, is in
@@ -51,9 +52,11 @@ COBOL programs, case by case ([how](../docs/modernization.md)).
 
 | File | Content |
 | --- | --- |
+| `src/summary.rs` | The program `lwsumm` |
 | `src/date_utility.rs` | The program `lwdatx` |
 | `src/dates.rs` | Calendar, working days and holidays |
 | `src/fields.rs` | Numbers as they are stored in the files |
+| `src/picture.rs` | Numbers as they are printed |
 | `src/files.rs` | Text files, file statuses and locks |
 | `src/system.rs` | Three functions of Linux that Rust's standard library doesn't offer |
 | `src/bin/` | One small `main` for each program |

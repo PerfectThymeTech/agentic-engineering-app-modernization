@@ -30,7 +30,7 @@
         "water-billing/src/bin/lwsumm.rs"
       ],
       "depends_on": ["dates"],
-      "status": "pending"
+      "status": "done"
     },
     {
       "name": "billing",

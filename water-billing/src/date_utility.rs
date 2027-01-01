@@ -78,7 +78,10 @@ pub fn run() -> Result<u8, Stop> {
     };
     let mut requests = TextReader::open("DATEREQ").map_err(stop)?;
     let mut results = TextWriter::create("DATERES").map_err(stop)?;
-    answer_all(&mut requests, &mut results).map_err(stop)
+    let code = answer_all(&mut requests, &mut results).map_err(stop)?;
+    drop(requests); // Others can use them while the last answers are written.
+    results.close().map_err(stop)?;
+    Ok(code)
 }
 
 fn answer_all(requests: &mut TextReader<29>, results: &mut TextWriter) -> Result<u8, FileError> {
@@ -94,6 +97,5 @@ fn answer_all(requests: &mut TextReader<29>, results: &mut TextWriter) -> Result
         };
         results.write(&request.line(status))?;
     }
-    results.close()?;
     Ok(code)
 }

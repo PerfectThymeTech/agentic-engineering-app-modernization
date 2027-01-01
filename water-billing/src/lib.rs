@@ -6,6 +6,8 @@ pub mod date_utility;
 pub mod dates;
 pub mod fields;
 pub mod files;
+pub mod picture;
+pub mod summary;
 #[allow(unsafe_code)] // Rust has no safe functions for what this module does.
 pub mod system;
 
