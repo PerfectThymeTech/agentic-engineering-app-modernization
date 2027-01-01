@@ -588,6 +588,12 @@ class RecordedNoticesTest(unittest.TestCase):
         self.pushed = "2026-12-26T03:43:18Z"
         self.assertEqual(self.gates("sdd:approval|1|3")[1], ["POST"])
 
+    def test_the_answer_to_a_local_sessions_question_starts_no_cloud_session(self):
+        for branch, example in (("copilot/x", "`@copilot Q1: B"), ("modernization-011/tax", "`Q1: B")):
+            self.setUp()
+            self.pr["head"]["ref"] = branch
+            self.assertIn(f"for example {example}", self.gates("modernize:translate|1", phase="modernize:translate")[0][0])
+
     def test_an_answer_updates_the_notice_without_a_new_one(self):
         self.gates("sdd:clarify|1")
         self.comment("alice", "@copilot approve", "2026-12-26T03:31:57Z")
