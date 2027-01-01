@@ -366,9 +366,9 @@ request comment started you, read it first: it usually answers questions
   wrong. Expected results come only from running it (`modernize.py record`). Never
   write or edit them, and never change the old code.
 - **Ask only about real gaps,** all together in one round: the old code contradicts
-  its tests or a written rule that affects results, behavior can't be tested, the old
-  code can't run here, a dependency has no equivalent, or the new code would behave
-  differently or keep a security or privacy problem. Recommend what the old code does
+  its tests or a written rule that affects results, behavior can't be tested or
+  measured, the old code can't run here, a dependency has no equivalent, or the new code
+  would behave differently or keep a security or privacy problem. Recommend what the old code does
   today unless that does harm. Settle everything else yourself and log it. Never
   answer one of these questions for a person.
 - **Never weaken the check to pass it.** Every gap that it lets through needs a link to

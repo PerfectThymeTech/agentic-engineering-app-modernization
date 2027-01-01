@@ -399,10 +399,39 @@ class GateTest(WithHub):
         self.assertTrue(self.judge()[0], "a question doesn't hold back the other modules")
         self.git("update-ref", f"refs/remotes/origin/{BRANCH}", "HEAD")
         self.gates("log", "again")
-        self.refuses("The module `tax` waited for an answer before this step, and it still does")
+        self.refuses("This step changed nothing in the plan: the module `tax` was already `blocked`")
         self.plan([module("tax"), module("print")])
         self.assertTrue(self.judge()[0])
         self.assertIn("step_state: done", ledger)
+        # Every module is ported now. A review of the whole may still find something to repair.
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", "HEAD")
+        self.write("app/tax.java", "repaired")
+        self.gates("log", "rounding repaired")
+        self.assertTrue(self.judge()[0])
+
+    def test_a_step_that_ports_nothing_cannot_merge(self):
+        # Otherwise the same module would start again after each merge, forever.
+        self.git("checkout", "-q", "-f", "-b", "copilot/print", f"origin/{BRANCH}")
+        for name, status, more, text in (
+                ("tax", "pending", {}, "names no module that is"), ("understand", "pending", {}, "This step changed nothing in the plan"),
+                ("tax", "done", {}, ""), ("tax", "blocked", {"question": "Which rate?"}, "")):
+            with self.subTest(name=name, status=status):
+                self.plan([module("tax", status, **more), module("print", "pending")])
+                self.gates("log", "worked on it")
+                self.gates("set", f"step={name}", "step_state=done")
+                if text:
+                    self.refuses(text, head="copilot/print")
+                else:
+                    self.assertTrue(self.judge(head="copilot/print")[0])
+        self.plan([module("tax"), module("print", "pending")])
+        self.gates("set", "step=tax", "step_state=done")
+        self.commit(BRANCH)
+        # The next session says that it did something, but it names the finished module.
+        self.gates("log", "more work")
+        self.refuses("This step changed nothing in the plan: the module `tax` was already `done`", head="copilot/print")
+        self.plan([module("tax", "pending"), module("print")])
+        self.gates("set", "step=print")
+        self.refuses("The module `tax` was done before this step", head="copilot/print")
 
     def test_a_step_never_merges_with_changes_that_no_review_saw(self):
         reviewed = self.commit()
@@ -436,7 +465,9 @@ class GateTest(WithHub):
             self.assertEqual(modernization.judged(REPO, pr, run), [])
             self.plan([module("tax", "pending"), module("print", "pending")])
             pr["head"]["sha"] = self.commit()
-            self.assertIn("step `tax` names no module that is `done` or `blocked`", modernization.judged(REPO, pr, run)[0])
+            found = modernization.judged(REPO, pr, run)
+            self.assertIn("the module `tax` was already `pending`", found[0])
+            self.assertIn("step `tax` names no module that is `done` or `blocked`", found[1])
         self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
 
     def test_the_status_block_shows_the_modules(self):
@@ -470,6 +501,11 @@ class GateTest(WithHub):
         self.assertTrue(self.judge()[0])
         self.write(f"{DIRECTORY}/questions.md", "---\nstatus: open\n---\n## Q1: Rate\n")
         self.refuses("questions.md still has open questions")
+        # The ledger says that the agent is next, but the question decides whether a person hears about it.
+        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.root.parent / "out.txt")}):
+            self.judge(IS_DRAFT="true")
+        said = Path(self.root.parent / "out.txt").read_text(encoding="utf-8")
+        self.assertIn("needs_input=true\nawaiting_human=true\n", said)
 
 
 class MergeTest(WithHub):
@@ -594,6 +630,14 @@ class MergeTest(WithHub):
             self.ledger("c" * 40, "tax ported", **data)
             self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = questions
             self.assertIn(reason, self.run_command("advance", "--number", "7")[1])
+        # SDD gates sets the label together with its notice. Without it, nobody knows about the question.
+        for labels, changed, count in (([{"name": "sdd:needs-input"}], "2026-12-10T10:00:00Z", 0), ([], None, 0),
+                                       ([], "2026-12-10T10:00:00Z", 1)):
+            self.hub.pull(draft=True, labels=labels, updated_at=changed or datetime.now(timezone.utc).isoformat())
+            self.run_command("watch")
+            self.assertEqual(len(self.hub.said()), count, (labels, changed))
+        self.assertIn("a question is open, but nobody was told", self.hub.said()[0]["body"])
+        self.hub.writes.clear()
         self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = ""
         self.ledger("c" * 40, "tax ported", step_state="done", awaiting="human")
         with patch.object(auto_continue, "check_pr", return_value=("relay", "on")) as go:

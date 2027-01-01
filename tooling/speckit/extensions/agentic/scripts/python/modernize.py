@@ -17,16 +17,20 @@ can't claim something that the old code doesn't do. The new code builds, passes 
 module that `modules.json` calls `done`. Each side works in its own temporary copy without the other side, so neither
 can answer for the other, and the checkout stays as it is.
 
-Two measurements look for gaps. The coverage of the **old** code by the cases shows behavior that nobody compares.
-The coverage of the **new** code by its tests must be 100% of the lines and branches.
+Two measurements look for gaps. The coverage of the **old** code by the cases shows behavior that nobody compares. For
+finished modules, only the cases count that the new code ran, too. The coverage of the **new** code by its tests must
+be 100% of the lines and branches.
+
+What runs has to be what is in the repository: `check` and `record` fail if a command changes the old code, the
+measured new code or a driver.
 
 `check` fails when something can't be verified: a case without a result, old code of a finished module that no case
 reaches, a file that the coverage report leaves out, or a report without branch data. Only an `[[exception]]` with a
 link to a person's decision lets such a gap pass. Whatever `check` skips or can't judge is in the summary.
 
 `[source]` may be missing only after the migration, when the default branch (`--main`) already has the same
-modernization because a person merged it. The cases are then regression tests of the new code, and `record` stores what
-the new code does.
+modernization because a person merged it. The cases are then regression tests of the new code, `record` stores what the
+new code does, and `modules.json` no longer binds anybody.
 """
 
 from __future__ import annotations
@@ -60,12 +64,13 @@ DEFAULT_TIMEOUT = 60
 DIFF_LINES = 20
 SHOWN_PROBLEMS = 40  # GitHub drops a job summary of more than 1 MiB.
 UNCOUNTED = 10  # lines in a row
+LISTED = 20  # names in one sentence
 
 COMMANDS = {"setup", "build", "test"}
 KEYS = {
     "": {"spec", "source", "target", "normalize", "exception", "timeout_seconds"},
     "source": COMMANDS | {"path", "language", "run", "coverage"},
-    "source.coverage": {"before", "run", "env", "after", "report", "format", "without_code", "not_measured"},
+    "source.coverage": {"before", "run", "env", "after", "report", "format", "without_code"},
     "target": COMMANDS | {"path", "language", "lint", "run", "coverage"},
     "target.coverage": {"command", "report", "format", "files", "tests", "without_code"},
     "normalize": {"pattern", "replace", "reason"},
@@ -78,13 +83,16 @@ UNSET = {
     ("target", "build"): "No `[target] build`: the new code ran as it is.",
     ("target", "lint"): "No `[target] lint`: no linter checked the new code.",
 }
-# What each exception lets pass. `not-covered` names one line of code by its text, so it can't drift to another line.
+# What each exception lets pass. `not-covered` names one line by its text, so it can't drift to another line.
 RULES = {
     "old-code-not-run": "the old code can't run here, so its results weren't checked",
     "old-tests-fail": "the old tests fail on the old code",
+    "old-code-not-measured": "no tool measures which lines or branches of the old code the cases reach",
     "branches-not-measured": "no tool measures branches for this language",
     "not-covered": "a line or branch that no test can reach",
 }
+# In most languages, a condition has one of these. So a file without them needs no branch data.
+CONDITION = re.compile(r"\b(?:if|else|elsif|elif|case|switch|when|while|until|for|match|unless|evaluate)\b|\?|&&|\|\|", re.I)
 # Comments and attributes that hide code from a coverage tool.
 SUPPRESSIONS = re.compile(
     r"pragma:\s*no\s*(?:cover|branch)|(?:istanbul|c8|v8)\s+ignore|coverage\(off\)|no_coverage|ExcludeFromCodeCoverage|"
@@ -164,11 +172,8 @@ def side_problems(root: Path, config: dict, side: str) -> list[str]:
 
 def old_coverage_problems(root: Path, coverage: object) -> list[str]:
     if not isinstance(coverage, dict):
-        return ["`[source.coverage]` is missing: it shows the old code that no case reaches. If no tool can measure "
-                "it, set `not_measured` to the reason"]
-    if "not_measured" in coverage:
-        return [] if set(coverage) == {"not_measured"} and _said(coverage["not_measured"]) else [
-            "[source.coverage] `not_measured` must be the reason, without any other key"]
+        return ["`[source.coverage]` is missing: it shows the old code that no case reaches. If no tool can measure it, a "
+                "person has to accept that: add an `[[exception]]` with the rule `old-code-not-measured`"]
     problems = report_problems(root, coverage, "source.coverage")
     problems += [f"[source.coverage] `{key}` must be a list of commands" for key in ("before", "after")
                  if not _texts(coverage.get(key, []))]
@@ -212,7 +217,8 @@ def config_problems(root: Path, config: dict) -> list[str]:
         problems += new_coverage_problems(root, target.get("coverage"))
         if not target.get("test"):
             problems.append("[target] `test` is missing: the command that runs the tests of the new code")
-    if isinstance(source, dict) and not has_exception(config, "old-code-not-run"):
+    if isinstance(source, dict) and not has_exception(config, "old-code-not-run") and (
+            "coverage" in source or not has_exception(config, "old-code-not-measured")):
         problems += old_coverage_problems(root, source.get("coverage"))
     if isinstance(source, dict) and isinstance(target, dict) and _relative(source.get("path")) \
             and _relative(target.get("path")):
@@ -299,6 +305,39 @@ def known_files(root: Path) -> set[str]:
     return {name for name in listed(root) if (root / name).is_file()}
 
 
+def uncommitted(root: Path, folder: str) -> list[str]:
+    """The old code is what was committed. Otherwise, recorded results could come from a changed copy."""
+    status = subprocess.run(["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", folder],
+                            cwd=root, check=True, capture_output=True).stdout.decode("utf-8", "surrogateescape")
+    return [f"`{entry[3:]}` isn't what was committed. Nothing may change the old code, also no command of [source]"
+            for entry in status.split("\0") if entry]
+
+
+def rewritten(root: Path, copy: Path, files: Iterable[str]) -> list[str]:
+    """What runs has to be what is in the repository. `copy` is where the commands worked."""
+    return [f"the commands or cases change `{file}`, so what ran isn't what's in the repository. Let them write elsewhere"
+            for file in sorted(files) if not (copy / file).is_file() or (copy / file).read_bytes() != (root / file).read_bytes()]
+
+
+def drivers(known: set[str]) -> set[str]:
+    return {file for file in below(known, FOLDER) if not (file.startswith(f"{CASES}/") and file.endswith(".json"))}
+
+
+def sizes(root: Path, files: Iterable[str]) -> str:
+    """The files with their length, so that real code stands out."""
+    def size(file: str) -> str:
+        lines = len((root / file).read_bytes().splitlines())
+        return f"`{file}` ({lines} line{'' if lines == 1 else 's'})"
+
+    names = sorted(files)
+    return ", ".join(map(size, names[:LISTED])) + (f" and {len(names) - LISTED} more" if len(names) > LISTED else "")
+
+
+def patterns_of(root: Path, patterns: Iterable[str], known: set[str]) -> str:
+    counts = [(pattern, len(matching(root, [pattern], known))) for pattern in patterns]
+    return ", ".join(f"`{pattern}` ({count} file{'' if count == 1 else 's'})" for pattern, count in counts)
+
+
 def matching(root: Path, patterns: Iterable[str], known: set[str]) -> set[str]:
     return {name for pattern in patterns for path in root.glob(pattern)
             if (name := path.relative_to(root).as_posix()) in known}
@@ -381,26 +420,35 @@ def next_step(plan: dict) -> tuple[str, str]:
 
 
 def module_gaps(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str]) -> list[str]:
-    """Old files that nobody planned to port, and finished modules without code or cases."""
-    problems = []
-    if source := config.get("source"):
-        named = [path for module in plan["modules"] for path in module["source"]]
-        left_out = [entry["path"] for entry in plan.get("not_ported", [])]
-        old = below(known, source["path"])
-        problems += [f"`{path}` is in no module: add it to one, or to `not_ported` with a reason"
-                     for path in sorted(old - matching(root, [*named, *left_out], known))]
-        problems += [f"modules.json names `{path}`, but the old code has no such file" for path in named
-                     if not matching(root, [path], old)]
+    """Old files that nobody planned to port, and finished modules without cases or measured code."""
+    source, target = config["source"], config["target"]
+    named = [path for module in plan["modules"] for path in module["source"]]
+    left_out = [entry["path"] for entry in plan.get("not_ported", [])]
+    old = below(known, source["path"])
+    problems = [f"`{path}` is in no module: add it to one, or to `not_ported` with a reason"
+                for path in sorted(old - matching(root, [*named, *left_out], known))]
+    problems += [f"modules.json names `{path}`, but the old code has no such file" for path in named
+                 if not matching(root, [path], old)]
     tested = {case["module"] for case in cases}
     names = {module["name"] for module in plan["modules"]}
     problems += [f"{CASES}/{name}: no module has this name" for name in sorted(tested - names)]
+    measured = matching(root, target["coverage"]["files"], known)
+    tests = matching(root, target["coverage"].get("tests", []), known)
     for module in plan["modules"]:
+        label = f"module `{module['name']}`"
+        problems += [f"{label}: `{path}` isn't below `{target['path']}`, so nobody would measure it" for path in module["target"]
+                     if not PurePosixPath(path).is_relative_to(PurePosixPath(target["path"]))]
         if module["status"] != "done":
             continue
         if module["name"] not in tested:
-            problems.append(f"module `{module['name']}` is done without a single case")
-        problems += [f"module `{module['name']}` is done, but `{path}` doesn't exist" for path in module["target"]
+            problems.append(f"{label} is done without a single case")
+        problems += [f"{label} is done, but `{path}` doesn't exist" for path in module["target"]
                      if not matching(root, [path], known)]
+        ported = matching(root, module["target"], known)
+        problems += [f"{label}: `{path}` is a test according to [target.coverage], so nobody measures it"
+                     for path in sorted(ported & tests)]
+        if ported and not ported & measured and not ported & tests:
+            problems.append(f"{label} has no file that [target.coverage] measures. Put it into the module whose code uses it")
     return problems
 
 
@@ -559,15 +607,22 @@ def differences(expected: dict, actual: dict, rules: list[dict]) -> list[str]:
 
 
 def swallowed(cases: list[dict], rules: list[dict]) -> list[str]:
-    """A rule that replaces a whole output would make any two results equal."""
+    """Rules that leave nothing of an output would make any two results equal."""
     problems = []
-    for index, rule in enumerate(rules, 1):
-        for case in cases:
-            texts = [normalized(value, []) for value in parts(case["expect"]).values()] if "expect" in case else []
-            if any(text and text.strip() and re.fullmatch(rule["pattern"], text.strip()) for text in texts):
-                problems.append(f"[[normalize]] {index} hides a whole output of `{case['id']}`: make it more specific")
-                break
+    for case in cases:
+        for name, value in parts(case["expect"]).items() if rules and "expect" in case else ():
+            text = normalized(value, []) or ""
+            left = text
+            for rule in rules:
+                left = re.sub(rule["pattern"], "", left)
+            if any(map(str.isalnum, text)) and not any(map(str.isalnum, left)):
+                problems.append(f"The [[normalize]] rules hide the whole {name} of `{case['id']}`. Make them more specific")
     return problems
+
+
+def hidden_by(rule: dict, cases: list[dict]) -> int:
+    return sum(any(re.search(rule["pattern"], normalized(value, []) or "") for value in parts(case["expect"]).values())
+               for case in cases if "expect" in case)
 
 
 def last_line(output: object) -> str:
@@ -575,9 +630,32 @@ def last_line(output: object) -> str:
     return said[-1].strip()[:200] if said else ""
 
 
-def compare(command: str, cases: list[dict], root: Path, config: dict, side: str,
+def files_in(root: Path) -> set[str]:
+    return {os.path.relpath(os.path.join(folder, name), root).replace(os.sep, "/")
+            for folder, _, names in os.walk(root) for name in names}
+
+
+def git_ignored(checkout: Path, files: set[str]) -> set[str]:
+    found = subprocess.run(["git", "check-ignore", "-z", "--stdin", "--no-index"], cwd=checkout, capture_output=True,
+                           input="\0".join(files).encode("utf-8", "surrogateescape"))
+    return set(found.stdout.decode("utf-8", "surrogateescape").split("\0"))
+
+
+def compare(command: str, cases: list[dict], root: Path, config: dict, side: str, checkout: Path,
             extra: dict[str, str] | None = None) -> tuple[list[str], list[str]]:
     """Run each case on one side against its expected result: (problems, the error output that nobody compares)."""
+    before = files_in(root)
+    problems, silent = compare_results(command, cases, root, config, side, extra)
+    # Only a case's own folder is compared. A cache or coverage data is normally in .gitignore.
+    new = files_in(root) - before
+    problems += [f"the cases write `{file}` outside of their own folder, so nobody compares it ({side} code). Let a driver "
+                 "collect it. If it's no result, such as a cache, add it to .gitignore"
+                 for file in sorted(new - git_ignored(checkout, new))[:LISTED]]
+    return problems, silent
+
+
+def compare_results(command: str, cases: list[dict], root: Path, config: dict, side: str,
+                    extra: dict[str, str] | None) -> tuple[list[str], list[str]]:
     problems, silent, rules = [], [], config.get("normalize", [])
     for case in cases:
         if "expect" not in case:
@@ -602,7 +680,8 @@ def compare(command: str, cases: list[dict], root: Path, config: dict, side: str
     return problems, silent
 
 
-def record(root: Path, config: dict, cases: list[dict], prefix: str) -> list[str]:
+def record(root: Path, config: dict, cases: list[dict], prefix: str,
+           changed_code: Callable[[], list[str]] = list) -> list[str]:
     """Write what the old code does into the cases. It must do the same thing twice. Only after the migration, when
     there's no `[source]` any more, it's the new code."""
     side, rules = config.get("source", config["target"]), config.get("normalize", [])
@@ -628,6 +707,8 @@ def record(root: Path, config: dict, cases: list[dict], prefix: str) -> list[str
             changed.setdefault(case["file"], {})[case["index"]] = first
             if first["exit"]:
                 failed.append(f"  {case['id']}: exit code {first['exit']}. {last_line(results[0]['stderr'])}".rstrip())
+    if rewrites := changed_code():
+        return rewrites
     for path, results in changed.items():
         listed = json.loads(path.read_text(encoding="utf-8"))
         for index, result in results.items():
@@ -762,6 +843,16 @@ def read_report(root: Path, settings: dict) -> tuple[Coverage, list[str]]:
         return Coverage(), [f"can't read the coverage report `{settings['report']}`: {error}"]
 
 
+def kinds_without_branches(root: Path, data: dict[str, dict]) -> list[str]:
+    """The kinds of files that have conditions, but no branch data. One tool can measure them, and another one not."""
+    groups: dict[str, list[str]] = {}
+    for file, measured in data.items():
+        if measured["lines"]:
+            groups.setdefault(PurePosixPath(file).suffix, []).append(file)
+    return sorted(kind for kind, files in groups.items() if not any(data[file]["branches"] for file in files)
+                  and any(CONDITION.search((root / file).read_text(encoding="utf-8", errors="replace")) for file in files))
+
+
 def uncounted(text: list[str], counted: Iterable[int]) -> list[int]:
     """The lines of each longer stretch that the coverage tool doesn't count."""
     found, stretch, known = [], [], set(counted)
@@ -781,10 +872,11 @@ def share(hits: Iterable[int]) -> str:
     return f"{hit} of {len(counts)} ({100 * hit / len(counts):.1f}%)" if counts else "**not measured**"
 
 
-def old_code_result(root: Path, config: dict, plan: dict, report: Coverage,
-                    known: set[str]) -> tuple[list[str], list[str]]:
+def old_code_result(root: Path, config: dict, plan: dict, report: Coverage, known: set[str],
+                    finished_only: bool = False) -> tuple[list[str], list[str]]:
     """(problems, notes) about the old code that no case reaches. Nobody compares what that code does, so a finished
-    module needs a case for it, or an explanation under `not_reached`, which the summary shows."""
+    module needs a case for it, or an explanation under `not_reached`, which the summary shows. `finished_only`: only
+    the cases of finished modules ran."""
     owners: dict[str, set[str]] = {}
     for module in plan["modules"]:
         for file in matching(root, module["source"], known):
@@ -794,7 +886,8 @@ def old_code_result(root: Path, config: dict, plan: dict, report: Coverage,
     problems = [f"`not_reached` names `{entry['path']}`, which is in no module" for entry in entries
                 if entry["path"] not in owners]
     later, absent = 0, 0
-    for file in sorted(owners):
+    counted = [file for file in sorted(owners) if owners[file] == {"done"} or not finished_only]
+    for file in counted:
         own = [entry for entry in entries if entry["path"] == file]
         whole = any("lines" not in entry for entry in own)
         measured = data.get(file)
@@ -809,16 +902,28 @@ def old_code_result(root: Path, config: dict, plan: dict, report: Coverage,
             problems.append(f"{file} is listed in `without_code` of [source.coverage], but it has code that runs")
         missed = {line for line, hits in measured["lines"].items() if not hits}
         missed |= {line for (line, _), hits in measured["branches"].items() if not hits}
-        problems += [f"{file}: a case reaches what `not_reached` names" + (f" in {entry['lines']}" if "lines" in entry else "")
-                     + ". Remove the entry" for entry in own if not missed & numbers(entry.get("lines", "")
-                                                                                   or ranges(measured["lines"]))]
-        left = set() if whole else missed.difference(*(numbers(entry["lines"]) for entry in own))
+        explained = set(measured["lines"]) if whole else set().union(*(numbers(entry["lines"]) for entry in own))
+        if reached := explained & set(measured["lines"]) - missed:
+            problems.append(f"{file}: a case reaches line {ranges(reached)}, which `not_reached` names. Name only the lines "
+                            "that no case reaches")
+        left = missed - explained
         if left and finished:
             problems.append(f"{file}: no case reaches line {ranges(left)}, or only some of its branches. Record what the "
                             "old code does there, or explain it under `not_reached`")
         later += len(left) if not finished else 0
-    notes = [f"Old code that the cases reach: lines {share(h for d in data.values() for h in d['lines'].values())}, "
-             f"branches {share(h for d in data.values() for h in d['branches'].values())}."]
+    lines, branches = ([hits for file in counted if file in data for hits in data[file][kind].values()]
+                       for kind in ("lines", "branches"))
+    accepted = has_exception(config, "old-code-not-measured")
+    gaps = kinds_without_branches(root, {file: data[file] for file in counted if file in data})
+    if gaps and not accepted:
+        problems.append(f"the coverage report of the old code has no branch data for {', '.join(f'`{kind}`' for kind in gaps)} "
+                        "files, so a side of a condition that no case takes stays hidden. Turn it on in the coverage tool. If "
+                        "it can't measure branches, a person has to accept that: add an `[[exception]]` with the rule "
+                        "`old-code-not-measured`")
+    if branches and accepted and not gaps:
+        problems.append("lines and branches of the old code are measured now: remove the exception `old-code-not-measured`")
+    notes = [f"Old code that the cases{' of the finished modules' if finished_only else ''} reach: lines {share(lines)}, "
+             f"branches {share(branches)}."]
     if absent:
         notes.append(f"Old files that no case runs: {absent}.")
     if later:
@@ -839,11 +944,26 @@ def new_code_result(root: Path, config: dict, report: Coverage, known: set[str])
     problems += [f"{file} is in both `files` and `tests` of [target.coverage]" for file in sorted(files & tests)]
     data = match_files(root, report, files)
     empty = matching(root, settings.get("without_code", []), known)
-    excused = {(rule["path"], rule["code"].strip()) for rule in config.get("exception", [])
-               if rule["rule"] == "not-covered"}
-    used, hits_of, skipped = set(), {"lines": [], "branches": []}, []
+    hits_of, skipped = {"lines": [], "branches": []}, []
+    excused: dict[str, dict[int, str]] = {}
+    for rule in config.get("exception", []):
+        if rule["rule"] != "not-covered":
+            continue
+        lines = [line.strip() for line in rule["code"].strip().splitlines()]
+        text = [line.strip() for line in (root / rule["path"]).read_text(encoding="utf-8", errors="replace").splitlines()] \
+            if (root / rule["path"]).is_file() else []
+        places = [end for end in range(len(lines), len(text) + 1) if text[end - len(lines):end] == lines]
+        if len(places) > 1:
+            # It would also excuse a line that nobody decided about.
+            problems.append(f"{rule['path']}: the exception for `{lines[-1]}` fits {len(places)} places. Put the lines before "
+                            "it into `code`, until only one fits")
+        elif places:
+            excused.setdefault(rule["path"], {})[places[0]] = lines[-1]
+        else:
+            problems.append(f"{rule['path']}: the code of the exception for `{lines[-1]}` isn't there any more: remove it")
     for file in sorted(files):
         text = (root / file).read_text(encoding="utf-8", errors="replace").splitlines()
+        accepted, used = excused.pop(file, {}), set()
         hidden = [number for number, line in enumerate(text, 1) if SUPPRESSIONS.search(line)]
         if hidden:
             problems.append(f"{file}: line {ranges(hidden)} hides code from the coverage tool")
@@ -861,27 +981,32 @@ def new_code_result(root: Path, config: dict, report: Coverage, known: set[str])
             missed = []
             for key, hits in counts.items():
                 number = key if kind == "lines" else key[0]
-                code = text[number - 1].strip() if 0 < number <= len(text) else ""
                 hits_of[kind].append(hits)
-                if not hits and (file, code) in excused:
-                    used.add((file, code))
+                if not hits and number in accepted:
+                    used.add(number)
                 elif not hits:
                     missed.append(number)
             if missed:
                 problems.append(f"{file}: no test runs " + ("line " if kind == "lines" else "every branch of line ")
                                 + ranges(missed))
-    problems += [f"{path}: the exception for `{code}` isn't needed any more: remove it" for path, code in
-                 sorted(excused - used)]
-    unmeasured = not hits_of["branches"]
+        problems += [f"{file}: the exception for `{code}` isn't needed any more: remove it" for number, code in
+                     sorted(accepted.items()) if number not in used]
+    problems += [f"{path}: has an exception, but [target.coverage] doesn't measure it" for path in sorted(excused)]
+    gaps = kinds_without_branches(root, {file: data[file] for file in files if file in data})
+    unmeasured = not hits_of["branches"] or bool(gaps)
     if unmeasured and not has_exception(config, "branches-not-measured"):
-        problems.append("the coverage report has no branch data, so branch coverage wasn't measured. Turn it on in the "
+        where = f" for {', '.join(f'`{kind}`' for kind in gaps)} files" if gaps and hits_of["branches"] else ""
+        problems.append(f"the coverage report has no branch data{where}, so branch coverage wasn't measured. Turn it on in the "
                         "coverage tool")
     if not unmeasured and has_exception(config, "branches-not-measured"):
         problems.append("branches are measured now: remove the exception `branches-not-measured`")
     notes = [f"New code that the tests run: lines {share(hits_of['lines'])}, branches {share(hits_of['branches'])}."]
-    if others := sorted({PurePosixPath(file).suffix or PurePosixPath(file).name for file in rest} - kinds):
-        notes.append(f"Files below `{config['target']['path']}` that no coverage tool measured: "
-                     + ", ".join(f"`{kind}`" for kind in others) + ".")
+    base = root.resolve()
+    generated = {path.relative_to(base).as_posix() for path in ((base / name.replace("\\", "/")).resolve() for name in report)
+                 if path.is_relative_to(base) and path.is_file()} - known
+    if generated:
+        notes.append("Measured code that isn't in the repository, for example because the build generates it. It doesn't count: "
+                     + ", ".join(f"`{file}`" for file in sorted(generated)[:LISTED]) + ".")
     if skipped:
         notes.append("Lines that the coverage tool doesn't count. Comments are fine, but its settings can hide code: "
                      + "; ".join(skipped) + ".")
@@ -926,8 +1051,9 @@ def measure(root: Path, settings: dict, *steps: Callable[[], list[str]]) -> tupl
     return read_report(root, settings)
 
 
-def check_old(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str]) -> tuple[list[str], list[str]]:
-    """`root` is the copy without the new code."""
+def check_old(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str],
+              checkout: Path) -> tuple[list[str], list[str]]:
+    """`root` is the copy of `checkout` without the new code."""
     source = config.get("source")
     if not source:
         return [], ["The comparison with the old code has ended: there's no `[source]` section."]
@@ -936,7 +1062,8 @@ def check_old(root: Path, config: dict, plan: dict, cases: list[dict], known: se
                     "Old code that the cases reach: **not measured**."]
     if problems := execute(source.get("build", []), root, "the build of the old code"):
         return problems, []
-    problems, notes = compare_old(root, config, plan, cases, known)
+    problems, notes = compare_old(root, config, plan, cases, known, checkout)
+    problems += rewritten(checkout, root, below(known, source["path"]) | drivers(known))
     # Only now: what they run must not look as if a case had reached it.
     failed = execute(source.get("test", []), root, "the old tests")
     if has_exception(config, "old-tests-fail"):
@@ -944,24 +1071,30 @@ def check_old(root: Path, config: dict, plan: dict, cases: list[dict], known: se
     return problems + failed, notes
 
 
-def compare_old(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str]) -> tuple[list[str], list[str]]:
-    source, coverage = config["source"], config["source"]["coverage"]
+def compare_old(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str],
+                checkout: Path) -> tuple[list[str], list[str]]:
+    source, coverage = config["source"], config["source"].get("coverage")
+    # What only the case of an unfinished module reaches isn't compared yet: the new code doesn't run that case.
+    done = {module["name"] for module in plan["modules"] if module["status"] == "done"}
+    both = [case for case in cases if case["module"] in done]
+    finished_only = 0 < len(both) < len(cases)
     problems: list[str] = []
     silent: list[str] = []
 
-    def run() -> list[str]:
-        found, said = compare(coverage.get("run", source["run"]), cases, root, config, "old", coverage.get("env"))
+    def run(command: str, some: list[dict], env: dict[str, str] | None = None) -> list[str]:
+        found, said = compare(command, some, root, config, "old", checkout, env)
         problems.extend(found)
         silent.extend(said)
         return []
 
-    if measures := "report" in coverage and bool(cases):
+    if measures := coverage is not None and bool(cases):
         report, failed = measure(
             root, coverage,
-            lambda: execute(coverage.get("before", []), root, "the preparation of the old code's coverage"), run,
+            lambda: execute(coverage.get("before", []), root, "the preparation of the old code's coverage"),
+            lambda: run(coverage.get("run", source["run"]), both if finished_only else cases, coverage.get("env")),
             lambda: execute(coverage.get("after", []), root, "the coverage report of the old code"))
-    else:
-        problems, silent = compare(source["run"], cases, root, config, "old")
+    if finished_only or not measures:
+        run(source["run"], [case for case in cases if case not in both] if measures else cases)
     decided = sum("decision" in case for case in cases)
     errors = sum(bool(case["expect"]["exit"]) for case in cases if "expect" in case)
     notes = [f"Cases that the old code has to confirm: {len(cases) - decided} of {len(cases)}. "
@@ -970,95 +1103,133 @@ def compare_old(root: Path, config: dict, plan: dict, cases: list[dict], known: 
         notes.append(f"Cases in which the old code writes error output that isn't compared: {len(silent)}, for example "
                      f"{silent[0]}.")
     if not measures:
-        reason = coverage.get("not_measured", "There's no case yet.")
-        return problems, [*notes, f"Old code that the cases reach: **not measured**. {reason}"]
-    found, more = (failed, []) if failed else old_code_result(root, config, plan, report, known)
+        return problems, [*notes, "Old code that the cases reach: **not measured**." + ("" if cases else " There's no case yet.")]
+    found, more = (failed, []) if failed else old_code_result(root, config, plan, report, known, finished_only)
     return problems + found, notes + more
 
 
-def check_new(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str]) -> tuple[list[str], list[str]]:
-    """`root` is the copy without the old code. Nothing is built there yet, so `build` also fetches dependencies."""
+def check_new(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str],
+              checkout: Path) -> tuple[list[str], list[str]]:
+    """`root` is the copy of `checkout` without the old code. Nothing is built there yet, so `build` also fetches
+    dependencies. After the migration, every case counts, whatever the plan said."""
     target, done = config["target"], {module["name"] for module in plan["modules"] if module["status"] == "done"}
-    if not done:
+    if "source" in config and not done:
         return [], ["No module is ported yet, so there's no new code to check."]
     for key in ("build", "lint", "test"):
         if problems := execute(target.get(key, []), root, f"`{key}` of the new code"):
             return problems, []
-    ported = [case for case in cases if case["module"] in done]
-    problems, silent = compare(target["run"], ported, root, config, "new")
-    notes = [f"Cases that the new code has to pass: {len(ported)} of {len(cases)}. Per module: "
-             + ", ".join(f"`{name}` {sum(case['module'] == name for case in ported)}" for name in sorted(done)) + "."]
+    ported = [case for case in cases if case["module"] in done or "source" not in config]
+    problems, silent = compare(target["run"], ported, root, config, "new", checkout)
+    notes = [f"Cases that the new code has to pass: {len(ported)}" + (f" of {len(cases)}. Per module: " + ", ".join(
+        f"`{name}` {sum(case['module'] == name for case in ported)}" for name in sorted(done)) if done else "") + "."]
     if silent:
         notes.append(f"Cases in which the new code writes error output that isn't compared: {len(silent)}, for example "
                      f"{silent[0]}. Is that an error that the old code reports, too, or a crash?")
-    report, failed = measure(root, target["coverage"],
-                             lambda: execute(target["coverage"]["command"], root, "the coverage run"))
+    coverage = target["coverage"]
+    report, failed = measure(root, coverage, lambda: execute(coverage["command"], root, "the coverage run"))
     missed, totals = (failed, []) if failed else new_code_result(root, config, report, known)
-    return problems + missed, notes + totals
+    measured = matching(checkout, [*coverage["files"], *coverage.get("tests", [])], known)
+    return problems + missed + rewritten(checkout, root, measured | drivers(known)), notes + totals
 
 
 def elsewhere(root: Path, config: dict, known: set[str], main: str) -> list[str]:
-    """New files that are neither old code, new code nor part of the modernization's own folders."""
-    if "source" not in config:
-        return []
-    listed = subprocess.run(["git", "ls-tree", "-r", "-z", "--name-only", main], cwd=root, capture_output=True)
-    if listed.returncode:
-        return [f"New files outside of `{config['target']['path']}`: **not checked**, because `{main}` isn't there."]
-    before = set(listed.stdout.decode("utf-8", "surrogateescape").split("\0"))
-    for folder in (config["source"]["path"], config["target"]["path"], FOLDER, config["spec"]):
-        before |= below(known, folder)
-    added = sorted(known - before - {CONFIG})
-    return [f"New files outside of `{config['target']['path']}`, which no coverage counts: "
-            + ", ".join(f"`{name}`" for name in added) + "."] if added else []
+    """What the modernization adds, changes or deletes outside of the new code and its own folders."""
+    def git(*args: str) -> set[str] | None:
+        done = subprocess.run(["git", *args], cwd=root, capture_output=True)
+        return None if done.returncode else set(done.stdout.decode("utf-8", "surrogateescape").split("\0")) - {""}
+
+    path, before = config["target"]["path"], git("ls-tree", "-r", "-z", "--name-only", main)
+    if before is None:
+        return [f"Files outside of `{path}`: **not checked**, because `{main}` isn't there."]
+    own = {CONFIG}
+    for folder in (config["source"]["path"], path, FOLDER):
+        own |= below(known | before, folder)
+    # The modernization's directory holds texts. Code there would be as hidden as anywhere else.
+    kinds = {PurePosixPath(file).suffix for file in matching(root, config["target"]["coverage"]["files"], known)}
+    own |= {file for file in below(known | before, config["spec"]) if PurePosixPath(file).suffix not in kinds}
+    changed = git("diff", "--name-only", "-z", "--no-renames", main) or set()
+    # What the default branch changed since then isn't this modernization's change. A shallow clone can't tell.
+    fork = subprocess.run(["git", "merge-base", main, "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
+    if fork:
+        changed &= git("diff", "--name-only", "-z", "--no-renames", fork) or set()
+    texts = ((known - before, f"New files outside of `{path}`, which no coverage counts"),
+             (changed & before, f"Changed or deleted files outside of `{path}`"))
+    return [f"{text}: " + ", ".join(f"`{name}`" for name in sorted(files - own)) + "." for files, text in texts if files - own]
 
 
-def open_points(config: dict, plan: dict, cases: list[dict], known: set[str]) -> list[str]:
+def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str], main: str) -> list[str]:
     """What the person who merges has to know, because no check can judge it."""
     lines = [text for (side, key), text in UNSET.items() if side in config and not config[side].get(key)]
+    source, target = config.get("source", {}), config["target"]
+    measured = source.get("coverage", {})
+    commands = [*source.get("setup", []), *source.get("build", []), *measured.get("before", []),
+                *(command for command in (source.get("run"), measured.get("run")) if command)]
+    if commands:
+        lines.append("Commands that prepare or run the old code: " + ", ".join(
+            f"`{' '.join(command.split()).replace('`', chr(39))}`" for command in commands)
+            + ". Nothing there may change what it does.")
     for rule in config.get("exception", []):
-        where = f" (`{rule['path']}`: `{rule['code']}`)" if rule["rule"] == "not-covered" else ""
+        where = f" (`{rule['path']}`: `{' / '.join(rule['code'].split(chr(10)))}`)" if rule["rule"] == "not-covered" else ""
         lines.append(f"Exception: {RULES[rule['rule']]}{where}. {rule['reason']} ([decision]({rule['decision']}))")
     lines += [f"Different on purpose: `{case['id']}`. {case['decision']['reason']} "
               f"([decision]({case['decision']['decision']}))" for case in cases if "decision" in case]
-    lines += [f"Not compared: what matches `{rule['pattern']}`. {rule['reason']}" for rule in config.get("normalize", [])]
+    lines += [f"Not compared: what matches `{rule['pattern']}`, in {hidden_by(rule, cases)} of {len(cases)} cases. {rule['reason']}"
+              for rule in config.get("normalize", [])]
     ignored: dict[str, list[str]] = {}
     for case in cases:
         for name in case.get("ignore_files", []):
             ignored.setdefault(name, []).append(case["id"])
     lines += [f"Not compared: the file `{name}` in {len(ids)} case(s), for example `{ids[0]}`."
               for name, ids in ignored.items()]
-    lines += [f"Not ported: `{entry['path']}`. {entry['reason']}" for entry in plan.get("not_ported", [])]
-    lines += [f"Old code that no case reaches: `{entry['path']}`, "
-              + (f"line {entry['lines']}" if "lines" in entry else "the whole file") + f". {entry['reason']}"
-              for entry in plan.get("not_reached", [])]
-    for side in ("source", "target"):
-        if without := config.get(side, {}).get("coverage", {}).get("without_code"):
-            lines.append("Without code that runs: " + ", ".join(f"`{path}`" for path in without) + ".")
-    if tests := config["target"]["coverage"].get("tests"):
-        lines.append("Not measured, because these are tests: " + ", ".join(f"`{path}`" for path in tests) + ".")
-    if drivers := sorted(below(known, FOLDER) - below(known, CASES)):
-        lines.append("Drivers that run the cases: " + ", ".join(f"`{path}`" for path in drivers)
+    if quiet := [case for case in cases if not case.get("stderr")]:
+        errors = sum(bool(case.get("expect", {}).get("exit")) for case in quiet)
+        lines.append(f"The error output of {len(quiet)} of {len(cases)} cases isn't compared." + (
+            f" {errors} of them end with an error, and a crash could look the same." if errors else ""))
+    if "source" in config:
+        lines += [f"Not ported: {patterns_of(root, [entry['path']], known)}. {entry['reason']}"
+                  for entry in plan.get("not_ported", [])]
+        lines += [f"Old code that no case reaches: `{entry['path']}`, "
+                  + (f"line {entry['lines']}" if "lines" in entry else "the whole file") + f". {entry['reason']}"
+                  for entry in plan.get("not_reached", [])]
+    for table in (measured, target["coverage"]):
+        if without := matching(root, table.get("without_code", []), known):
+            lines.append(f"Without code that runs, and so not measured: {sizes(root, without)}.")
+    files, tests = (matching(root, target["coverage"].get(key, []), known) for key in ("files", "tests"))
+    if tests:
+        lines.append(f"Not measured, because these are tests: {patterns_of(root, target['coverage']['tests'], known)}.")
+    kinds = {PurePosixPath(file).suffix for file in files}
+    if others := {file for file in below(known, target["path"]) - files - tests if PurePosixPath(file).suffix not in kinds}:
+        lines.append(f"Files below `{target['path']}` that no coverage tool measured: {sizes(root, others)}.")
+    if found := drivers(known):
+        lines.append("Drivers that run the cases: " + ", ".join(f"`{path}`" for path in sorted(found))
                      + ". A wrong driver can hide a difference.")
-    return lines
+    return lines + (elsewhere(root, config, known, main) if "source" in config else [])
 
 
 def check(root: Path, config: dict, with_setup: bool, main: str) -> int:
     problems, notes = comparison_problems(root, config, main), []
-    plan, cases, known = load_modules(root / config["spec"]), load_cases(root), known_files(root)
-    problems += module_gaps(root, config, plan, cases, known) + swallowed(cases, config.get("normalize", []))
-    points = open_points(config, plan, cases, known) + elsewhere(root, config, known, main)
+    cases, known = load_cases(root), known_files(root)
+    # After the migration, a feature may move and delete what was ported, and the plan is another feature's file.
+    plan = load_modules(root / config["spec"]) if "source" in config else {"modules": []}
+    problems += module_gaps(root, config, plan, cases, known) if "source" in config else []
+    problems += swallowed(cases, config.get("normalize", []))
+    points = open_points(root, config, plan, cases, known, main)
     # First the new side: nothing that the old one installs or builds on the machine can help it.
     for side, check_side, other in (("target", check_new, "source"), ("source", check_old, "target")):
         if failed := setup(root, config, side) if with_setup else []:
             problems += failed
             continue
+        if side == "source" and "source" in config:
+            problems += uncommitted(root, config["source"]["path"])
         with copy_without(root, config[other]["path"] if "source" in config else "") as copy:
-            found, more = check_side(copy, config, plan, cases, known)
+            found, more = check_side(copy, config, plan, cases, known, root)
         problems += found
         notes += more
     done = sum(module["status"] == "done" for module in plan["modules"])
+    if "source" in config:
+        notes.insert(0, f"Modules ported: {done} of {len(plan['modules'])}.")
     lines = ["## Modernization", "", "✅ Passed" if not problems else f"❌ {len(problems)} problem(s)", "",
-             f"- Modules ported: {done} of {len(plan['modules'])}.", *(f"- {note}" for note in notes)]
+             *(f"- {note}" for note in notes)]
     if points:
         lines += ["", "### What no check can judge", "", *(f"- {point}" for point in points)]
     if problems:
@@ -1113,12 +1284,15 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "setup":
             problems = setup(root, config, "source") + setup(root, config, "target")
+            problems += uncommitted(root, config["source"]["path"]) if "source" in config else []
         else:
             problems = comparison_problems(root, config, main_ref)
-            side, cases = config.get("source", config["target"]), load_cases(root)
+            side, cases, known = config.get("source", config["target"]), load_cases(root), known_files(root)
+            problems += uncommitted(root, side["path"]) if "source" in config else []
             with copy_without(root, config["target"]["path"] if "source" in config else "") as copy:
                 problems = problems or execute(side.get("build", []), copy, "the build")
-                problems = problems or record(copy, config, cases, args.only)
+                problems = problems or record(copy, config, cases, args.only, lambda: rewritten(
+                    root, copy, drivers(known) | (below(known, side["path"]) if "source" in config else set())))
     except Invalid as error:
         problems = error.problems
     for problem in problems:

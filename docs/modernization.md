@@ -13,6 +13,8 @@ same input goes into the old and the new code, and the results must be equal.
 1. **Create your repository** from this template
    ([setup](setup.md#use-this-baseline-in-a-new-repository)) and add the old code with
    its tests to the default branch, in a folder of its own, for example `legacy/`.
+   Check with `git status --ignored legacy` that `.gitignore` leaves nothing out that
+   belongs to it, such as a folder named `build/`.
 2. **Open an issue** with the *Modernization* form. It asks for the folder, the target
    language, and anything else that the agent has to know.
 3. **Start it:**
@@ -76,6 +78,7 @@ Only when the old code doesn't settle something:
 
 - It contradicts its tests, or a written rule that affects results.
 - Some behavior can't be tested, or the old code can't run in the build environment.
+- No tool can measure the old code or the branches.
 - A dependency has no equivalent in the target language.
 - The new code would behave differently, or would keep a security or privacy problem.
 
@@ -98,12 +101,14 @@ four hours looks for steps that nothing moves, so none gets lost.
 `modernize.py check` passes only if:
 
 - the old code gives the recorded result for every case. So nobody can write down a
-  result that the old code doesn't give;
+  result that the old code doesn't give. It runs exactly as it was committed: a command
+  that changes it fails the check;
 - the new code gives the same results. Each side builds and runs in its own copy of the
   repository without the other side, so neither can answer for the other;
 - the tests of the new code run 100% of its lines and branches;
-- the cases reach all of the old code of each finished module, or a reason says why some
-  of it can't run. This finds behavior that the old tests never covered;
+- the cases that both sides ran reach all of the old code of each finished module, or a
+  reason says why some of it can't run. This finds behavior that the old tests never
+  covered;
 - every old file is in a module, or a reason says why it isn't ported.
 
 **What it can't prove.** Equal results for the recorded inputs don't prove equal results
@@ -124,7 +129,8 @@ pull request with the label `sdd:exempt`:
 
 1. Delete the old code, `modernization/drivers/` for the old side, and the whole `[source]`
    section of `modernization.toml`. The check allows that only now, because your default
-   branch has the finished modernization.
+   branch has the finished modernization. From then on, `modules.json` is only history:
+   features can rename and delete what was ported.
 2. Keep the cases: they are regression tests of the new code. When a feature changes a
    result on purpose, run `modernize.py record` and review the difference.
 
@@ -160,7 +166,7 @@ test = ["cd legacy && python2 -m unittest discover"]
 run = "python2 {root}/legacy/billing.py"      # runs one case
 
 [source.coverage]                   # finds old code that no case reaches
-before = ["rm -rf build/old && mkdir -p build/old"]
+before = ["rm -rf build/old && mkdir -p build/old"]   # build/ is in .gitignore
 run = "python2 -m coverage run -p --branch {root}/legacy/billing.py"
 env = { COVERAGE_FILE = "{root}/build/old/.coverage" }
 after = ["cd build/old && python2 -m coverage combine && python2 -m coverage xml -o old.xml"]
@@ -187,7 +193,8 @@ tests = ["app/test/**/*.ts"]
   empty folder, so data that has to last longer needs such a path.
 - **Each side works in a temporary copy** with the files that Git knows or would add. So
   nothing in your checkout changes, and nothing that `.gitignore` names is there: `build` has
-  to create it.
+  to create it. What a command writes belongs in a folder that `.gitignore` names, never over
+  the old code, the measured new code or a driver.
 - **`setup`** installs tools on the machine, and only CI and Copilot's environment run it.
   What the project itself needs, such as `npm ci`, belongs in `build`. CI checks the new side
   before it runs the old side's `setup`, so each side lists everything that it needs itself.
@@ -200,10 +207,13 @@ What isn't there doesn't pass silently:
 | Left out | Result |
 | --- | --- |
 | The file, `[source]`, `run`, `[target] test`, or `[target.coverage]` | The check fails. `[source] run` can be left out only if a person accepted that the old code can't run here |
-| `[source.coverage]` | The check fails. If no tool can measure the old code, write `not_measured = "<why>"` there instead. The summary then says "not measured" |
+| `[source.coverage]`, or branches in its report | The check fails, unless a person accepted that no tool can measure it. The summary then says "not measured" |
 | `build`, `lint`, or `[source] test` | The summary says what didn't happen |
 | An old file that is in no module | The check fails until a module or `not_ported` names it |
 | New code that is in neither `files` nor `tests` | The check fails |
+| A module without a measured file, or with one outside of `[target] path` | The check fails |
+| Other changes outside of `[target] path`, and files there that no tool measures | The summary and the last pull request list them |
+| A file that a case writes outside of its own folder | The check fails: nobody would compare it |
 | Files without code that runs, such as headers | The check fails until `without_code` names them, in the `coverage` section of their side |
 | Branch data in the new code's coverage report | The check fails, unless a person accepted it |
 | Longer stretches of new code that the coverage tool doesn't count | The summary lists them, because the tool's own settings can hide code |
@@ -217,13 +227,17 @@ replace = "<date>"
 reason = "The report prints the day on which it runs."
 
 [[exception]]                       # a gap that a person accepted
-rule = "branches-not-measured"      # or old-code-not-run, old-tests-fail, not-covered
+rule = "branches-not-measured"      # or old-code-not-run, old-code-not-measured, old-tests-fail, not-covered
 reason = "No tool measures branches for this language."
 decision = "https://github.com/acme/billing/pull/14#issuecomment-123456"
 ```
 
-`not-covered` also needs the `path` and the `code` of the line. The link has to lead to a
-comment by a person with write access, and `SDD gates` checks that.
+`not-covered` also needs the `path` and the `code` of the line. If the same text is in the file
+more than once, `code` starts with the lines before it, so that it fits only one place. The
+link has to lead to a comment by a person with write access, and `SDD gates` checks that.
+
+A `[[normalize]]` rule may not hide a whole output. Keep each one as narrow as possible: the
+last pull request lists it with the number of cases in which it hides something.
 
 ### Coverage tools
 
@@ -260,7 +274,9 @@ or in several files in a folder of that name:
 ```
 
 - `expect` comes only from `modernize.py record`. It holds the exit code, the output, and
-  every file that the program wrote, changed or deleted (`null`).
+  every file in the case's folder that the program wrote, changed or deleted (`null`). If a
+  program writes elsewhere in the repository, the check fails. It can't see writes outside of
+  the repository, so a driver has to collect those.
 - `"stderr": true` also compares the error output. By default, it isn't compared, because
   another runtime words its messages differently. `env` sets environment variables.
 - Binary data is `{"base64": "..."}`.
@@ -282,7 +298,9 @@ or in several files in a folder of that name:
 }
 ```
 
-`status` is `pending`, `blocked` (with the `question`), or `done`.
+`status` is `pending`, `blocked` (with the `question`), or `done`. Each step has to change the
+status of its module. Every `target` is below `[target] path`, and `not_reached` names exactly
+the lines that no case reaches.
 
 ### Apps that aren't command-line programs
 
@@ -369,6 +387,7 @@ below, for example as the data that the screen gets. For the rest, the agent ask
 | `SDD gates`: *#12 doesn't ask for a modernization* | The issue needs the label `modernize:app`, both answers of the form, and an author with write access. Open a new one with the form |
 | `SDD gates`: *a modernization's ledger, which has no approval* | The pull request goes into the wrong branch. Only `modernization/<NNN>-<slug>` is right, and only that branch may go into the default branch |
 | *Only the line endings differ* | The cases were recorded on another operating system. Add the `[[normalize]]` rule that the message names |
+| *isn't what was committed*, or *the commands or cases change …* | Something changes the old code, for example a `setup` or `build` that converts it in place. Let it write into another folder. Commit the old code to the default branch first |
 | *The old code gives two results for the same input* | Something changes with every run, such as the time. Add a narrow `[[normalize]]` rule |
 | `record` says that results *ended with an error* | Check whether the program did that on purpose, or whether the driver or the command is broken |
 | A tool can't be installed in Copilot's session | Put it into `setup`. Copilot's environment runs that before its firewall starts, from the second session on. Or [allow its host](setup.md#manual-steps) |

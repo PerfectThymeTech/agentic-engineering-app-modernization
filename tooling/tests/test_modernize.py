@@ -257,6 +257,30 @@ class ComparisonTest(Repository):
             self.assertEqual(modernize.main(["record", "--main", "main"]), 0)
         self.assertIn("Recorded 1 result(s) of the new code.", out.getvalue())
 
+    def test_after_the_migration_the_plan_no_longer_binds_the_new_code(self):
+        self.commit()
+        self.git("branch", "-f", "main")
+        del self.config["source"]
+        (self.root / "app/src/calc.py").rename(self.root / "app/src/price.py")
+        self.write("app/test/test_calc.py", NEW_TEST.replace("import calc", "import price as calc"))
+        self.config["target"]["run"] = f"{PYTHON} {{root}}/app/src/price.py"
+        (self.root / "modernization/cases/calc.json").rename(self.root / "modernization/cases/prices.json")
+        real = self.write
+
+        def write(name, text):
+            if name not in ("modernization/cases/calc.json", f"{DIRECTORY}/modules.json"):
+                real(name, text)
+
+        with patch.object(self, "write", write):
+            for plan in ("as it was", "gone"):
+                if plan == "gone":
+                    (self.root / DIRECTORY / "modules.json").unlink()
+                passed, text = self.check()
+                self.assertTrue(passed, text)
+                self.assertIn("Cases that the new code has to pass: 2.", text)
+            real("app/src/price.py", NEW.replace("full", "normal"))
+            self.assertIn("prices/small (new code): stdout differs", self.check()[1])
+
     def test_what_is_left_out_fails_or_is_in_the_summary(self):
         for side, key, fails, text in (
                 ("source", "test", False, "**the old tests didn't run.**"), ("source", "build", False, "No `[source] build`"),
@@ -290,34 +314,70 @@ class ComparisonTest(Repository):
         self.record()
         passed, text = self.check()
         self.assertFalse(passed)
-        self.assertIn("a case reaches what `not_reached` names in 3-4", text)
+        self.assertIn("a case reaches line 3-4, which `not_reached` names", text)
         self.assertIn("calc/large (new code): stdout differs:", text)
+        # An entry can't hide more than what it's about.
+        del self.cases[1]
+        for lines in ({"lines": "1-6"}, {}):
+            self.plan["not_reached"] = [{"path": "legacy/calc.py", "reason": "No caller passes more than 100.", **lines}]
+            self.assertIn("a case reaches line 1-2, 6, which `not_reached` names", self.check()[1])
         # Only a finished module has to be complete.
-        del self.plan["not_reached"], self.cases[1]
+        del self.plan["not_reached"]
         self.plan["modules"][0]["status"] = "pending"
         passed, text = self.check()
         self.assertTrue(passed, text)
         self.assertIn("in modules that aren't done: 2.", text)
 
+    def test_only_cases_that_both_sides_ran_count_for_a_finished_module(self):
+        # The case of the other module reaches the discount, but the new code doesn't run that case yet.
+        self.write("app/src/calc.py", NEW.replace("amount // 10", "amount // 20"))
+        self.write("legacy/main.py", "print(1)\n")
+        self.commit()
+        self.plan["modules"].append({"name": "main", "source": ["legacy/main.py"], "target": ["app/src/main.py"], "status": "pending"})
+        self.write("modernization/cases/main.json", [self.cases.pop()])
+        passed, text = self.check()
+        self.assertFalse(passed)
+        self.assertIn("legacy/calc.py: no case reaches line 3-4", text)
+        self.assertIn("Old code that the cases of the finished modules reach: lines 4 of 5", text)
+        self.assertIn("the old code has to confirm: 2 of 2.", text)
+        # As long as nothing is ported, the numbers show what the cases reach so far.
+        self.plan["modules"][0]["status"] = "pending"
+        passed, text = self.check()
+        self.assertTrue(passed, text)
+        self.assertIn("Old code that the cases reach: lines 5 of 6", text)
+
     def test_old_files_without_code_are_named_once(self):
         self.write("legacy/rates.h", "extern int rate;\n")
+        self.commit()
         self.plan["modules"][0]["source"].append("legacy/rates.h")
         self.assertIn("legacy/rates.h isn't in the coverage report of the old code", self.check()[1])
         self.config["source"]["coverage"]["without_code"] = ["legacy/**/*.h"]
         passed, text = self.check()
         self.assertTrue(passed, text)
-        self.assertIn("Without code that runs: `legacy/**/*.h`.", text)
+        self.assertIn("Without code that runs, and so not measured: `legacy/rates.h` (1 line).", text)
         self.config["source"]["coverage"]["without_code"] = ["legacy/*"]
         self.assertIn("legacy/calc.py is listed in `without_code` of [source.coverage], but it has code", self.check()[1])
 
-    def test_old_code_that_no_tool_can_measure_is_called_not_measured(self):
-        self.config["source"]["coverage"] = {"not_measured": "No tool knows this dialect."}
+    def test_old_code_that_no_tool_can_measure_needs_a_decision(self):
+        measured = self.config["source"].pop("coverage")
+        rule = {"rule": "old-code-not-measured", "reason": "No tool knows this dialect.", "decision": DECISION}
+        self.assertIn("`[source.coverage]` is missing", self.check()[1])
+        self.config["exception"] = [{key: value for key, value in rule.items() if key != "decision"}]
+        self.assertIn("`decision` must link the comment", self.check()[1])
+        self.config["exception"] = [rule]
         passed, text = self.check()
         self.assertTrue(passed, text)
-        self.assertIn("Old code that the cases reach: **not measured**. No tool knows this dialect.", text)
-        for wrong in ({"not_measured": ""}, {"not_measured": "x", "format": "lcov"}):
-            self.config["source"]["coverage"] = wrong
-            self.assertIn("must be the reason", self.check()[1])
+        self.assertIn("Old code that the cases reach: **not measured**.", text)
+        self.assertIn(f"old code the cases reach. No tool knows this dialect. ([decision]({DECISION}))", text)
+        self.config["source"]["coverage"] = measured
+        self.assertIn("remove the exception `old-code-not-measured`", self.check()[1])
+        # Without branches, a side of a condition that no case takes stays invisible.
+        measured["after"].append(f"{PYTHON} -c \"import pathlib; p = pathlib.Path('build/old.lcov'); p.write_text("
+                                 "''.join(line for line in p.read_text().splitlines(True) if 'BRDA' not in line))\"")
+        passed, text = self.check()
+        self.assertTrue(passed, text)
+        del self.config["exception"]
+        self.assertIn("coverage report of the old code has no branch data", self.check()[1])
 
     def test_the_new_code_runs_without_the_old_code_and_the_checkout_stays_as_it_is(self):
         self.write("app/src/calc.py", dedent("""\
@@ -336,9 +396,76 @@ class ComparisonTest(Repository):
         self.write("app/src/probe.txt", "x")
         self.config["target"]["build"] = [f"{PYTHON} -c \"import os, sys; sys.exit(os.path.exists('legacy') or not "
                                           f"os.path.exists('app/src/probe.txt') or not all(map(os.path.exists, {there})))\""]
+        text = self.check()[1]
+        self.assertNotIn("`build` of the new code failed", text)
+        self.assertIn("2 problem(s)", text)
+        for name in ("legacy/calc.py", "legacy/notes.txt"):
+            self.assertIn(f"`{name}` isn't what was committed", text)
+        self.assertIn("not committed", (self.root / "legacy/calc.py").read_text(encoding="utf-8"))
+
+    def test_the_old_code_runs_as_it_is(self):
+        rewrite = f"{PYTHON} -c \"import pathlib; p = pathlib.Path('{{}}'); p.write_text(p.read_text().replace('// 10', '// 20'))\""
+        cases = self.root / "modernization/cases/calc.json"
+        before = cases.read_text(encoding="utf-8")
+        with patch.dict(self.config["source"], {"build": [rewrite.format("legacy/calc.py")]}):
+            self.write_config()
+            with patch.object(modernize, "repository", return_value=self.root), redirect_stdout(StringIO()) as out:
+                self.assertEqual(modernize.main(["record", "--main", "main"]), 1)
+            self.assertIn("change `legacy/calc.py`", out.getvalue())
+            self.assertEqual(cases.read_text(encoding="utf-8"), before, "nobody gets a result of the rewritten code")
+            self.assertIn("change `legacy/calc.py`", self.check()[1])
+        coverage = self.config["source"]["coverage"]
+        with patch.dict(coverage, {"before": [*coverage["before"], rewrite.format("legacy/calc.py")]}):
+            self.assertIn("change `legacy/calc.py`", self.check()[1])
+        with patch.dict(self.config["source"], {"setup": [rewrite.format("legacy/calc.py")]}):
+            self.write_config()
+            for command in (["check", "--setup"], ["record"], ["setup"]):
+                with self.subTest(command=command), patch.object(modernize, "repository", return_value=self.root), \
+                        redirect_stdout(StringIO()) as out, patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+                    self.assertEqual(modernize.main(command + (["--main", "main"] if command != ["setup"] else [])), 1)
+                self.assertIn("`legacy/calc.py` isn't what was committed", out.getvalue())
+        self.git("checkout", "-q", "legacy")
+        # The same for what is measured, and for the drivers of both sides.
+        with patch.dict(self.config["target"], {"build": [rewrite.format("app/src/calc.py")]}):
+            self.assertIn("change `app/src/calc.py`", self.check()[1])
+        self.write("modernization/drivers/old.py", "# 1 // 10\n")
+        with patch.dict(self.config["source"], {"build": [rewrite.format("modernization/drivers/old.py")]}):
+            self.assertIn("change `modernization/drivers/old.py`", self.check()[1])
+        with patch.dict(self.config["source"], {"build": [f"{PYTHON} -c pass"]}):
+            passed, text = self.check()
+        self.assertTrue(passed, text)
+        self.assertIn(f"Commands that prepare or run the old code: `{PYTHON} -c pass`, ", text)
+
+    def test_code_that_nobody_measures_is_named(self):
+        self.git("checkout", "-q", "main")
+        self.write("README.md", "one\n")
+        self.write("moved.txt", "one\n")
+        self.commit()
+        self.git("checkout", "-q", "modernization/012-billing")
+        self.git("merge", "-q", "--no-edit", "main")
+        self.write("README.md", "two\n")
+        self.write("lib/helper.py", "x = 1\n")
+        self.write("modernization/cases/helper.py", "x = 1\n")
+        self.write(f"{DIRECTORY}/helper.py", "x = 1\n")
+        self.write("app/schema.sql", "select 1;\n")
+        (self.root / "moved.txt").unlink()
         passed, text = self.check()
         self.assertTrue(passed, text)
-        self.assertIn("not committed", (self.root / "legacy/calc.py").read_text(encoding="utf-8"))
+        self.assertIn(f"New files outside of `app`, which no coverage counts: `lib/helper.py`, `{DIRECTORY}/helper.py`.", text)
+        self.assertIn("Changed or deleted files outside of `app`: `README.md`, `moved.txt`.", text)
+        self.assertIn("Drivers that run the cases: `modernization/cases/helper.py`.", text)
+        self.assertIn("Files below `app` that no coverage tool measured: `app/schema.sql` (1 line).", text)
+        # What the default branch changed meanwhile isn't this modernization's change.
+        self.commit()
+        self.git("checkout", "-q", "main")
+        self.write("later.txt", "x\n")
+        self.write("moved.txt", "two\n")
+        self.commit()
+        self.git("checkout", "-q", "modernization/012-billing")
+        text = self.check()[1]
+        self.assertNotIn("later.txt", text)
+        self.plan["modules"][0]["target"] = ["lib/helper.py"]
+        self.assertIn("module `calc`: `lib/helper.py` isn't below `app`, so nobody would measure it", self.check()[1])
 
     def test_neither_side_can_answer_for_the_other(self):
         call = dedent("""\
@@ -351,9 +478,27 @@ class ComparisonTest(Repository):
             self.assertIn("calc/small (new code): exit code 1 instead of 0", self.check()[1])
         # Here, the new code would be compared with itself.
         self.write("app/src/calc.py", NEW.replace("amount // 10", "amount // 20"))
-        self.config["source"] |= {"run": self.config["target"]["run"], "coverage": {"not_measured": "No tool."}}
+        self.config["source"] |= {"run": self.config["target"]["run"]}
+        self.config["source"]["coverage"]["run"] = self.config["target"]["run"]
         self.cases[1]["expect"]["stdout"] = "discount 190\n"
         self.assertIn("calc/large (old code): exit code 2 instead of 0", self.check()[1])
+
+    def test_what_a_program_writes_elsewhere_is_not_lost(self):
+        stray = "\nimport pathlib\nfolder = pathlib.Path(__file__).parents[{}] / '{}'\n" \
+                "folder.mkdir(exist_ok=True)\n(folder / 'report.txt').write_text(sys.argv[1] if sys.argv[1:] else '')\n"
+        self.write("legacy/calc.py", OLD + stray.format(1, "out"))
+        self.commit()
+        text = self.check()[1]
+        self.assertIn("the cases write `out/report.txt` outside of their own folder, so nobody compares it (old code)", text)
+        self.assertNotIn("(new code)", text)
+        self.assertNotIn("build/", text.split("### Problems")[1], "what Git ignores is no result")
+        # Without the coverage tool, and on the other side.
+        self.plan["modules"][0]["status"] = "pending"
+        self.git("checkout", "-q", "HEAD~1", "--", "legacy")
+        self.commit()
+        self.plan["modules"][0]["status"] = "done"
+        self.write("app/src/calc.py", NEW + stray.format(2, "app"))
+        self.assertIn("the cases write `app/report.txt` outside of their own folder, so nobody compares it (new code)", self.check()[1])
 
     def test_what_the_old_side_installs_does_not_help_the_new_one(self):
         installed = self.root.parent / "installed"
@@ -380,7 +525,9 @@ class ComparisonTest(Repository):
         self.write("legacy/calc.py", OLD.replace("import sys\n", "import sys\nsys.path.insert(0, __file__.rpartition('/')[0] + '/lib')"
                                                                  "\nimport rates\n").replace("// 10", "// rates.RATE"))
         self.plan["modules"][0]["source"].append("legacy/shared/rates.py")
-        self.config["source"]["coverage"] = {"not_measured": "The fixture's tool knows no links."}
+        del self.config["source"]["coverage"]
+        self.config["exception"] = [{"rule": "old-code-not-measured", "reason": "The fixture's tool knows no links.", "decision": DECISION}]
+        self.commit()
         passed, text = self.check()
         self.assertTrue(passed, text)
         report = modernize.parse_lcov("SF:legacy/lib/rates.py\nDA:1,2\nend_of_record\n")
@@ -488,10 +635,11 @@ class ComparisonTest(Repository):
 class RecordTest(Repository):
     def use(self, old):
         self.write("legacy/calc.py", old)
+        self.commit()
         self.cases = [case("small", "5")]
 
     def test_a_result_that_changes_from_run_to_run_needs_a_rule(self):
-        self.use("import time\nprint('made at', time.time_ns(), 'for 5')\n")
+        self.use("import time\nprint('made at', time.time_ns(), 'for 5')\nprint('total 5')\n")
         self.assertIn("gives two results for the same input", self.record()[0])
         self.assertNotIn("expect", self.cases[0])
         self.config["normalize"] = [{"pattern": r"\d{15,}", "replace": "<time>", "reason": "The time of the run"}]
@@ -500,9 +648,11 @@ class RecordTest(Repository):
         recorded = self.cases[0]["expect"]["stdout"]
         self.assertEqual(self.record(), [])
         self.assertEqual(self.cases[0]["expect"]["stdout"], recorded, "the same result isn't written again")
-        self.assertIn(r"Not compared: what matches `\d{15,}`. The time of the run", self.check()[1])
-        self.config["normalize"][0]["pattern"] = "(?s).*"
-        self.assertIn("hides a whole output of `calc/small`", self.check()[1])
+        self.assertIn(r"Not compared: what matches `\d{15,}`, in 1 of 1 cases. The time of the run", self.check()[1])
+        # Nothing is left to compare, in one piece, line by line, or with several rules together.
+        for patterns in (["(?s).*"], [".+"], ["made.*", "total", r"\d"]):
+            self.config["normalize"] = [{"pattern": pattern, "replace": "<x>", "reason": "x"} for pattern in patterns]
+            self.assertIn("The [[normalize]] rules hide the whole stdout of `calc/small`", self.check()[1])
 
     def test_everything_that_a_program_leaves_behind_is_compared(self):
         self.use(dedent("""\
@@ -525,6 +675,7 @@ class RecordTest(Repository):
                                                              "old.txt": None}})
         text = self.check()[1]
         self.assertIn("error output that isn't compared: 1, for example `calc/small`", text)
+        self.assertIn("The error output of 1 of 1 cases isn't compared. 1 of them end with an error, and a crash could look the same.", text)
         self.assertIn("Not compared: the file `log.txt` in 1 case(s), for example `calc/small`.", text)
         for line in ("exit code 0 instead of 4", "file changed.txt is missing", "file old.txt is missing"):
             self.assertIn(line, text)
@@ -576,6 +727,7 @@ class PlanTest(Repository):
     def test_every_old_file_is_in_the_plan(self):
         self.write("legacy/tax.py", "print(1)\n")
         self.write("legacy/docs/a.txt", "x")
+        self.commit()
         text = self.check()[1]
         self.assertIn("`legacy/tax.py` is in no module", text)
         self.assertIn("`legacy/docs/a.txt` is in no module", text)
@@ -583,7 +735,7 @@ class PlanTest(Repository):
         self.plan["not_ported"] = [{"path": "legacy/docs/**/*", "reason": "Documentation"}]
         passed, text = self.check()
         self.assertTrue(passed, text)
-        self.assertIn("Not ported: `legacy/docs/**/*`. Documentation", text)
+        self.assertIn("Not ported: `legacy/docs/**/*` (1 file). Documentation", text)
         self.assertIn("Modules ported: 1 of 2.", text)
         self.plan["modules"][1]["source"] = ["legacy/gone.py", "app/src/calc.py"]
         text = self.check()[1]
@@ -595,6 +747,12 @@ class PlanTest(Repository):
         text = self.check()[1]
         self.assertIn("module `tax` is done without a single case", text)
         self.assertIn("module `tax` is done, but `app/src/tax.py` doesn't exist", text)
+        # Nobody measures a test or another kind of file, so they can't be all that a module has.
+        self.plan["modules"][1]["target"] = ["app/test/test_calc.py"]
+        self.assertIn("module `tax`: `app/test/test_calc.py` is a test", self.check()[1])
+        self.write("app/tax.sql", "select 1;\n")
+        self.plan["modules"][1]["target"] = ["app/tax.sql"]
+        self.assertIn("module `tax` has no file that [target.coverage] measures", self.check()[1])
         self.write("modernization/cases/vat/rates.json", [])
         self.write("modernization/cases/vat.json", self.cases)
         self.assertIn("modernization/cases/vat: no module has this name", self.check()[1])
@@ -671,15 +829,49 @@ class NewCoverageTest(Repository):
         with self.assertRaisesRegex(ValueError, "has only totals"):
             self.result("SF:app/src/calc.py\nLF:9\nLH:9\n")
 
+    def test_an_exception_names_one_line(self):
+        twice = NEW.replace("if sys.argv", "def other(amount):\n    return f\"full {amount}\"\n\n\nif sys.argv")
+        self.write("app/src/calc.py", twice)
+        report = ("SF:app/src/calc.py\nDA:1,1\nDA:4,1\nDA:5,2\nDA:6,1\nDA:7,1\nDA:10,1\nDA:11,0\nDA:14,1\nDA:15,1\n"
+                  f"{self.BRANCHES}end_of_record\n")
+        rule = {"rule": "not-covered", "path": "app/src/calc.py", "code": 'return f"full {amount}"', "reason": "x", "decision": DECISION}
+        self.config["exception"] = [rule]
+        problems = self.result(report)[0]
+        self.assertIn("2 places", problems)
+        self.assertIn("no test runs line 11", problems)
+        rule["code"] = 'def other(amount):\n    return f"full {amount}"'
+        self.assertEqual(self.result(report)[0], "")
+        self.assertIn("no test runs line 7", self.result(report.replace("DA:7,1", "DA:7,0"))[0])
+        self.assertIn("isn't needed any more", self.result(report.replace("DA:11,0", "DA:11,1"))[0])
+
+    def test_every_language_needs_its_branches(self):
+        full = f"SF:app/src/calc.py\n{self.LINES}{self.BRANCHES}end_of_record\n"
+        self.write("app/src/form.js", "const rate = 7;\n")
+        files = ["app/src/*"]
+        report = full + "SF:app/src/form.js\nDA:1,1\nend_of_record\n"
+        self.assertEqual(self.result(report, files=files)[0], "", "there's no condition")
+        self.write("app/src/form.js", "const rate = old ? 7 : 8;\n")
+        self.assertIn("has no branch data for `.js` files", self.result(report, files=files)[0])
+        self.config["exception"] = [{"rule": "branches-not-measured", "reason": "x", "decision": DECISION}]
+        self.assertEqual(self.result(report, files=files)[0], "")
+        self.assertIn("remove the exception", self.result(report + "SF:app/src/form.js\nBRDA:1,0,0,1\nend_of_record\n")[0])
+
+    def test_measured_code_that_is_not_in_the_repository_is_named(self):
+        full = f"SF:app/src/calc.py\n{self.LINES}{self.BRANCHES}end_of_record\n"
+        self.write("build/gen/form.py", "x = 1\n")
+        notes = self.result(full + "SF:build/gen/form.py\nDA:1,0\nend_of_record\nSF:/usr/lib/x.py\nDA:1,0\nend_of_record\n")[1]
+        self.assertIn("Measured code that isn't in the repository, for example because the build generates it. It doesn't count: "
+                      "`build/gen/form.py`.", notes)
+        self.assertNotIn("/usr/lib", notes)
+
     def test_new_code_cannot_hide_from_the_measurement(self):
         full = f"SF:app/src/calc.py\n{self.LINES}{self.BRANCHES}end_of_record\n"
         self.write("app/src/empty.py", "")
         self.write("app/tools/extra.py", "x = 1\n")
         self.write("app/schema.sql", "select 1")
-        problems, notes = self.result(full)
+        problems, _ = self.result(full)
         self.assertIn("app/src/empty.py isn't in the coverage report. If it has no code", problems)
         self.assertIn("app/tools/extra.py is in neither `files` nor `tests`", problems)
-        self.assertIn("Files below `app` that no coverage tool measured: `.sql`.", notes)
         (self.root / "app/tools/extra.py").unlink()
         self.assertEqual(self.result(full, without_code=["app/src/empty.py"])[0], "")
         self.assertIn("is listed in `without_code`, but it has code", self.result(full + "SF:app/src/empty.py\nDA:1,1\n")[0])

@@ -66,6 +66,7 @@ HOLDING = ("sdd:needs-input", "sdd:review-triage", "sdd:re-triage", "sdd:re-revi
 SESSION_WAIT, SESSION_POLL = 1200, 30  # seconds: a session can run for minutes after its last push
 QUIET = timedelta(hours=4)  # without any change, `watch` tells a person
 REVIEW_DUE = "the next review is due"
+WAITS = "nothing to do: it waits for an answer"
 BODY_LIMIT = 60000  # GitHub allows 65536 characters
 AGENT, MODEL = "sdd-developer", "claude-opus-5.6"
 COPILOT = "copilot-swe-agent[bot]"
@@ -250,26 +251,32 @@ def review_problems(run: Run, root: Path, head: str) -> list[str]:
 
 
 def step_problems(run: Run, root: Path) -> list[str]:
-    """A step has to move the modernization on. Otherwise an empty pull request would merge, and the same step would
-    start again and again."""
+    """A step has to move the modernization on. Otherwise an empty pull request would merge, and the same module would
+    start again after each merge, without an end."""
     def before(name: str) -> str:
         shown_file = subprocess.run(["git", "show", f"refs/remotes/origin/{run.branch}:{run.directory}/{name}"], cwd=root,
                                     capture_output=True, text=True, encoding="utf-8")
         return shown_file.stdout if shown_file.returncode == 0 else ""
 
-    def blocked(text: str) -> set[str]:
-        modules = json.loads(text)["modules"] if text else []
-        return {module["name"] for module in modules if module.get("status") == "blocked"}
+    def statuses(text: str) -> dict[str, str]:
+        return {module["name"]: module.get("status", "") for module in (json.loads(text)["modules"] if text else [])}
 
     old = auto_continue.parse_ledger(before("gates.md"))
     new = auto_continue.parse_ledger((root / run.directory / "gates.md").read_text(encoding="utf-8"))
     if new["tasks_done"] <= old["tasks_done"]:
         return [f"No work is logged yet: the ledger's history has nothing new compared with `{run.branch}`."]
-    step, plan = new["data"].get("step", ""), root / run.directory / "modules.json"
-    if step in blocked(before("modules.json")) & blocked(plan.read_text(encoding="utf-8") if plan.exists() else ""):
-        return [f"The module `{step}` waited for an answer before this step, and it still does. Ask its question, and port "
-                "it with the answer."]
-    return []
+    plan, step = root / run.directory / "modules.json", new["data"].get("step", "")
+    was, now = statuses(before("modules.json")), statuses(plan.read_text(encoding="utf-8") if plan.exists() else "")
+    if undone := [name for name, status in was.items() if status == "done" and now.get(name) != "done"]:
+        return [f"The module `{undone[0]}` was done before this step, so it has to stay done. Repair it here if it's wrong."]
+    if step == "understand":
+        moved, state = old["data"].get("understand") != "done", "this step was already done"
+    else:
+        # After the last module, a step can repair what the reviews of the whole find. Then no module starts again.
+        moved = was.get(step) != now.get(step) or bool(was) and set(was.values()) == {"done"}
+        state = f"the module `{step}` was already `{was.get(step)}`"
+    return [] if moved else [f"This step changed nothing in the plan: {state}. Port the module that `modernize.py next` names, or "
+                             "ask the question that blocks it and apply the answer."]
 
 
 def problems(repo: str, run: Run, changed: list[str], draft: bool, root: Path, head: str) -> list[str]:
@@ -635,7 +642,7 @@ def advance(repo: str, number: int, idle: bool = False) -> str:
         return "nothing to do: it isn't an open step of a modernization"
     if pr["draft"] and (state := progress(repo, pr, run)) != "done":
         if state == "waits":
-            return "nothing to do: it waits for an answer"
+            return WAITS
         if running(repo, pr["head"]["ref"]):
             return "waiting: Copilot still works on it"
         if state == "unasked":
@@ -729,6 +736,9 @@ def look_after(repo: str, run: Run, pr: dict) -> str:
     except Exception as error:
         alarm(repo, number, run, told(error), head)
         return told(error)
+    # SDD gates sets the label together with its notice.
+    if result == WAITS and quiet(pr) and "sdd:needs-input" not in {label["name"] for label in pr["labels"]}:
+        alarm(repo, number, run, "a question is open, but nobody was told. See `questions.md`", head)
     if result.startswith("waiting: ") and quiet(pr) and not escalated(repo, number):
         alarm(repo, number, run, result.removeprefix("waiting: "), head)
     return result
@@ -775,9 +785,9 @@ def finish(repo: str, run: Run) -> str:
     if found := open_pulls(repo, head=f"{repo.partition('/')[0]}:{run.branch}", base=default):
         return f"#{found[0]['number']} takes the result to `{default}`"
     issue = request_of(repo, run.issue)
-    fetch(run.branch)
+    fetch(default, run.branch)
     with checkout(f"origin/{run.branch}") as tree:
-        points = open_points(tree)
+        points = open_points(tree, f"origin/{default}")
     if len(points) > BODY_LIMIT:
         points = points[:BODY_LIMIT].rpartition("\n")[0] + "\n- … and more: see the summary of `Project checks`."
     subject = re.sub(r"^\[[^\]]*\]:?\s*", "", issue["title"]).strip()
@@ -790,6 +800,9 @@ def finish(repo: str, run: Run) -> str:
 ### What no check can judge
 
 {points}
+
+What the check counted is in the summary of `Project checks`: the cases per module, the lines and branches of both sides,
+and lines that the coverage tool doesn't count.
 
 Merging ends the modernization. Later changes to the new code are ordinary features
 ([what to do next](../blob/{default}/docs/modernization.md#after-the-merge)).
@@ -807,14 +820,14 @@ Refs #{run.issue}"""
     return f"opened #{pr.get('number', '?')} into `{default}`. A person reviews and merges it"
 
 
-def open_points(tree: Path) -> str:
+def open_points(tree: Path, main: str) -> str:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "speckit/extensions/agentic/scripts/python"))
     import modernize
 
     try:
         config = modernize.load_config(tree)
-        found = modernize.open_points(config, modernize.load_modules(tree / config["spec"]), modernize.load_cases(tree),
-                                      modernize.known_files(tree))
+        found = modernize.open_points(tree, config, modernize.load_modules(tree / config["spec"]),
+                                      modernize.load_cases(tree), modernize.known_files(tree), main)
     except modernize.Invalid as error:
         raise Stop(f"the modernization branch is broken: {error}") from None
     return "\n".join(f"- {point}" for point in found) or "Nothing."
