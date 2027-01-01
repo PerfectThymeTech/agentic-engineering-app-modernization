@@ -70,7 +70,7 @@ def during_conflict(repo: str, pr: dict, deadline: float) -> str | None:
     sessions = continuation.agent_sessions(continuation.branch_runs(repo, pr["head"]["ref"], deadline=deadline))
     if any(run["status"] != "completed" for run in sessions):
         return continuation.handoff_key(pr, sessions[-1])
-    if continuation.enabled(os.environ.get("SDD_AUTO_CONTINUE")):
+    if continuation.enabled(os.environ.get("SDD_AUTO_CONTINUE"), pr):
         decision, *_ = assess(repo, pr, deadline=deadline)
         if decision.get("expected"):
             return "sweep" if decision["action"] == "relay" else ""
@@ -93,7 +93,7 @@ def from_gates(repo: str, number: int) -> str:
     locked = continuation.TRIAGE_LOCK_LABEL in {label["name"] for label in pr.get("labels") or []}
     if (judged and not locked) or code_review.sweep.stale_lock(repo, pr):
         sweep = "the triage round that the gates saw is over"
-    if copilot and continuation.enabled(os.environ.get("SDD_AUTO_CONTINUE")):
+    if copilot and continuation.enabled(os.environ.get("SDD_AUTO_CONTINUE"), pr):
         decision, _, sessions = assess(repo, pr)
         reason = decision["reason"]
         if decision["action"] in ("relay", "stop"):

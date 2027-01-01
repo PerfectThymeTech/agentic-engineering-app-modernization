@@ -120,7 +120,9 @@ if ($Hook) {
     if ((Test-Path $ledger) -and (Select-String -Path $ledger -Pattern '^awaiting:\s*human' -Quiet)) {
         $summary += "; waiting on human answers in $featureDir/questions.md"
     }
-    Write-Output "$summary. Run /speckit-agentic-status for details or /speckit-agentic-start to continue."
+    $resume = 'start'
+    if ((Test-Path $ledger) -and (Select-String -Path $ledger -Pattern '^kind:\s*modernize' -Quiet)) { $resume = 'modernize' }
+    Write-Output "$summary. Run /speckit-agentic-status for details or /speckit-agentic-$resume to continue."
     exit 0
 }
 

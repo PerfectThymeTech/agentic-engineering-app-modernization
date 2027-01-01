@@ -349,11 +349,11 @@ def continuation_note(repo: str, number: str, ledger_dir: Path, head_sha: str) -
     sweep's own decision (auto_continue.decide) and trust rule, so it shows when continuation stopped."""
     mode = os.environ.get("SDD_AUTO_CONTINUE")
     # Without the blocklist (an older sdd-gates.yml), trust can't match the sweep's: keep manual guidance.
-    if not auto_continue.enabled(mode) or "BLOCKED_USERS" not in os.environ:
+    if "BLOCKED_USERS" not in os.environ:
         return ""
     read = lambda name: (ledger_dir / name).read_text(encoding="utf-8") if (ledger_dir / name).exists() else ""
     ledger = auto_continue.parse_ledger(read("gates.md"), read("tasks.md"), read("questions.md"))
-    if auto_continue.waiting_reason(ledger):
+    if not (auto_continue.enabled(mode) or auto_continue.modernizes(ledger)) or auto_continue.waiting_reason(ledger):
         return ""
     pr = json.loads(gh("api", f"repos/{repo}/pulls/{number}"))
     if auto_continue.pr_skip_reason(repo, pr) or pr["head"].get("sha") != head_sha:
@@ -402,8 +402,9 @@ def matches_issue(body: str, snapshot: dict) -> bool:
         return False
     authored = BLOCK_RE.sub("", body)
     closes = sdd_gates.closing_issues(authored)
-    if snapshot["kind"] == "assess":
-        # Cloud agent sessions append `Fixes #N` for the assessment's own issue; only other issues conflict.
+    if snapshot["kind"] in ("assess", "modernize"):
+        # Cloud agent sessions append `Fixes #N` for their own issue; only other issues conflict. A modernization's
+        # step pull requests close nothing, because GitHub closes issues only from the default branch.
         return closes <= {int(issue)} and int(issue) in sdd_gates.referenced_issues(authored)
     return closes == {int(issue)}
 

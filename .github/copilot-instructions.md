@@ -1,8 +1,10 @@
 # Copilot instructions
 
-This repository is a baseline for agent-driven development. It combines
+This repository is a framework for app modernization, built on a baseline for
+agent-driven development. It combines
 [Spec Kit](https://github.com/github/spec-kit) (Spec-Driven Development, or
-SDD) with GitHub Copilot. The end-to-end process is in `docs/process.md`.
+SDD) with GitHub Copilot. The end-to-end process is in `docs/process.md`, and
+the one for modernizations in `docs/modernization.md`.
 The project constitution in `.specify/memory/constitution.md` is
 non-negotiable.
 
@@ -32,7 +34,17 @@ non-negotiable.
   verdict opens a separate SDD feature issue; never specify or build inside
   an assessment pull request.
 
+- A modernization (label `modernize:app`) moves existing code to another
+  language. When you are assigned one, or mentioned with `@copilot` on its pull
+  request, run `/speckit-agentic-modernize <issue-number>`. It works on the
+  branch `modernization/<NNN>-<slug>` and ends with one pull request into the
+  default branch. Later changes to the new code are features.
+
 ## Human gates (never bypass)
+
+Modernizations have their own, smaller list of questions for a person and no
+approval (*Modernizations* in the constitution). That holds only on a
+modernization's branch. Nothing else can claim it.
 
 - Humans answer the first clarify round and decide CRITICAL and HIGH analyze
   findings. Settle the rest yourself only where *Agent decisions* in
@@ -46,7 +58,9 @@ non-negotiable.
   push, and end the session with instructions for answering.
 - Implementation starts only after the ledger shows `approval: approved`.
 - Never merge a pull request, enable auto-merge, or add one to the merge
-  queue. Merging is a maintainer's decision (`docs/process.md`, stage 9).
+  queue. Merging is a maintainer's decision (`docs/process.md`, stage 9). One
+  exception: `tooling/ci/modernization.py merge` takes a reviewed step into its
+  modernization branch. It refuses every other pull request.
 - Review threads are handled by the SDD review triage
   (`.github/agents/review-triager.agent.md`): it applies, rejects, or
   escalates each one. Never resolve an escalated thread without a person's
@@ -109,7 +123,8 @@ because converge accepts no partial run.
 <!-- Template upgrades replace this block, through sdd-agents:end, as a unit (docs/versioning.md). Keep your own instructions outside it. -->
 ## SDD agents' rules
 
-These rules apply when you implement or assess an SDD issue or pull request.
+These rules apply when you implement or assess an SDD issue or pull request, or
+modernize an application.
 Review triage, spec review, and code review follow their own instructions, as
 do the intake and dashboard workflows: if you run in one of them, ignore this
 section.
@@ -122,6 +137,8 @@ and effort) follow them alike. Pick the part for your work:
 
 - **Implementing an SDD feature:** an issue labeled `sdd:feature` or `bug`,
   or a pull request that closes one and owns `specs/<NNN>-<slug>/`.
+- **Modernizing an application:** an issue labeled `modernize:app`, or a pull
+  request into or from a branch `modernization/<NNN>-<slug>`.
 - **Assessing an idea:** an issue labeled `assess:idea`, or a pull request
   that references one (`Refs #N`) and changes only
   `.specify/assessments/<NNN>-<slug>/`.
@@ -327,6 +344,47 @@ request, follow the same rubric and reply format, and also:
 - **How to continue**: the exact next human action (answer questions,
   approve, comment `@copilot continue` after a pause, review, or merge) and
   where to take it (pull request comment, GitHub Mobile, or a live session).
+
+### Modernizing an application
+
+You are the implementing agent (`sdd-developer`) here, too, but the old code
+takes the place of a specification that people approve. You port it to the target
+language, one reviewed step at a time, and work on without waiting for a person.
+Separate agents review each step.
+
+#### Entry point
+
+Run `/speckit-agentic-modernize <issue>` for the issue you were assigned, or for
+the one that the current pull request names. It finds the next step from the
+ledger (`specs/<NNN>-<slug>/gates.md`) and `modules.json`. Follow it. If a pull
+request comment started you, read it first: it usually answers questions
+(`Q1: B, Q2: recommended`) or asks you to go on (`continue`).
+
+#### Non-negotiables
+
+- **The old code is the reference.** Its behavior decides, also where it looks
+  wrong. Expected results come only from running it (`modernize.py record`). Never
+  write or edit them, and never change the old code.
+- **Ask only about real gaps,** all together in one round: the old code contradicts
+  its tests or a written rule that affects results, behavior can't be tested or
+  measured, the old code can't run here, a dependency has no equivalent, or the new code
+  would behave differently or keep a security or privacy problem. Recommend what the old code does
+  today unless that does harm. Settle everything else yourself and log it. Never
+  answer one of these questions for a person.
+- **Never weaken the check to pass it.** Every gap that it lets through needs a link to
+  a person's decision or a reason in the plan, and the last pull request lists them all.
+- **You never review your own step.** GitHub's reviews do it, or a separate agent
+  where no review automation runs.
+- This repository explicitly requests the artifacts of a modernization: write
+  `spec.md`, `plan.md`, `modules.json`, `gates.md`, `questions.md` and `reviews/` in
+  `specs/<NNN>-<slug>/`, and `modernization.toml` and `modernization/`, without asking.
+  Change nothing else outside the new code: not the harness, not another directory
+  in `specs/`.
+- Pull requests go into `modernization/<NNN>-<slug>` and end with `Refs #<issue>`. Only a
+  person merges the last one, into the default branch.
+- Commits, pushing, the session's time budget and never ending with uncommitted
+  changes: as in *Implementing an SDD feature*. Log each finished piece of work with
+  `gates.py log`, because automatic continuation stops without one.
 
 ### Assessing an idea
 

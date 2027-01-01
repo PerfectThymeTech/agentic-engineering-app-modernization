@@ -59,6 +59,52 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(auto_continue.waiting_reason(assess), "not a feature ledger")
 
 
+class ModernizationTest(unittest.TestCase):
+    """A modernization goes on after a session without SDD_AUTO_CONTINUE and without an approval."""
+
+    STEP = {"base": {"ref": "modernization/012-billing"}}
+
+    def ledger(self, *history, state="in-progress", awaiting="agent", questions=""):
+        front = (f"---\nkind: modernize\nissue: 12\nawaiting: {awaiting}\nunderstand: done\nstep: tax\n"
+                 f"step_state: {state}\n---\n")
+        entries = "".join(f"- 2026-12-10 — {entry}\n" for entry in history)
+        return auto_continue.parse_ledger(f"{front}\n## History\n\n{entries}", "", questions)
+
+    def test_only_its_step_pull_requests_continue_without_the_variable(self):
+        for value, pr, expected in (("off", self.STEP, True), ("", self.STEP, True), ("off", {"base": {"ref": "main"}}, False),
+                                    ("off", None, False), ("on", {"base": {"ref": "main"}}, True)):
+            with self.subTest(value=value, pr=pr):
+                self.assertEqual(auto_continue.enabled(value, pr), expected)
+
+    def test_it_waits_for_a_person_or_the_review_of_a_finished_step(self):
+        self.assertEqual(auto_continue.waiting_reason(self.ledger()), "")
+        for how, reason in (({"state": "done"}, "the current step is done"), ({"awaiting": "human"}, "waits on `human`"),
+                            ({"questions": "---\nstatus: open\n---\n"}, "open questions")):
+            with self.subTest(how=how):
+                self.assertIn(reason, auto_continue.waiting_reason(self.ledger(**how)))
+
+    def test_it_goes_on_while_sessions_finish_work_and_stops_when_one_does_not(self):
+        runs = [run(7), run(8, at="2026-12-10T11:40:00Z")]
+        worked = self.ledger("cases for tax", "paused after the cases: session time budget")
+        self.assertTrue(auto_continue.paused_work(worked))
+        first = auto_continue.decide(worked, runs[:1], [], NOW)
+        self.assertEqual((first["action"], first["session"]), ("relay", 1))
+        body = auto_continue.relay_body(worked, first)
+        self.assertTrue(body.startswith("@copilot continue: run `/speckit-agentic-modernize 12` and resume step `tax`"), body)
+        self.assertIn("*Modernizing an application* rules in `.github/copilot-instructions.md`", body)
+        marker, = auto_continue.relays([{"body": body, "created_at": "2026-12-10T11:30:00Z"}], lambda comment: True)
+        # Pausing and resuming alone is no progress.
+        idle = self.ledger("cases for tax", "paused after the cases", "resumed: port", "paused after nothing")
+        stop = auto_continue.decide(idle, runs, [marker], NOW)
+        self.assertEqual((stop["action"], stop["reason"]), ("stop", "the last automatic session logged no finished work"))
+        ported = self.ledger("cases for tax", "paused", "resumed", "tax ported", "paused")
+        self.assertEqual(auto_continue.decide(ported, runs, [marker], NOW)["session"], 2)
+        broken = auto_continue.relay_body(ported, first, problem="The check `Project checks` failed for c0ffee0")
+        self.assertIn("go on from the ledger. The step isn't finished, so solve this first: The check `Project checks` failed for c0ffee0. Push", broken)
+        note = auto_continue.status_note("off", ported, [marker], auto_continue.decide(ported, runs, [marker], NOW))
+        self.assertIn("(1 of up to 8 automatic sessions used for this pull request)", note)
+
+
 class DecideTest(unittest.TestCase):
     def decide(self, led=None, runs=(run(7),), earlier=(), now=NOW):
         return auto_continue.decide(led or ledger(), list(runs), list(earlier), now)
@@ -193,7 +239,7 @@ class CheckPrTest(unittest.TestCase):
           "head": {"ref": "copilot/x", "sha": "abc", "repo": {"full_name": "o/r"}}}
 
     def check(self, pr=None, gates=ledger_text(), runs=(run(7),), comments=(), token="pat",
-              files=("specs/042-x/gates.md",), live_pr=None, sender="owner", now=NOW, landed=()):
+              files=("specs/042-x/gates.md",), live_pr=None, sender="owner", now=NOW, landed=(), problem="", questions=""):
         posted, notified = [], []
         pr = self.PR if pr is None else pr
 
@@ -218,8 +264,10 @@ class CheckPrTest(unittest.TestCase):
                 return json.dumps(pr if live_pr is None else live_pr)
             if path == "repos/o/r/contents/specs/042-x/gates.md?ref=merged" and "specs/042-x/gates.md" not in landed:
                 raise subprocess.CalledProcessError(1, args, stderr="gh: Not Found (HTTP 404)")
-            if "/contents/specs/042-x/gates.md" in path:
+            if "/contents/specs/042-x/gates.md" in path and gates:
                 return gates
+            if "/contents/specs/042-x/questions.md" in path and questions:
+                return questions
             if "/contents/specs/042-x/tasks.md" in path:
                 return tasks_text(3, 20)
             if "/contents/" in path:
@@ -239,7 +287,7 @@ class CheckPrTest(unittest.TestCase):
                 patch.object(auto_continue, "gh_pages", side_effect=gh_pages), \
                 patch.object(auto_continue.subprocess, "run", side_effect=lambda a, **k: notified.append(a)), \
                 redirect_stdout(StringIO()):
-            result = auto_continue.check_pr("o/r", pr, lambda login: login == "owner", token, False, now)
+            result = auto_continue.check_pr("o/r", pr, lambda login: login == "owner", token, False, now, problem)
         return result, posted, notified
 
     def test_posts_the_relay_with_the_maintainer_token(self):
@@ -248,6 +296,29 @@ class CheckPrTest(unittest.TestCase):
         (args, token), = posted
         self.assertEqual((args[3], token), ("repos/o/r/issues/14/comments", "pat"))
         self.assertIn("@copilot continue", args[-1])
+
+    def test_a_step_with_a_problem_goes_on_whatever_its_ledger_says(self):
+        pr = dict(self.PR, base={"ref": "modernization/042-x"})
+        done = ("---\nkind: modernize\nissue: 42\nawaiting: agent\nunderstand: done\nstep: tax\nstep_state: done\n---\n\n"
+                "## History\n\n- 2026-12-10 \u2014 tax ported\n")
+        # Without a ledger, the session ended before its first push.
+        for gates in (done, ""):
+            with self.subTest(gates=gates):
+                (action, reason), posted, _ = self.check(pr=pr, gates=gates, files=(), problem="The check `x` failed")
+                self.assertEqual(action, "relay", reason)
+                self.assertIn("/speckit-agentic-modernize 42` and go on from the ledger. The step isn't finished, so solve "
+                              "this first: The check `x` failed. Push", posted[0][0][-1])
+                self.assertEqual(self.check(pr=pr, gates=gates, files=(), runs=())[0][0], "skip")
+        # It waits for a person only as long as a question is open.
+        waiting = done.replace("awaiting: agent", "awaiting: human")
+        for questions, action in (("---\nstatus: open\n---\n", "skip"), ("---\nstatus: answered\n---\n", "relay")):
+            self.assertEqual(self.check(pr=pr, gates=waiting, files=(), problem="x", questions=questions)[0][0], action)
+        # The next session pushed nothing either.
+        marker = self.check(pr=pr, gates=done, files=(), problem="x")[1][0][0][-1].removeprefix("body=")
+        comment = {"user": {"type": "User", "login": "owner"}, "body": marker, "created_at": "2026-12-10T11:30:00Z"}
+        (action, _), posted, notified = self.check(pr=pr, gates=done, files=(), problem="x", comments=[comment],
+                                                   runs=(run(7), run(8, at="2026-12-10T11:40:00Z")))
+        self.assertEqual((action, posted, len(notified)), ("stop", [], 1))
 
     def test_does_not_post_when_the_live_pr_closed_or_advanced(self):
         for live_pr in (dict(self.PR, state="closed"), dict(self.PR, head=dict(self.PR["head"], sha="new")),
@@ -509,6 +580,11 @@ class StoppedNoticeTest(unittest.TestCase):
         self.assertIn("<!-- sdd-notify:continue-stopped key=cap-1 -->", posted[0])
         run([{"user": {"login": "github-actions[bot]"}, "created_at": "2026-12-10T12:00:00Z", "body": posted[0]}])
         self.assertEqual(len(posted), 1, "once per stop")
+        # A step of a modernization closes no issue, but the person who opened it has to know.
+        pr.update(body="Refs #12", base={"ref": "modernization/012-billing"})
+        run([])
+        self.assertTrue(posted[1].startswith("\U0001f514 @carol @bob:"), posted[1])
+        self.assertEqual(notify.issue_of(pr), "12")
 
 
 if __name__ == "__main__":

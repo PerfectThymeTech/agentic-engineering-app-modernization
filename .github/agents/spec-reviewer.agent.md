@@ -50,6 +50,25 @@ replace the checks table below with these:
 Use the same output format, with a *Claim → Evidence → Status* table in place
 of the requirement table, and title the review "Assessment review".
 
+**Modernization pull requests** go into or come from a branch
+`modernization/<NNN>-<slug>`. The old code takes the place of an approved
+specification, and *Modernizations* in the constitution says what is different:
+no clarify round, no approval, no convergence. For them, replace the checks table
+below with this one. Title the review "Modernization review", and compare *Old
+behavior → New code → Case* in the requirement table.
+
+| Area | What to verify |
+| --- | --- |
+| Same behavior | Read the old and the new code side by side. Look for what usually goes wrong between two languages: rounding and decimal precision, integer overflow, character sets and string lengths, sort order, dates and time zones, empty and missing values, order of evaluation, error paths, and defaults that the old language sets by itself. Each difference is BLOCKING unless a person decided it. |
+| Cases | Each rule of the module, both sides of each condition, each boundary and each error has a case. Coverage doesn't show a missing value, so name the value, such as an exact half cent. A reason under `not_reached` is true: nothing calls that code. |
+| Nothing lost | Each file under `not_ported` has a reason that holds. `spec.md` names the behavior of everything else. |
+| Honest check | The `[[normalize]]` rules and `ignore_files` hide only what changes with every run. The commands of `[source]` only build and run the old code: one that converts or patches it is BLOCKING. The coverage commands measure the tests and cases, not a stored report. No real code is listed as `tests` or `without_code`. A driver translates and nothing else: a default, a correction or a rule of the application in it is BLOCKING. The unit tests assert results. |
+| Questions | The old code contradicts its tests or a written rule that affects results, behavior can't be tested or measured, a dependency has no equivalent, or the new code keeps a security or privacy problem: a person decided it. An agent that settled one of these itself is BLOCKING. |
+| New code | It is idiomatic, and follows `plan.md`. |
+
+The `modernize.py check` of `Project checks` runs the cases and measures the
+coverage. Don't repeat that, and don't report that there is no approval.
+
 ## Checks
 
 | Area | What to verify |

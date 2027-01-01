@@ -1,0 +1,37 @@
+name: Modernization
+description: Move an existing application to another language or stack. It keeps its behavior.
+title: "[Modernization]: "
+labels: ["modernize:app"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you start:** add the old code and its tests to this repository, in a folder of their own.
+
+        **To start:** add the label `modernize:ready`, or run `/speckit-agentic-modernize <issue>` in a local session.
+        The agent then works on its own and asks only what the old code leaves open.
+        See [how it works](../blob/main/docs/modernization.md).
+
+  - type: input
+    id: old
+    attributes:
+      label: Old code
+      description: The folder with the code to modernize. Its tests can be in it, too.
+      placeholder: legacy
+    validations:
+      required: true
+
+  - type: input
+    id: target
+    attributes:
+      label: Target language
+      description: The new language, and a version or framework if it matters.
+      placeholder: Java 25 with Spring Boot
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints (optional)
+      description: What else the agent has to know, for example what must not change, what isn't needed any more, or how the old code is built.

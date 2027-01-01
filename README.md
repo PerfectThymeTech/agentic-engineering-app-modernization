@@ -1,6 +1,30 @@
-# Agentic engineering baseline
+# Agentic app modernization
 
-A template repository for agent-driven software development. GitHub issues
+A template repository that moves existing applications to a modern language. Add the
+old code, name the target language, and GitHub Copilot agents do the rest: they work
+out what the old code does, port it module by module, and prove that the new code does
+the same. You review and merge the result once.
+
+```text
+Old code + target language 🧑 ─► understand ─► port a module ─► compare with the old code ─► review ─► next module …
+                              ─► one pull request ─► merge 🧑
+```
+
+- **Any language to any other.** The same input goes into the old and the new code, and the
+  results must be equal. Your build and test commands go into one small file, which the
+  agent fills in.
+- **Proof instead of trust.** CI runs the old and the new code side by side, and the new
+  code's tests must cover 100% of its lines and branches. Gaps in the old tests are closed
+  first, by recording what the old code really does.
+- **Few questions.** There's no plan to approve. The agent asks only what the old code
+  leaves open, all at once and with a recommendation.
+
+**[Modernize an application](docs/modernization.md)** has the three steps to start, and
+says what the proof can't show.
+
+## After the migration: agent-driven development
+
+The repository is also a baseline for everything that you build next. GitHub issues
 become merged pull requests through
 [Spec-Driven Development](https://github.com/github/spec-kit) (SDD). GitHub
 Copilot agents do the specifying, planning, building, and reviewing. Humans
@@ -11,7 +35,7 @@ Issue ─► specify ─► clarify loop 🧑 ─► plan/tasks ─► analyze l
       ─► implement ─► converge loop ─► reviews ─► review triage (🧑 escalations) ─► merge 🧑
 ```
 
-## What makes it different
+### What makes it different
 
 - **Human-gated loops that repeat until clean.** `/speckit-clarify` asks you
   everything in one round, and `/speckit-analyze` asks about serious findings.
@@ -45,7 +69,7 @@ Issue ─► specify ─► clarify loop 🧑 ─► plan/tasks ─► analyze l
   `go` opens a pre-filled feature request, and a `kill` closes the idea with
   its reason on record.
 
-## Quick start
+### Quick start for a feature
 
 1. **Open an issue** with the *Feature request (SDD)* form.
 2. **Add the `sdd:ready` label.** The intake workflow assigns Copilot with
@@ -71,6 +95,7 @@ Read the full cycle in **[docs/process.md](docs/process.md)**.
 
 | Document | Contents |
 | --- | --- |
+| [Modernization](docs/modernization.md) | Moving an application to another language: quick start, what the agents do and ask, what the comparison proves, the config file, drivers, troubleshooting |
 | [Vision](docs/vision.md) | The vision for agent-driven engineering projects: the customer lifecycle and the development cycle as two connected loops that carry a project through four stages: Explore, Design, Prove, and Scale |
 | [Process](docs/process.md) | One feature from issue to merge, answer formats, labels, the ledger, troubleshooting |
 | [Idea assessment](docs/assessment.md) | The optional step before a feature: assessing an idea to a human-accepted `go` or `kill` through issues and pull requests |
@@ -92,11 +117,11 @@ Read the full cycle in **[docs/process.md](docs/process.md)**.
   skills/speckit-*/      Spec Kit skills (generated; don't edit)
   hooks/speckit.json     Session-start context hook (generated)
   instructions/          Path-specific Copilot instructions
-  ISSUE_TEMPLATE/        Feature request (SDD), idea assessment, and bug forms;
+  ISSUE_TEMPLATE/        Modernization, feature request (SDD), idea assessment, and bug forms;
                          the chooser links to Discussions
   DISCUSSION_TEMPLATE/   The Ideas discussion form
-  workflows/             SDD gates, CI, Copilot setup steps, Spec Kit sync,
-                         assessment outcome, triage sweep; agentic workflows
+  workflows/             SDD gates, CI, modernization, Copilot setup steps, Spec Kit
+                         sync, assessment outcome, triage sweep; agentic workflows
                          (*.md, compiled to *.lock.yml): intakes, reviews,
                          triage, dashboard
   copilot-instructions.md
@@ -105,11 +130,15 @@ Read the full cycle in **[docs/process.md](docs/process.md)**.
   assessments/<NNN>-<slug>/  One directory per idea assessment: intake,
                          research, problem, concept, decision, gates.md
 specs/<NNN>-<slug>/      One directory per feature: spec, plan, tasks,
-                         gates.md (ledger), questions.md
+                         gates.md (ledger), questions.md. A modernization also has
+                         modules.json
+modernization.toml       Only for a modernization: how to build, test and run both sides
+modernization/           Only for a modernization: cases and drivers
+samples/                 An example application to modernize; you can delete it
 tooling/
   speckit/               Sources for the agentic-sdd preset, the agentic
                          extension, the git config, and the pinned VERSION
-  ci/                    SDD gates, author gate, triage sweep, and outcome logic
+  ci/                    SDD gates, modernization, author gate, triage sweep, and outcome logic
   repo/                  Labels, ruleset, setup and enable scripts
   tests/                 Harness unit tests
 infra/                   Terraform and an example app for Azure, switched off;

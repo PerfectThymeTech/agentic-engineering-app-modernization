@@ -99,13 +99,20 @@ jobs:
         # workflow and its scripts always match, also on a branch whose own
         # scripts predate this workflow. The merge queue's commit already
         # contains the default branch. Scripts keep accepting the arguments
-        # that older copies of this workflow pass.
+        # that older copies of this workflow pass. A modernization merges without
+        # a person and may not change these scripts, so there it's always the
+        # default branch's copy.
         id: harness
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
+          BRANCHES: ${{ github.event.pull_request && format('{0} {1}', github.event.pull_request.base.ref, github.event.pull_request.head.ref) || '' }}
+          PR: ${{ inputs.pr }}
         run: |
           set -euo pipefail
+          if [ -n "${PR}" ]; then
+            BRANCHES="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '"\(.base.ref) \(.head.ref)"')"
+          fi
           dir="tooling/ci"
           revision="$(git rev-parse HEAD)"
           base="refs/remotes/origin/${DEFAULT_BRANCH}"
@@ -119,6 +126,9 @@ jobs:
             echo "Merge queue: the queued commit's scripts."
           elif ! git rev-parse -q --verify "${base}^{commit}" >/dev/null; then
             echo "::warning::${base} isn't available; using the pull request's own gate scripts."
+          elif [[ " ${BRANCHES:-}" =~ \ modernization/[0-9]{3,7}- ]]; then
+            extract "${base}"
+            echo "Modernization: gate scripts from ${DEFAULT_BRANCH}."
           elif ! git diff --quiet "$(git merge-base "${base}" HEAD)" HEAD -- tooling/ci; then
             if [ "${GITHUB_SHA}" = "$(git rev-parse HEAD)" ]; then
               echo "This pull request changes tooling/ci: its own gate scripts run."
@@ -258,6 +268,11 @@ jobs:
           QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}
           HARNESS: ${{ steps.harness.outputs.dir }}
           APPROVAL_HISTORY: ${{ steps.pr.outputs.approval_history }}
+          # Only these branches make a pull request a modernization (tooling/ci/modernization.py).
+          SAME_REPO: ${{ steps.pr.outputs.same_repo }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          AGENTIC_WORKFLOWS: ${{ vars.AGENTIC_WORKFLOWS }}
+          BLOCKED_USERS: ${{ vars.GH_AW_GITHUB_BLOCKED_USERS }}
         run: |
           set -euo pipefail
           pr="${RUNNER_TEMP}/pr.json"
@@ -267,10 +282,11 @@ jobs:
           TRIAGE_RUNNING="$(jq -r '[.labels[].name] | index("sdd:review-triage") != null' "${pr}")"
           PR_BODY="$(jq -r '.body // ""' "${pr}")"
           BASE_REF="$(jq -r .base.ref "${pr}")"
+          HEAD_REF="$(jq -r .head.ref "${pr}")"
           QUEUE_BASE_REF="${QUEUE_BASE_REF#refs/heads/}"
           COPILOT_REVIEWS="${RUNNER_TEMP}/reviews.jsonl"
           PR_EVENTS="${RUNNER_TEMP}/events.jsonl"
-          export BASE_SHA BASE_REF IS_DRAFT EXEMPT TRIAGE_RUNNING PR_BODY QUEUE_BASE_REF COPILOT_REVIEWS PR_EVENTS
+          export BASE_SHA BASE_REF HEAD_REF IS_DRAFT EXEMPT TRIAGE_RUNNING PR_BODY QUEUE_BASE_REF COPILOT_REVIEWS PR_EVENTS
           echo "triage_running=${TRIAGE_RUNNING}" >> "${GITHUB_OUTPUT}"
           python3 "${HARNESS}/sdd_gates.py"
 

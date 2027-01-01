@@ -312,6 +312,16 @@ jobs:
             why="Its daily limit of ${AI_LIMIT} AI credits is used up or couldn't be checked ([what you can do](${GITHUB_SERVER_URL}/${repo}/blob/HEAD/docs/setup.md#daily-ai-credit-budget)). Add the \`sdd:re-review\` label later to start it again."
           fi
           gh pr comment "${PR}" --repo "${repo}" --body "The spec-conformance review ended without a review ([run](${RUN_URL})). ${why}"
+      - name: Move a modernization on
+        # A dispatched review doesn't belong to the pull request, so its end
+        # starts nothing (docs/modernization.md).
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          base="$(gh pr view "${PR}" --repo "${GITHUB_REPOSITORY}" --json baseRefName --jq .baseRefName)"
+          case "${base}" in
+            modernization/*) gh workflow run modernization.yml --repo "${GITHUB_REPOSITORY}" --ref "${DEFAULT_BRANCH}" -f pr="${PR}" ;;
+          esac
 ---
 
 # SDD spec-conformance review
@@ -394,6 +404,10 @@ in the reviewer instructions:
    against the idea issue and the pull request comments that answered
    questions or accepted the verdict, and title the review "Assessment
    review".
+   If the base or the head branch is `modernization/<NNN>-<slug>`, follow the
+   *Modernization pull requests* section of the reviewer instructions instead:
+   compare the new code with the old code, which is in the workspace, and with
+   `specs/<NNN>-<slug>/`. There is no approval and no `sdd-scope`.
 2. Submit exactly one pull request review in the format the reviewer
    instructions define. Add an inline comment
    (`create_pull_request_review_comment`) on the affected line for every

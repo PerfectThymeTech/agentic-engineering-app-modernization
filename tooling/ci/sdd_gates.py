@@ -24,6 +24,10 @@ Rules:
     covers their content, until two reviews completed since they last became
     ready (code_review.py). In the merge queue this is the pull request's own
     head, not the queue's commit.
+  * A modernization (docs/modernization.md) has a ledger without an approval. It counts only on a pull request into or
+    from the branch ``modernization/<NNN>-<slug>`` whose issue a person with write access wrote with the Modernization
+    form (modernization.py), and such a pull request accepts no other ledger and no exemption. Steps into that branch
+    need ``gates.py check --require step``; the last pull request, into the default branch, needs ``--require merge``.
   * An idea assessment pull request owns exactly one directory under
     .specify/assessments/ and contains evidence only: no feature specs and no
     behavior changes. An existing assessment can only be continued by a PR
@@ -36,8 +40,9 @@ TRIAGE_RUNNING ("true"/"false"), optional CHANGED_FILES (legacy path list).
 Merge groups also require QUEUE_ENTRIES, QUEUE_BASE_REF, QUEUE_PR and
 APPROVAL_HISTORY (the pull request's own head, set only in the merge queue)
 from the live queue and event. COPILOT_REVIEWS and PR_EVENTS (JSON Lines
-files with all reviews and events of the pull request) and BASE_REF (its base
-branch), optional GITHUB_STEP_SUMMARY and GITHUB_OUTPUT. Outside the merge
+files with all reviews and events of the pull request), BASE_REF, HEAD_REF (its
+branches), SAME_REPO ("true"/"false") and DEFAULT_BRANCH, without which nothing
+counts as a modernization, AGENTIC_WORKFLOWS, optional GITHUB_STEP_SUMMARY and GITHUB_OUTPUT. Outside the merge
 queue, the fetched tip of BASE_REF replaces BASE_SHA: GitHub stores the base
 when the branch is pushed, so it can predate commits that are on both branches.
 """
@@ -55,6 +60,7 @@ from typing import Callable, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auto_continue  # noqa: E402  (tooling/ci, next to this script)
+import modernization  # noqa: E402
 from auto_continue import closes_feature, closing_issues, own_features  # noqa: E402
 
 GATES = Path(".specify/extensions/agentic/scripts/python/gates.py")
@@ -407,7 +413,12 @@ def review_required(reviews_file: str, events_file: str, base_branch: str, head:
         if result.covered:
             ended = code_review.spec_follow_up(reviews, events, base, head) == "ended"
             return False, f"{code_review.SPEC_ENDED}." if ended else ""
-        if not code_review.changes_requested(reviews) and code_review.requirement_ended(reviews, events):
+        ended = (not code_review.changes_requested(reviews)
+                 and code_review.requirement_ended(reviews, events, code_review.limit(base)))
+        if ended and code_review.merges_itself(base):
+            return True, (f"Copilot code review required: {result.reason}. The automatic ones are used up, and nobody "
+                          "else looks at this step. Re-request a review from Copilot; then it merges by itself.")
+        if ended:
             return False, (f"No further Copilot code review is required: {code_review.LIMIT} completed since the pull "
                            f"request became ready. Before merging, check what no review saw: {result.reason}. "
                            "To have it reviewed, re-request a review from Copilot.")
@@ -424,7 +435,9 @@ def evaluate(paths: list[str], draft: bool, exempt: bool,
              unresolved: int = 0, escalated: int = 0, triage_running: bool = False,
              references: Optional[set[int]] = None, approval_history: str = "HEAD", queue_head: str = "",
              review: Callable[[], tuple[bool, str]] = lambda: (True, REVIEWS_NOT_LOADED),
-             source: SourceAttribution = lambda dirs, behavioral: ({}, behavioral)) -> dict:
+             source: SourceAttribution = lambda dirs, behavioral: ({}, behavioral),
+             run: Optional[modernization.Run] = None,
+             unfit: Callable[[modernization.Run], list[str]] = lambda run: ["Can't check the modernization."]) -> dict:
     result = {"ok": True, "messages": [], "features": [], "assessments": [], "phase": "", "label": "",
               "phase_labels": [], "needs_input": escalated > 0, "awaiting_human": False, "waiting_round": "",
               "issue": "", "status_md": "", "ledger_dir": ""}
@@ -447,14 +460,31 @@ def evaluate(paths: list[str], draft: bool, exempt: bool,
     for problem in review_problems(draft, unresolved, escalated, triage_running):
         fail(problem)
 
-    if exempt:
+    if run:
+        if exempt:
+            fail("`sdd:exempt` doesn't apply to a modernization. Remove the label.")
+        for problem in unfit(run):
+            fail(problem)
+    elif exempt:
         result["messages"].append("`sdd:exempt`: spec requirements are skipped for this pull request.")
         if dirs or assessments:
             result["messages"].append("Note: the pull request is exempt but still changes "
                                       + ", ".join(dirs + assessments) + ".")
         return result
 
-    if assessments:
+    if run:
+        if not (Path(run.directory) / "gates.md").is_file():
+            fail(f"A pull request into or from `{run.branch}` needs the ledger `{run.directory}/gates.md`.")
+            return result
+        ledgers, kind, allowed = [run.directory], "modernization", None
+        # Without the repository's review automation, `unfit` has checked the review that a step brings along.
+        if not draft and (run.final or modernization.automation(os.environ.get("GITHUB_REPOSITORY", ""))):
+            required, message = review()
+            if required:
+                fail(message)
+            elif message:
+                result["messages"].append(message)
+    elif assessments:
         if len(assessments) > 1:
             fail("One pull request must own exactly one assessment directory; found "
                  + ", ".join(assessments) + ".")
@@ -500,7 +530,7 @@ def evaluate(paths: list[str], draft: bool, exempt: bool,
         elif message:
             result["messages"].append(message)
 
-    require = "any" if draft else "merge"
+    require = "any" if draft else "step" if run and not run.final else "merge"
     for d in ledgers:
         code, output = run_gates("check", "--feature-dir", d, "--require", require,
                                  history=approval_history, queue_head=queue_head)
@@ -524,6 +554,10 @@ def evaluate(paths: list[str], draft: bool, exempt: bool,
                 fail(f"Cannot read gate metadata for `{d}`: {fields}")
                 continue
             ledger = json.loads(fields)
+            if (ledger.get("kind") == "modernize") != (kind == "modernization"):
+                fail(f"`{d}` has a modernization's ledger, which has no approval. It counts only on a pull request into or "
+                     "from its `modernization/` branch." if kind != "modernization" else
+                     f"`{d}` isn't a modernization. Only a modernization can use the branch `{run.branch}`.")
             issue = ledger.get("issue", "").strip()
             if issue.isdigit():
                 result["issue"] = issue
@@ -601,6 +635,18 @@ def main() -> int:
     if not listed:
         # In the queue, compare the pull request's own head, like its own run: the group's commit combines changes.
         paths = still_different(paths, base, own_head or head)
+    run = modernization.recognize(os.environ.get("BASE_REF", ""), os.environ.get("HEAD_REF", ""),
+                                  os.environ.get("DEFAULT_BRANCH", ""), os.environ.get("SAME_REPO") == "true")
+
+    def unfit(found: modernization.Run) -> list[str]:
+        # What the branch took over from the default branch isn't this pull request's change.
+        tip = f"refs/remotes/origin/{os.environ['DEFAULT_BRANCH']}"
+        try:
+            own = still_different(paths, tip, own_head or head)
+            return modernization.problems(os.environ["GITHUB_REPOSITORY"], found, own, draft, Path.cwd(), own_head or head)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            return [f"Can't check the modernization: {error}. Rerun this check."]
+
     result = evaluate(paths, draft, exempt, closes, existed_at(base),
                       unresolved=int(os.environ.get("UNRESOLVED_THREADS") or 0),
                       escalated=int(os.environ.get("ESCALATED_THREADS") or 0),
@@ -611,7 +657,8 @@ def main() -> int:
                                                      os.environ.get("PR_EVENTS", ""),
                                                      os.environ.get("BASE_REF", ""), own_head or head),
                       source=builds_on(os.environ.get("GITHUB_REPOSITORY", ""), int(os.environ.get("QUEUE_PR") or 0),
-                                       base, own_head or head))
+                                       base, own_head or head),
+                      run=run, unfit=unfit)
 
     summary = ["## SDD gates", "", "✅ Passed" if result["ok"] else "❌ Failed", ""]
     if result["status_md"]:

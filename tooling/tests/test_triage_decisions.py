@@ -419,7 +419,8 @@ PR_URL = "https://github.com/octo/repo/pull/14"
 
 
 class LinkLineTest(unittest.TestCase):
-    """The link-line grammar (specs/283-direct-review-decisions/contracts/decision-rule.md#link-lines)."""
+    """The link-line grammar (PerfectThymeTech/agentic-engineering:
+    specs/283-direct-review-decisions/contracts/decision-rule.md#link-lines)."""
 
     def links(self, body):
         return choices.linked_decisions(body, PR_URL)
@@ -503,7 +504,8 @@ def linked(root, number):
 
 
 class FindingStateTest(unittest.TestCase):
-    """The direct decision rule (specs/283-direct-review-decisions/contracts/decision-rule.md)."""
+    """The direct decision rule (PerfectThymeTech/agentic-engineering:
+    specs/283-direct-review-decisions/contracts/decision-rule.md)."""
 
     def setUp(self):
         self.decides = lambda login: login in ("owner", "writer")

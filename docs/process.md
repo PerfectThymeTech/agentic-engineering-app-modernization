@@ -1,5 +1,9 @@
 # The development cycle
 
+To move an existing application to another language, follow
+[Modernize an application](modernization.md) instead. This guide is for everything
+that you build new or change on purpose.
+
 This guide follows one feature from an issue to merged code. Agents write the
 specification, the plan, and the code, and review them. People answer the
 questions, approve the plan, and merge, from a laptop, the web, or
@@ -222,7 +226,8 @@ A new review waits until Copilot's session has ended. A session on your own
 computer can't be seen, so finish pushing there before you close the last
 finding.
 
-**After two automatic reviews of a kind, you decide.** The count starts again
+**After two automatic reviews of a kind, you decide** (a modernization's module:
+[three](modernization.md#who-checks-the-agents)). The count starts again
 when the pull request becomes ready again. If code changed after the second
 spec-conformance review requested changes, a 🔔 says so, unless you answered all
 its findings with `triage: fixed` or `triage: reject`. For Copilot, the
@@ -485,13 +490,15 @@ already open reminds you. `SDD gates` always uses the scripts on `main`.
 | `sdd:exempt` | No product behavior changes, so no spec is needed |
 | `constitution` | Changes the constitution |
 | `assess:*` | [Idea assessments](assessment.md#labels) |
+| `modernize:*` | [Modernizations](modernization.md#labels) |
 
 ### The gate ledger
 
 `specs/<feature>/gates.md` is the single source of truth for a feature's
 progress, with a dated history of decisions. Agents update it with `gates.py`
 and never approve on their own. Idea assessments have
-[their own](assessment.md#the-assessment-ledger).
+[their own](assessment.md#the-assessment-ledger), and so do
+[modernizations](modernization.md), without an approval.
 
 | Key | Values |
 | --- | --- |
@@ -510,6 +517,7 @@ and never approve on their own. Idea assessments have
 | --- | --- |
 | `/speckit-agentic-start <issue>` | Start or resume a feature |
 | `/speckit-agentic-assess <issue>` | Start or resume an idea assessment |
+| `/speckit-agentic-modernize <issue>` | Start or resume a [modernization](modernization.md) |
 | `/speckit-agentic-status [issue]` | Show the stage, open questions, and next step |
 | `/speckit-agentic-pr` | Create the pull request or refresh its status block |
 | `/speckit-constitution` | Change the constitution, in its own pull request with the `constitution` label |

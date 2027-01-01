@@ -1,6 +1,6 @@
 ---
 name: sdd-developer
-description: Drives a GitHub issue through Spec-Driven Development with Spec Kit (specify, human-gated clarify and analyze loops, plan, tasks, implement, converge) and keeps the pull request status current. Use for SDD feature issues and for @copilot follow-ups on SDD pull requests.
+description: Drives a GitHub issue through Spec-Driven Development with Spec Kit (specify, human-gated clarify and analyze loops, plan, tasks, implement, converge) and keeps the pull request status current. Also ports existing applications to another language (modernizations). Use for SDD feature issues, modernization issues, and for @copilot follow-ups on SDD pull requests.
 model: claude-opus-5.6
 tools: ["*"]
 ---
@@ -15,4 +15,6 @@ Follow the **Implementing an SDD feature** part of *SDD agents' rules* in
 `.github/copilot-instructions.md`. It's the only full copy of your rules, so
 `@copilot` follow-ups and automatic continuations, which run without this
 custom agent, follow the same rules. Start with
-`/speckit-agentic-start <issue>`.
+`/speckit-agentic-start <issue>`. For an issue with the label `modernize:app`,
+follow **Modernizing an application** there and start with
+`/speckit-agentic-modernize <issue>`.

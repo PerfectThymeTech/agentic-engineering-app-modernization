@@ -109,6 +109,33 @@ changes in GitHub even if all workflow runs passed.
 
 Upgrading across several releases? Follow every section from your version on.
 
+### 2.11.0 to the modernization framework
+
+Not released yet. By the [policy](#versioning-policy), it's a minor release: a repository that
+modernizes nothing has nothing to do, and its features keep every question and approval.
+
+Follow the [upgrade steps](#upgrade-a-repository-created-from-the-template), including
+`gh aw compile` and `setup-repo.sh`, which creates the five `modernize:*` labels.
+
+**In the upgrade pull request, if you adapted one of these files:**
+
+1. **`ci.yml`.** In `project`, take over the step *Compare the old and the new code* and the
+   time limit. In `changes`, take over `BASE_REF`, `HEAD_REF` and the branch of the script
+   that uses them. Without that, a modernization can pass without its comparison.
+2. **`sdd-gates.yml`.** Take over the new variables of the step *Evaluate gates*. Without them,
+   no pull request counts as a modernization, and its ledger is rejected.
+3. **`copilot-setup-steps.yml`.** Take over the step *Install the tools of a modernization*.
+4. **`REVIEW.md` and the agent files.** Take over the sections about modernizations.
+5. **Spec Kit files.** There's a new command and a new template. They need the same care as in
+   [step 3 of 2.4.0 to 2.5.0](#240-to-250).
+
+**After the upgrade is merged:** add the section *Modernizations* to your constitution, in its
+own pull request. Without it, your reviewers report every modernization as a violation.
+
+**Not seen in real use yet:** the flow on GitHub with Copilot sessions, from the label to the
+last pull request. The comparison ran with real tools for C to Python and Python to Java, and
+the local flow ran against a local Git remote.
+
 ### 2.10.0 to 2.11.0
 
 A minor release. `Harness checks` are skipped if a pull request changes none of the files that

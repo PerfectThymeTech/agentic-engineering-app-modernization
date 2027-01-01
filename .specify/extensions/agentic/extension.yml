@@ -3,8 +3,8 @@ schema_version: "1.0"
 extension:
   id: agentic
   name: "Agentic SDD harness"
-  version: "1.4.0"
-  description: "GitHub-native harness for Spec Kit: issue-linked features and idea assessments, gate ledger, PR sync, and resume-from-any-device context"
+  version: "1.5.0"
+  description: "GitHub-native harness for Spec Kit: issue-linked features, idea assessments and modernizations, gate ledger, PR sync, and resume-from-any-device context"
   author: "PerfectThymeTech/agentic-engineering"
   repository: "https://github.com/PerfectThymeTech/agentic-engineering"
   license: "MIT"
@@ -36,6 +36,9 @@ provides:
     - name: speckit.agentic.assess
       file: commands/speckit.agentic.assess.md
       description: "Assess an idea issue end to end with the assess extension and drive it to a human-approved verdict"
+    - name: speckit.agentic.modernize
+      file: commands/speckit.agentic.modernize.md
+      description: "Port an existing application to another language, step by step, and ask a person only about real gaps"
     - name: speckit.agentic.budget
       file: commands/speckit.agentic.budget.md
       description: "Check the session time budget after every tool call and tell the agent to pause under the reserve"
@@ -47,6 +50,9 @@ provides:
     - name: assess-gates-template
       file: templates/assess-gates-template.md
       description: "Assessment ledger (.specify/assessments/<NNN>-<slug>/gates.md)"
+    - name: modernize-gates-template
+      file: templates/modernize-gates-template.md
+      description: "Modernization ledger (specs/<NNN>-<slug>/gates.md, without an approval)"
     - name: questions-template
       file: templates/questions-template.md
       description: "Open questions for asynchronous (PR comment) answering (specs/<feature>/questions.md)"

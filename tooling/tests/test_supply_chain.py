@@ -287,6 +287,15 @@ class SpecOnlyChangesTests(unittest.TestCase):
                 self.commit("ledger", {"specs/001-a/gates.md": "1\n"})
                 self.assertEqual(self.decide([(green, "SUCCESS", "SUCCESS")]), "code=true")
 
+    def test_a_modernization_always_runs(self):
+        # Its specs/ say which modules are done, so a change there changes what has to pass.
+        green = self.commit("code", {"src/app.py": "2\n"})
+        self.commit("module done", {"specs/012-billing/modules.json": "1\n"})
+        commits = [(green, "SUCCESS", "SUCCESS")]
+        self.assertEqual(self.decide(commits, BASE_REF="main", HEAD_REF="copilot/x"), "code=false")
+        self.assertEqual(self.decide(commits, BASE_REF="modernization/012-billing", HEAD_REF="copilot/x"), "code=true")
+        self.assertEqual(self.decide(commits, BASE_REF="main", HEAD_REF="modernization/012-billing"), "code=true")
+
     def test_impossible_comparison_runs(self):
         self.commit("code", {"src/app.py": "2\n"})
         self.assertEqual(self.decide(), "code=true")

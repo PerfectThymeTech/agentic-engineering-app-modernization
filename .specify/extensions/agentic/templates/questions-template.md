@@ -1,6 +1,6 @@
 ---
 feature: [FEATURE]
-gate: [clarify|analyze|implement|converge|assess]
+gate: [clarify|analyze|implement|converge|assess|modernize]
 round: [N]
 status: open
 presentation_id: [PRESENTATION_ID]

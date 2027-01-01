@@ -29,5 +29,10 @@ assess:review|DDD6FE|Phase: verdict accepted; ready for review and merge
 assess:go|0E8A16|Verdict go: a linked SDD feature issue was opened
 assess:kill|B60205|Verdict kill: not worth pursuing now (reason recorded)
 assess:parked|EDEDED|Verdict needs-clarification accepted as final: parked
+modernize:app|0052CC|Modernization: move existing code to another language or stack
+modernize:ready|0E8A16|Starts the modernization, or its next step
+modernize:understand|BFDADC|Phase: the old code is inventoried and described
+modernize:translate|BFDADC|Phase: modules are ported one by one
+modernize:review|BFDADC|Phase: every module is ported; a person reviews and merges
 constitution|000000|Amends the project constitution
 dependencies|0366D6|Dependency updates

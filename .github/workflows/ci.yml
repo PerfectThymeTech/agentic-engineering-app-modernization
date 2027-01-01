@@ -208,6 +208,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           only_specs() {
             git diff --quiet --ignore-submodules=none "$1" "$2" -- . ':(exclude,glob)specs/**'
@@ -285,6 +287,8 @@ jobs:
             else
               echo "No green run of the pull request for exactly this code: running everything."
             fi
+          elif [[ "${BASE_REF}" == modernization/* || "${HEAD_REF}" == modernization/* ]]; then
+            echo "A modernization: specs/ says which modules are done, so the comparison always runs."
           elif ! git rev-parse --quiet --verify HEAD^2 >/dev/null; then
             echo "Not a test merge commit: running everything."
           elif only_specs HEAD^1 HEAD; then
@@ -309,10 +313,28 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A modernization builds and runs the old and the new code.
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # modernization.toml has the commands for the old and the new code, so a
+      # modernization needs no change here (docs/modernization.md). A missing
+      # file fails on a modernization branch. Afterwards, the cases stay as tests
+      # of the new code. Remove this step if you don't modernize anything.
+      - name: Compare the old and the new code
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [[ ! -f modernization.toml && "${BASE_REF}" != modernization/* && "${HEAD_REF}" != modernization/* ]]; then
+            echo "No modernization.toml: nothing to compare."
+            exit 0
+          fi
+          git fetch --quiet --depth=1 origin "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
+          python3 .specify/extensions/agentic/scripts/python/modernize.py check --setup --main "origin/${DEFAULT_BRANCH}"
 
       - name: Build and test
         run: |

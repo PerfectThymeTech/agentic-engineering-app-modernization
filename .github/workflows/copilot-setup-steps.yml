@@ -54,6 +54,13 @@ jobs:
             || uv tool install specify-cli --force --from "git+https://github.com/github/spec-kit.git@v${version}"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # The tools for the old and the new code of a modernization. Here they
+      # install without the agent's firewall. If one fails, the agent sees it.
+      - name: Install the tools of a modernization
+        if: hashFiles('modernization.toml') != ''
+        continue-on-error: true
+        run: python3 .specify/extensions/agentic/scripts/python/modernize.py setup
+
       - name: Verify toolchain
         run: |
           set -euo pipefail
