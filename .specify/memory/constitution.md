@@ -146,27 +146,43 @@ without exception.
 - **No fixed questions and no approval before the implementation** (*Humans
   Own Intent and Decisions*). Agents settle choices themselves and record them.
   They must ask a person, and never answer for one, when:
-  - the old code contradicts its tests, or a written rule about what the
-    application must do;
-  - behavior can't be tested, or the old code can't run in the build
-    environment;
-  - a dependency has no equivalent in the target language; or
-  - the new code would behave differently, or would keep a security or privacy
-    problem of the old code.
+  - a calculation, a business rule or another result for valid, ordinary input is
+    in doubt, for example because the old code contradicts its tests or a written
+    rule;
+  - a documented message, return code or file layout would change;
+  - a security or privacy problem of the old code would stay;
+  - a dependency has no equivalent in the target language, or the old code can't
+    run in the build environment; or
+  - the new code would behave differently, or behavior can't be tested or measured,
+    and none of the four rules below certainly applies.
 
-  In the first point, a written rule counts only if it affects results. Not
-  every outdated comment is a reason to ask. The agent normally recommends what
-  the old code does today.
+  An outdated comment that affects no result is no reason to ask. The agent
+  normally recommends what the old code does today. An answer also covers other
+  causes of the same harm.
+- **Four rules instead of a question.** They settle what happens outside of valid,
+  ordinary use. An agent records the rule and the reason for each use, and asks if
+  it isn't sure that the rule applies:
+  1. **Kept data.** The old program loses, mixes up or hides data for a technical
+     reason: a damaged file, a failed read or write, a lock, a pipe, or a byte value
+     that it uses as its own mark. The new program keeps the data apart and reports
+     the failure like its other errors.
+  2. **Beyond a field.** The code and a document disagree only about values, also
+     calculated ones, that don't fit into their field. The new program does what the
+     old one does.
+  3. **Undefined result.** The old result depends on chance, for example on
+     accidental memory. The new program has a result of its own.
+  4. **Unused feature.** No code, document, script or test in the repository uses a
+     feature of the old runtime or platform. It isn't part of the application.
 - **One pull request per module.** A modernization has one issue, one
   directory, and one modernization branch. Each finished module goes into that
   branch with its own pull request and merges there automatically once its
   checks and reviews have passed.
 - **A different proof** (*Test-First, Verifiable Acceptance*). A module is
   done when the same test cases give the same results with the old and the new
-  code, and the tests run 100% of the new code's lines and branches. This
-  replaces `Converged`. What a tool can't measure or compare never counts as
-  passed: only a person can accept such a gap, and the record links to that
-  decision.
+  code, except where a person or one of the four rules decided otherwise, and the
+  tests run 100% of the new code's lines and branches. This replaces `Converged`.
+  What a tool can't measure or compare never counts as passed: only a person can
+  accept such a gap, and the record links to that decision.
 - **Reviews of a module** (*Separation of Duties*). An agent that didn't write
   the module reviews it before it merges. If the repository's review
   automation is off, that one review is enough for a module.
@@ -177,8 +193,10 @@ without exception.
   that gets every review and check that *Separation of Duties* requires.
   Agents never merge into the default branch, turn on auto-merge for it, or
   add a pull request to its queue.
-- That pull request lists every accepted gap, every intended difference, and
-  everything in the old code that wasn't ported or wasn't reached by a test.
+- That pull request lists every accepted gap, every intended difference, every
+  use of the four rules with its reason, and everything in the old code that
+  wasn't ported or wasn't reached by a test. The person who merges can overrule
+  each of them.
 - The exceptions end with that merge. Later changes to the new code are
   features and follow every principle.
 
@@ -231,4 +249,4 @@ To amend it:
 Reviewers check every pull request for compliance. Any complexity that goes
 against Principle VII must be justified in `plan.md`.
 
-**Version**: 4.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2027-01-01
+**Version**: 5.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2027-01-01
