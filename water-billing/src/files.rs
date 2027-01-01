@@ -245,7 +245,7 @@ impl TextWriter {
     }
 
     /// Writes the rest. An error here is as bad as an earlier one: the file isn't complete.
-    pub fn close(mut self) -> Result<(), FileError> {
+    pub fn close(&mut self) -> Result<(), FileError> {
         self.write_block()
     }
 

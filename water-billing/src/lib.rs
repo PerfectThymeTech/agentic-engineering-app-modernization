@@ -12,29 +12,22 @@ pub mod system;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-/// Why a program ends before its work is done: what it says, and its return code.
+/// The return code of a program that ends before its work is done.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Stop {
-    message: Vec<u8>,
-    code: u8,
-}
+pub struct Stop(u8);
 
 impl Stop {
-    pub fn new(message: impl Into<Vec<u8>>, code: u8) -> Self {
-        Self {
-            message: message.into(),
-            code,
-        }
+    /// Says at once why the program stops. Its open files write the rest of their text only after that.
+    pub fn because(reason: impl AsRef<[u8]>, code: u8) -> Self {
+        say(reason.as_ref());
+        Self(code)
     }
 }
 
 /// Runs a program and ends it with its return code.
 pub fn start(program: fn() -> Result<u8, Stop>) -> ExitCode {
-    system::end_with_a_broken_pipe();
-    let code = program().unwrap_or_else(|stop| {
-        say(&stop.message);
-        stop.code
-    });
+    system::restore_reaction_to_a_broken_pipe();
+    let code = program().unwrap_or_else(|Stop(code)| code);
     ExitCode::from(code)
 }
 

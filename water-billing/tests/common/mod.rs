@@ -50,7 +50,7 @@ impl Drop for Folder {
 }
 
 /// What a program said, and how it ended.
-pub struct Run(Output);
+pub struct Run(pub Output);
 
 impl Run {
     pub fn code(&self) -> i32 {

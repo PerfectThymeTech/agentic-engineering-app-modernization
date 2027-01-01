@@ -53,7 +53,7 @@ water-billing/
 | `88` levels, codes | `enum` and `match`, or constants | |
 | `PERFORM`, working storage | Functions with parameters and results | No global state |
 | `CALL` | A function call | |
-| `FILE STATUS` and `STOP RUN` in the middle of a run | `Result<_, Stop>` and `?`. `Stop` has the message and the return code | One place ends the program |
+| `FILE STATUS` and `STOP RUN` in the middle of a run | `Result<_, Stop>` and `?`. `Stop` has the return code | One place ends the program |
 | Return code | `ExitCode` from `main` | |
 
 **Errors.** A function that can end the run returns `Result`. A rejected record or a bill
@@ -70,10 +70,14 @@ own `File::try_lock` takes another kind of lock, which the old programs and scri
 `fcntl` locks wouldn't notice. The standard library has no function for `fcntl`, so
 `system.rs` declares it.
 
-**Closed pipes (FR-007).** Rust programs ignore the signal `SIGPIPE` and get an error instead. The
-old programs end by the signal, like most programs in a pipeline. So each program restores that
-at its start with `signal`, also in `system.rs`. These two calls are the only `unsafe` code.
-`Cargo.toml` denies it everywhere else.
+**Closed pipes (FR-007).** Rust's runtime makes every program ignore the signal `SIGPIPE` before
+`main` starts. The old programs keep the reaction that they were started with, and normally end by
+the signal. So `system.rs` remembers that reaction before the runtime starts, and each program
+restores it with `signal`. Rust has an option for this only in nightly versions. These calls of
+`fcntl` and `signal` are the only `unsafe` code. `Cargo.toml` denies it everywhere else.
+
+**Messages (FR-009).** `Stop::because` prints the message at once, while the files are still open.
+What is left of their text is written when they are dropped, after that.
 
 ## Dependencies
 

@@ -2,11 +2,14 @@
 
 mod common;
 
-use common::Folder;
+use common::{Folder, Run};
 use std::fs::{File, OpenOptions};
-use std::io::{BufRead, BufReader, Error, ErrorKind, Write};
+use std::io::{BufRead, BufReader, Error, ErrorKind, Read, Write};
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::process::ExitStatusExt;
 use std::process::Stdio;
+use std::thread::sleep;
+use std::time::Duration;
 use water_billing::files::Status;
 use water_billing::system::lock;
 
@@ -312,6 +315,14 @@ fn a_full_disk_shows_up_with_the_line_that_goes_past_a_block() {
 }
 
 #[test]
+fn a_program_says_why_it_stops_before_it_writes_the_rest() {
+    let run = Folder::new()
+        .with("DATEREQ", REQUEST.to_string() + "\x01\n")
+        .run_with(LWDATX, &[("DD_DATERES", "/dev/stdout")]);
+    assert_eq!(run.said(), stopped_with("09") + ANSWER);
+}
+
+#[test]
 fn a_terminal_gets_each_answer_at_once() {
     // `script` gives the program a terminal, which also shows what is typed.
     let folder = Folder::new();
@@ -334,6 +345,23 @@ fn a_terminal_gets_each_answer_at_once() {
     child.wait().expect("script ends");
 }
 
+/// Some callers ignore broken pipes, for example services of systemd. Programs that they start do the same.
+#[test]
+fn a_caller_can_ignore_broken_pipes() {
+    let folder = Folder::new().with("DATEREQ", REQUEST.repeat(10_000));
+    let mut command = folder.command("sh", &[("DD_DATERES", "/dev/stderr")]);
+    command.args(["-c", "trap '' PIPE; exec \"$0\"", LWDATX]);
+    let mut child = (command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn())
+    .expect("the program starts");
+    drop(child.stderr.take());
+    let output = child.wait_with_output().expect("the program ends");
+    assert_eq!(output.status.code(), Some(16));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), stopped_with("30"));
+}
+
 #[test]
 fn a_program_ends_if_nobody_reads_its_results() {
     let folder = Folder::new().with("DATEREQ", REQUEST.repeat(10_000));
@@ -348,6 +376,63 @@ fn a_program_ends_if_nobody_reads_its_results() {
         child.wait().expect("the program ends").signal(),
         Some(broken_pipe)
     );
+}
+
+/// The old programs ignored every error at the end of a file.
+#[test]
+fn every_error_at_the_end_of_a_file_is_reported() {
+    let folder = Folder::new().with("DATEREQ", REQUEST);
+    let mut command = folder.command("sh", &[]);
+    command.args(["-c", "trap '' XFSZ; exec prlimit --fsize=12 \"$0\"", LWDATX]);
+    // The limit would also hit the file in which the coverage is measured.
+    command.env("LLVM_PROFILE_FILE", "/dev/null");
+    let run = Run(command.output().expect("the program starts"));
+    assert_eq!((run.code(), run.said()), (16, stopped_with("30")));
+    assert_eq!(folder.read("DATERES"), ANSWER[..12]);
+}
+
+/// The old programs gave a file free before they wrote its last block, so a second run could write into it.
+#[test]
+fn a_file_is_locked_until_everything_is_written() {
+    let folder = Folder::new().with("DATEREQ", REQUEST).with("NOTHING", "");
+    let made = folder.command("mkfifo", &[]).arg("PIPE").status();
+    assert!(made.expect("mkfifo starts").success());
+    let mut options = OpenOptions::new();
+    let without_waiting = 0o4000;
+    let options = options.read(true).write(true).custom_flags(without_waiting);
+    let mut pipe = options.open(folder.0.join("PIPE")).expect("a pipe");
+    while pipe.write(&[b'.'; 4096]).is_ok() {}
+
+    let mut first = folder.command(LWDATX, &[("DD_DATERES", "PIPE")]);
+    let mut first = first.spawn().expect("the program starts");
+    let second = || {
+        let files = [("DD_DATEREQ", "NOTHING"), ("DD_DATERES", "PIPE")];
+        folder.run_with(LWDATX, &files).code()
+    };
+    while second() != 16 {
+        sleep(Duration::from_millis(5)); // until the first run has opened the pipe
+    }
+    sleep(Duration::from_millis(200)); // now it waits for somebody who reads the pipe
+    assert_eq!(second(), 16);
+
+    let (mut text, mut block) = (Vec::new(), [0; 4096]);
+    while !text.ends_with(ANSWER.as_bytes()) {
+        let length = pipe.read(&mut block).unwrap_or(0);
+        text.extend_from_slice(&block[..length]);
+    }
+    assert!(first.wait().expect("the program ends").success());
+    assert_eq!(second(), 0);
+}
+
+/// Without these streams, the first files that the old programs opened took their place.
+#[test]
+fn a_message_never_gets_into_a_file() {
+    let folder = Folder::new().with("DATEREQ", REQUEST.to_string() + "\x01\n");
+    let mut command = folder.command("sh", &[]);
+    command.args(["-c", "exec \"$0\" <&- >&-", LWDATX]);
+    let run = Run(command.output().expect("the program starts"));
+    assert_eq!(run.code(), 16);
+    assert_eq!(folder.read("DATERES"), ANSWER);
 }
 
 #[test]

@@ -60,9 +60,9 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   - The locks are POSIX locks (`fcntl`) on the whole file: a shared one for input and an
     exclusive one for output. A file whose name starts with `/dev/` isn't locked. Old and new
     programs, and scripts that use such locks, keep away from each other's files.
-  - A lock lasts until the file is closed. The old programs release it just before they write
-    the last block, and the new ones just after. So another process that asks in this instant
-    gets status 61 from the new ones, as it does from both an instant earlier.
+  - A lock lasts until everything is written and the file is closed. **This is an intended
+    difference** ([question 9][decision-3]): the old programs release it just before they write
+    the last block, so a second run can write into the same file.
 - **FR-006** A folder as text input counts as an empty file, and so does a read error: the
   file ends there. CUSTIN as a folder gives status 30. (Runtime)
 - **FR-007** A write that fails is a file error, with status 34 if the disk is full and 30
@@ -71,17 +71,20 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   (Runtime)
   - A terminal gets each line at once.
   - If the output is a pipe that nobody reads any more, the program ends by the signal
-    `SIGPIPE`, like most programs in a pipeline. This also goes for messages.
+    `SIGPIPE`, like most programs in a pipeline. This also goes for messages. If whoever
+    started the program ignores this signal, it's a file error with status 30.
 - **FR-008** An error while the last block is written at the end of a run is a file error
   like any other, whatever its reason, with the same message, status and return code 16.
-  **This is an intended difference** ([decision]): question 3 asked whether a program reports
-  it if it can't write the last part of a text file, and the answer was to report it like
-  every other error. The old programs don't report it: the file is
-  incomplete, and the return code is the same as with a complete file. (`CLOSE` in
-  LWBILL:392, LWDATX:65,
-  LWSUMM:107; runtime)
+  **This is an intended difference** ([question 3][decision] for a full disk,
+  [question 8][decision-3] for every other reason). The old programs don't report it: the file
+  is incomplete, and the return code is the same as with a complete file. (`CLOSE` in
+  LWBILL:392, LWDATX:65, LWSUMM:107; runtime)
 - **FR-009** Messages go to the standard output, and nothing goes to the error output. Files
-  that were open when a program stops keep what was written until then. **The empty error
+  that were open when a program stops keep what was written until then. A program says first why
+  it stops, and then writes what is left of its text files. That shows if both go to the same
+  place, such as `/dev/stdout`. If a program is started with closed standard input and output,
+  its messages are lost. **That is an intended difference** ([question 9][decision-3]): in the
+  old programs, they end up in one of the files. **The empty error
   output is an intended difference** ([question 7][decision-2]): when `lwdatx` or `lwsumm`
   stops with a file error, GnuCOBOL adds a line for each file that is still open, such as
   `libcob: warning: implicit CLOSE of RESULT-FILE ('DATERES')`. (`DISPLAY`, `STOP RUN`;
@@ -219,6 +222,9 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   ([decision], question 2). The old program goes on: it completes the record with the
   bytes of the customer before it, or with binary zeros for the first, so a member can be
   billed with another member's balance. (`READ` in LWBILL:329; runtime)
+  If a pipe delivers a record in parts, the program waits for the rest. **That is an intended
+  difference, too** ([question 9][decision-3]): the old program takes each part for a record,
+  and completes it in the same way.
 
 - **FR-059** An account number of seven bytes `FF` is treated like any other damaged one: the
   customer gets E01 and is copied. A transaction gets E41, or E42 if CUSTIN has a customer with
@@ -381,6 +387,22 @@ This was checked with random files, many of them damaged:
 | `lwsumm` | 10,000 | 29 | 0 |
 | `lwbill` | 12,000 | 15 | 0 |
 
+## Where the new programs keep data apart
+
+In a few rare situations, the old programs lose, mix up or hide data only because of how GnuCOBOL
+or the operating system handles files, pipes, locks or a failed write. A [standing
+decision][decision-3] says that the new programs keep the data apart there, and report the failure
+like every other file error. It doesn't cover anything that changes the result for valid records.
+These are all the situations that were found:
+
+| Situation | Old programs | New programs | Shown by |
+| --- | --- | --- | --- |
+| CUSTIN ends in the middle of a record (FR-052) | Complete it with the data of the member before it | Status 04 | Cases |
+| A pipe delivers a record of CUSTIN in parts (FR-052) | Take each part for a record | Wait for the rest | Test |
+| The last block of a text file can't be written (FR-008) | Say nothing | Report the status | Cases for a full disk, test for another reason |
+| Two runs write the same file, and the first one is at its last block (FR-005) | Let the second run write into it | Status 61 for the second run | Test |
+| A program is started with closed standard input and output (FR-009) | Write their messages into one of the files | Lose the messages | Test |
+
 ## What the new programs no longer have
 
 GnuCOBOL gives every program some features of its own. The old documentation mentions none of
@@ -394,3 +416,4 @@ them, and the new programs don't have them. That's an intended difference
 
 [decision]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642
 [decision-2]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289396988
+[decision-3]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421

@@ -2,14 +2,20 @@
 feature: 011-move-the-water-billing
 gate: modernize
 round: 3
-status: open
+status: answered
 ---
 
 # Open questions: modernize round 3
 
 The independent review of the first ported program found two more points that only a person can
-settle. They concern rare situations around files and pipes, in all three programs. Rounds 1 and 2
-(Q1 to Q7) are answered. They are at the end of this file.
+settle. They concern rare situations around files and pipes, in all three programs. They are
+answered: **Q8: A, Q9: A**
+([comment in #13](https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421)).
+The comment also has a standing decision for further cases of this kind.
+
+Who decided: the user told the coordinating agent to answer the questions on its own and to
+review the outcomes. The agent chose these answers under that instruction. The user hasn't
+seen these two questions. Rounds 1 and 2 (Q1 to Q7) are at the end of this file.
 
 ## Q8: Other errors at the end of a file
 
@@ -59,10 +65,6 @@ without a message.
 | --- | --- |
 | A | Yes. Keep the data apart in these three situations |
 | B | No. Do the same as the old programs, also here |
-
-## Answer
-
-One comment on the pull request is enough, for example `Q8: A, Q9: recommended`.
 
 ## Round 2, answered
 

@@ -73,13 +73,15 @@ impl Request {
 
 /// Answers all requests. The return code is 4 if one of them isn't valid.
 pub fn run() -> Result<u8, Stop> {
-    answer_all()
-        .map_err(|error| Stop::new(format!("LWDATX  FILE ERROR, STATUS {}", error.status), 16))
+    let stop = |error: FileError| {
+        Stop::because(format!("LWDATX  FILE ERROR, STATUS {}", error.status), 16)
+    };
+    let mut requests = TextReader::open("DATEREQ").map_err(stop)?;
+    let mut results = TextWriter::create("DATERES").map_err(stop)?;
+    answer_all(&mut requests, &mut results).map_err(stop)
 }
 
-fn answer_all() -> Result<u8, FileError> {
-    let mut requests = TextReader::open("DATEREQ")?;
-    let mut results = TextWriter::create("DATERES")?;
+fn answer_all(requests: &mut TextReader<29>, results: &mut TextWriter) -> Result<u8, FileError> {
     let mut code = 0;
     while let Some(line) = requests.read()? {
         let mut request = Request::parse(&line);

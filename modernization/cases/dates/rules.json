@@ -947,6 +947,24 @@
     }
   },
   {
+    "name": "results-and-messages-in-the-same-place",
+    "why": "FR-009: the message comes first, and then what is left of the results",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATERES": "/dev/stdout"
+    },
+    "files": {
+      "DATEREQ": "VALD 20240101          +00000\nVALD 20240101          +00000\nVALD 20240101          +00000\n\u0001\n"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 09\nVALD 00 20240101          +00000\nVALD 00 20240101          +00000\nVALD 00 20240101          +00000\n",
+      "files": {}
+    }
+  },
+  {
     "name": "requests-from-a-pipe",
     "why": "FR-002",
     "args": [

@@ -4,6 +4,7 @@ use std::ffi::{c_int, c_short};
 use std::fs::File;
 use std::io;
 use std::os::fd::AsRawFd;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[cfg(not(all(
     target_os = "linux",
@@ -54,9 +55,25 @@ pub fn lock(file: &File, for_writing: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// Ends this process when it writes to a pipe that nobody reads any more, as it's usual for programs in a pipeline.
-/// Rust's runtime switches that off before `main`.
-pub fn end_with_a_broken_pipe() {
-    // SAFETY: both numbers are valid, and no code of ours runs when the signal arrives.
-    unsafe { signal(BROKEN_PIPE, DEFAULT_REACTION) };
+/// How this process reacts to a broken pipe. Whoever started it decides that, and by default it ends the process.
+static REACTION: AtomicUsize = AtomicUsize::new(DEFAULT_REACTION);
+
+/// Runs before `main`, because Rust's runtime ignores broken pipes from there on.
+#[used]
+#[unsafe(link_section = ".init_array")]
+static BEFORE_MAIN: extern "C" fn() = remember_reaction;
+
+extern "C" fn remember_reaction() {
+    REACTION.store(react_to_a_broken_pipe(DEFAULT_REACTION), Ordering::Relaxed);
+}
+
+/// Writing to a pipe that nobody reads any more has the same effect again as in any other program.
+pub fn restore_reaction_to_a_broken_pipe() {
+    react_to_a_broken_pipe(REACTION.load(Ordering::Relaxed));
+}
+
+/// Gives the reaction until now.
+fn react_to_a_broken_pipe(reaction: usize) -> usize {
+    // SAFETY: both reactions, to end and to ignore, come from the system, and none of them runs code of this program.
+    unsafe { signal(BROKEN_PIPE, reaction) }
 }
