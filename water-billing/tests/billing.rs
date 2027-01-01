@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{Folder, Run, WaitingRun, closing_fails, locks_of, wait_until};
+use common::{Folder, Run, WaitingRun, closing_fails, locks_of, reading_fails, wait_until};
 use std::io::Write;
 use std::process::Stdio;
 use std::slice::from_ref;
@@ -739,6 +739,20 @@ fn there_are_at_most_twenty_tariffs() {
     }
     let run = files(&(free().repeat(20) + "*\n"), &[], "").run(LWBILL);
     assert_eq!(run.code(), 0);
+}
+
+/// The old program took the error for the end of the file.
+#[test]
+fn a_tariff_file_that_cannot_be_read_to_its_end_is_an_error() {
+    for (tariffs, said) in [
+        (20, "LWBILL  FILE TARIFF   STATUS 30\n"),
+        (21, "LWBILL  TOO MANY TARIFFS\n"),
+    ] {
+        let folder = files(&free().repeat(tariffs), &[], "");
+        let library = reading_fails(&folder, "TARIFF");
+        let run = folder.run_with(LWBILL, &[("LD_PRELOAD", &library)]);
+        assert_eq!((run.code(), run.said().as_str()), (16, said));
+    }
 }
 
 #[test]

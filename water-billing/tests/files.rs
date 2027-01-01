@@ -273,6 +273,21 @@ fn a_terminal_that_is_closed_ends_the_file() {
     assert_eq!(folder.read("DATERES"), ANSWER);
 }
 
+/// A program in the background can't read from its terminal. If it ignores the signal for that, it gets an error.
+#[test]
+fn a_terminal_that_cannot_be_read_is_an_error() {
+    let (mut keyboard, path) = new_terminal();
+    keyboard.write_all(REQUEST.as_bytes()).expect("a request");
+    let folder = Folder::new();
+    let mut shell = folder.command("setsid", &[("DD_DATEREQ", &path)]);
+    let in_the_background = "trap '' TTIN; set -m; \"$0\" > said & wait $!";
+    shell.args(["--ctty", "--wait", "sh", "-c", in_the_background, LWDATX]);
+    let terminal = OpenOptions::new().read(true).write(true).open(&path);
+    let terminal = terminal.expect("the side for programs");
+    let code = shell.stdin(terminal).status().expect("a shell").code();
+    assert_eq!((code, folder.read("said")), (Some(16), stopped_with("30")));
+}
+
 /// A file in memory that is sealed against shrinking can be written, but not emptied.
 #[test]
 #[allow(unsafe_code)]

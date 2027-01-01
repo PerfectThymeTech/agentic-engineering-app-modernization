@@ -76,7 +76,8 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   there, without a message. So payments or bills can be missing, and the return code is that of
   a good run. (Runtime)
   - Where the old programs already stop because the file ends there, their status stays: 10 for
-    PARMIN, and 06 or 09 for a line that isn't valid up to the error (FR-003).
+    PARMIN, 06 or 09 for a line that isn't valid up to the error (FR-003), and `TOO MANY
+    TARIFFS` after the 21st (FR-048).
   - A terminal that is closed ends the file. Nothing is lost there.
 - **FR-007** A write that fails is a file error, with status 34 if the disk is full and 30
   for most other reasons. CUSTOUT is written record by record, and a record of which only a

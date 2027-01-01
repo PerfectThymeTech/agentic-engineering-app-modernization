@@ -118,6 +118,7 @@ pub struct TextReader<const WIDTH: usize> {
     input: BufReader<File>,
     /// What comes from a pipe or a terminal can be read only once.
     is_stream: bool,
+    is_terminal: bool,
     /// An error ends the file without a message.
     ignores_errors: bool,
     has_ended: bool,
@@ -131,8 +132,8 @@ impl<const WIDTH: usize> TextReader<WIDTH> {
         Ok(Self {
             file,
             is_stream: input.stream_position().is_err(),
-            // A terminal that is closed gives an error, but nothing is lost.
-            ignores_errors: input.is_terminal(),
+            is_terminal: input.is_terminal(),
+            ignores_errors: false,
             input: BufReader::new(input),
             has_ended: false,
             has_failed: false,
@@ -219,10 +220,12 @@ impl<const WIDTH: usize> TextReader<WIDTH> {
             return None;
         }
         let next = self.input.fill_buf().map(|bytes| bytes.first().copied());
-        self.has_failed = !self.ignores_errors
-            && next
-                .as_ref()
-                .is_err_and(|error| error.kind() != ErrorKind::IsADirectory);
+        if let Err(error) = &next {
+            // A terminal that is closed gives an error, too, but nothing is lost. It isn't a terminal any more then.
+            let is_closed = self.is_terminal && !self.input.get_ref().is_terminal();
+            self.has_failed =
+                !(self.ignores_errors || is_closed || error.kind() == ErrorKind::IsADirectory);
+        }
         let next = next.ok().flatten();
         self.has_ended = next.is_none();
         next

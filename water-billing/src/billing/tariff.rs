@@ -3,7 +3,7 @@
 use super::Failure;
 use crate::dates::Date;
 use crate::fields::{array, calculated};
-use crate::files::TextReader;
+use crate::files::{Status, TextReader};
 
 const MOST_TARIFFS: usize = 20;
 
@@ -50,9 +50,11 @@ impl Tariffs {
                 continue;
             }
             if tariffs.len() == MOST_TARIFFS {
-                // A file error in the next line counts more.
-                lines.read()?;
-                return Err(Failure::TooManyTariffs);
+                // A next line that isn't valid counts more, but not one that can't be read.
+                return match lines.read() {
+                    Err(error) if error.status != Status::OTHER_ERROR => Err(error.into()),
+                    _ => Err(Failure::TooManyTariffs),
+                };
             }
             tariffs.push(Tariff::parse(&line));
         }

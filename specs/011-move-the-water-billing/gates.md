@@ -63,3 +63,4 @@ anywhere else.
 - 2027-01-01 — finished billing: the billing run gives the same results as the old program in 529 cases and differs on purpose in 12, all new code is tested, and the review passed
 - 2027-01-01 — fixed after the Copilot review of the last pull request: a locked output file stays as it is, and a file that can't be read is an error (both by the standing decision), plus the tests' environment and the coverage tool for ARM64
 - 2027-01-01 — fixed after the review of 32c7928: a read error is reported only where the old programs said nothing, a closed terminal ends the file, and every status that they had stays
+- 2027-01-01 — fixed after the review of bee2256: a terminal that can't be read is an error unless it was closed, and too many tariffs stay too many
