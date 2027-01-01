@@ -87,7 +87,7 @@ fn open(file: &'static str, output: bool) -> Result<File, FileError> {
                 lock(&opened, output).map_err(|error| Status::of_lock(&error))?;
             }
             if output {
-                empty(&opened).map_err(|error| Status::of_write(&error))?;
+                empty(&opened).map_err(|error| Status::of_open(&error, output))?;
             }
             Ok(opened)
         })
@@ -118,7 +118,10 @@ pub struct TextReader<const WIDTH: usize> {
     input: BufReader<File>,
     /// What comes from a pipe or a terminal can be read only once.
     is_stream: bool,
+    /// An error ends the file without a message.
+    ignores_errors: bool,
     has_ended: bool,
+    has_failed: bool,
 }
 
 impl<const WIDTH: usize> TextReader<WIDTH> {
@@ -128,32 +131,47 @@ impl<const WIDTH: usize> TextReader<WIDTH> {
         Ok(Self {
             file,
             is_stream: input.stream_position().is_err(),
+            // A terminal that is closed gives an error, but nothing is lost.
+            ignores_errors: input.is_terminal(),
             input: BufReader::new(input),
             has_ended: false,
+            has_failed: false,
         })
     }
 
+    /// For a file whose end is an error anyway: it keeps the status that operators know.
+    pub fn ignoring_errors(self) -> Self {
+        Self {
+            ignores_errors: true,
+            ..self
+        }
+    }
+
     /// The next line, filled with blanks, or nothing at the end of the file.
+    ///
+    /// The old programs took every error for the end of the file. If that leads to another status below, it stays.
     pub fn read(&mut self) -> Result<Option<[u8; WIDTH]>, FileError> {
-        if self.peek()?.is_none() {
-            return Ok(None);
+        if self.peek().is_none() {
+            return if self.has_failed {
+                self.error(Status::OTHER_ERROR)
+            } else {
+                Ok(None)
+            };
         }
         let mut record = [b' '; WIDTH];
         let mut has_control_character = false;
         let mut has_ended = false;
         for column in &mut record {
-            match self.next()? {
+            match self.next() {
                 None | Some(b'\n') => {
                     has_ended = true;
                     break;
                 }
+                Some(b'\r') if self.peek() == Some(b'\n') => {}
                 Some(b'\r') => {
-                    if self.peek()? == Some(b'\n') {
-                        continue;
-                    }
                     has_control_character = true;
                     if self.is_stream {
-                        self.next()?; // The old runtime couldn't step back in a pipe, so it lost this byte.
+                        self.next(); // The old runtime couldn't step back in a pipe, so it lost this byte.
                     } else if self.has_ended {
                         // It read the carriage return again and again, until the line was too long.
                         return self.error(Status::LINE_TOO_LONG);
@@ -166,44 +184,48 @@ impl<const WIDTH: usize> TextReader<WIDTH> {
                 }
             }
         }
-        if !has_ended && !self.line_ends()? {
+        if !has_ended && !self.line_ends() {
             return self.error(Status::LINE_TOO_LONG);
         }
         if has_control_character {
             return self.error(Status::CONTROL_CHARACTER_READ);
         }
+        if self.has_failed {
+            return self.error(Status::OTHER_ERROR);
+        }
         Ok(Some(record))
     }
 
     /// A line of the full length needs a line feed, and can have a carriage return before it.
-    fn line_ends(&mut self) -> Result<bool, FileError> {
-        let next = self.next()?;
+    fn line_ends(&mut self) -> bool {
+        let next = self.next();
         let end = if next == Some(b'\r') {
-            self.next()?
+            self.next()
         } else {
             next
         };
-        Ok(end == Some(b'\n'))
+        end == Some(b'\n')
     }
 
-    fn next(&mut self) -> Result<Option<u8>, FileError> {
+    fn next(&mut self) -> Option<u8> {
         let byte = self.peek()?;
-        self.input.consume(usize::from(byte.is_some()));
-        Ok(byte)
+        self.input.consume(1);
+        Some(byte)
     }
 
     /// The next byte, or nothing at the end of the file. A folder counts as an empty file.
-    fn peek(&mut self) -> Result<Option<u8>, FileError> {
+    fn peek(&mut self) -> Option<u8> {
         if self.has_ended {
-            return Ok(None);
+            return None;
         }
-        let next = match self.input.fill_buf() {
-            Ok(bytes) => bytes.first().copied(),
-            Err(error) if error.kind() == ErrorKind::IsADirectory => None,
-            Err(_) => return self.error(Status::OTHER_ERROR),
-        };
+        let next = self.input.fill_buf().map(|bytes| bytes.first().copied());
+        self.has_failed = !self.ignores_errors
+            && next
+                .as_ref()
+                .is_err_and(|error| error.kind() != ErrorKind::IsADirectory);
+        let next = next.ok().flatten();
         self.has_ended = next.is_none();
-        Ok(next)
+        next
     }
 
     fn error<T>(&self, status: Status) -> Result<T, FileError> {

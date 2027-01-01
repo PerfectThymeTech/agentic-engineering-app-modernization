@@ -79,7 +79,7 @@ struct Parameters {
 
 impl Parameters {
     fn read() -> Result<Self, Failure> {
-        let mut file = TextReader::<12>::open("PARMIN")?;
+        let mut file = TextReader::<12>::open("PARMIN")?.ignoring_errors();
         let line = file.read()?.ok_or(FileError {
             file: "PARMIN",
             status: Status::END_OF_FILE,

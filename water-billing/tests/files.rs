@@ -2,11 +2,18 @@
 
 mod common;
 
-use common::{Folder, Run, WaitingRun, closing_fails};
+use common::{
+    Folder, Run, WaitingRun, closing_fails, is_asleep, locks_of, new_terminal, reading_fails,
+    wait_until,
+};
+use std::ffi::{c_char, c_int, c_uint};
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Error, ErrorKind, Write};
+use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::process::ExitStatusExt;
 use std::process::Stdio;
+use std::thread::sleep;
+use std::time::Duration;
 use water_billing::files::Status;
 use water_billing::system::lock;
 
@@ -226,6 +233,69 @@ fn a_file_that_cannot_be_read_is_an_error() {
     assert_eq!((run.code(), run.said()), (16, stopped_with("30")));
 }
 
+/// What was wrong with the line before the error keeps its status.
+#[test]
+fn an_error_in_a_line_has_the_status_that_fits() {
+    let full = "DIFF 20240101 20240102 +00000";
+    for (line, status) in [
+        ("VALD 20240101", "30"),
+        ("VALD\x0120240101", "09"),
+        ("VALD 20240101\r", "06"),
+        (full, "06"),
+    ] {
+        let folder = Folder::new().with("DATEREQ", REQUEST.to_string() + line);
+        let library = reading_fails(&folder, "DATEREQ");
+        let run = folder.run_with(LWDATX, &[("LD_PRELOAD", &library)]);
+        assert_eq!(
+            (run.code(), run.said()),
+            (16, stopped_with(status)),
+            "{line:?}"
+        );
+        assert_eq!(folder.read("DATERES"), ANSWER);
+    }
+}
+
+/// The system gives an error for it, but everything that came from the terminal was read.
+#[test]
+fn a_terminal_that_is_closed_ends_the_file() {
+    let (mut keyboard, path) = new_terminal();
+    let folder = Folder::new();
+    let mut program = folder.command(LWDATX, &[("DD_DATEREQ", &path)]);
+    let mut program = program.spawn().expect("the program starts");
+    keyboard.write_all(REQUEST.as_bytes()).expect("a request");
+    wait_until("the program has opened its files", || {
+        locks_of(&program) > 0
+    });
+    wait_until("the program waits for more", || is_asleep(&program));
+    sleep(Duration::from_millis(100)); // in case it slept before it read the request
+    drop(keyboard);
+    assert_eq!(program.wait().expect("the program ends").code(), Some(0));
+    assert_eq!(folder.read("DATERES"), ANSWER);
+}
+
+/// A file in memory that is sealed against shrinking can be written, but not emptied.
+#[test]
+#[allow(unsafe_code)]
+fn a_file_that_cannot_be_emptied_is_an_error() {
+    unsafe extern "C" {
+        fn memfd_create(name: *const c_char, flags: c_uint) -> c_int;
+        fn fcntl(file: c_int, command: c_int, ...) -> c_int;
+    }
+    let (allow_sealing, add_seals, against_shrinking) = (2, 1033, 2);
+    // SAFETY: the name ends with a zero, and nobody else knows the new file.
+    let mut file = unsafe { File::from_raw_fd(memfd_create(c"sealed".as_ptr(), allow_sealing)) };
+    file.write_all(ANSWER.as_bytes()).expect("a file in memory");
+    // SAFETY: this only changes what the file allows.
+    assert_eq!(
+        unsafe { fcntl(file.as_raw_fd(), add_seals, against_shrinking) },
+        0
+    );
+
+    let path = format!("/proc/self/fd/{}", file.as_raw_fd());
+    let run = (Folder::new().with("DATEREQ", REQUEST)).run_with(LWDATX, &[("DD_DATERES", &path)]);
+    assert_eq!((run.code(), run.said()), (16, stopped_with("30")));
+}
+
 #[test]
 fn a_file_that_another_program_uses_is_locked() {
     let folder = Folder::new()
@@ -328,25 +398,23 @@ fn a_program_says_why_it_stops_before_it_writes_the_rest() {
 
 #[test]
 fn a_terminal_gets_each_answer_at_once() {
-    // `script` gives the program a terminal, which also shows what is typed.
+    let (screen, path) = new_terminal();
     let folder = Folder::new();
-    let files = [("DD_DATEREQ", "/dev/stdin"), ("DD_DATERES", "/dev/stdout")];
+    let files = [("DD_DATEREQ", "/dev/stdin"), ("DD_DATERES", path.as_str())];
     let mut command = folder.command("timeout", &files);
-    command.args(["10", "script", "--quiet", "--command", LWDATX, "/dev/null"]);
-    let mut child =
-        (command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()).expect("script starts");
-    let mut keyboard = child.stdin.take().expect("its input");
-    let screen = BufReader::new(child.stdout.take().expect("its output"));
-    keyboard
+    command.args(["10", LWDATX]).stdin(Stdio::piped());
+    let mut program = command.spawn().expect("the program starts");
+    let mut input = program.stdin.take().expect("its input");
+    input
         .write_all(REQUEST.as_bytes())
         .expect("it reads the request");
-    let mut lines = screen.lines().map_while(Result::ok);
-    assert!(
-        lines.any(|line| line.trim_end() == ANSWER.trim_end()),
-        "the answer comes before the input ends"
-    );
-    drop(keyboard);
-    child.wait().expect("script ends");
+    let mut line = String::new();
+    BufReader::new(screen)
+        .read_line(&mut line)
+        .expect("an answer before the input ends");
+    assert_eq!(line.trim_end(), ANSWER.trim_end());
+    drop(input);
+    assert!(program.wait().expect("the program ends").success());
 }
 
 /// Some callers ignore broken pipes, for example services of systemd. Programs that they start do the same.

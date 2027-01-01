@@ -301,6 +301,13 @@ fn a_parameter_record_has_a_date_and_a_number() {
 }
 
 #[test]
+fn a_parameter_file_that_cannot_be_read_counts_as_empty() {
+    let run = Folder::new().run_with(LWBILL, &[("DD_PARMIN", "/proc/self/mem")]);
+    let said = "LWBILL  FILE PARMIN   STATUS 10\n";
+    assert_eq!((run.code(), run.said().as_str()), (16, said));
+}
+
+#[test]
 fn a_file_error_names_the_file() {
     for (variable, path, said) in [
         ("DD_PARMIN", "missing", "PARMIN   STATUS 35"),

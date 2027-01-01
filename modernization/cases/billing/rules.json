@@ -2921,7 +2921,7 @@
   },
   {
     "name": "parmin-that-cannot-be-read",
-    "why": "FR-006: this file can be opened, but not read. ",
+    "why": "FR-006, FR-040: this file can be opened, but not read. It has the same status as an empty one",
     "args": [
       "lwbill"
     ],
@@ -2933,13 +2933,9 @@
       "CUSTIN": "1000004MEMBER 0                HA 12061420231229001000\u0000\u0000\u0003\f\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          ",
       "TRANIN": "1000004R20240326A001031\n"
     },
-    "decision": {
-      "reason": "A text file that can't be read to its end is a file error. The old program takes it for the end of the file, without a message (standing decision)",
-      "decision": "https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421"
-    },
     "expect": {
       "exit": 16,
-      "stdout": "LWBILL  FILE PARMIN   STATUS 30\n",
+      "stdout": "LWBILL  FILE PARMIN   STATUS 10\n",
       "files": {}
     }
   },

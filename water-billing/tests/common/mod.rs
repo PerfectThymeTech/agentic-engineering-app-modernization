@@ -1,8 +1,10 @@
 //! Helpers for tests that run a program in an empty folder.
 #![allow(dead_code)] // Not every test needs all of them.
 
+use std::ffi::{c_char, c_int};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
@@ -80,6 +82,27 @@ impl Drop for Folder {
 
 /// A library that makes closing one file fail, as it can happen on a network drive. The system still closes the file.
 pub fn closing_fails(folder: &Folder, file: &str) -> String {
+    let code = r#"
+        int close(int file) {
+            int fails = is_the_file(file);
+            syscall(SYS_close, file);
+            return fails ? error() : 0;
+        }"#;
+    library(folder, file, code)
+}
+
+/// A library that makes reading one file fail after its content, as if the disk had an error there.
+pub fn reading_fails(folder: &Folder, file: &str) -> String {
+    let code = r#"
+        ssize_t read(int file, void *buffer, size_t size) {
+            ssize_t length = syscall(SYS_read, file, buffer, size);
+            return length == 0 && is_the_file(file) ? error() : length;
+        }"#;
+    library(folder, file, code)
+}
+
+/// Compiles a function that takes the place of one of the system. The result is for the variable `LD_PRELOAD`.
+fn library(folder: &Folder, file: &str, function: &str) -> String {
     let code = format!(
         r#"
         #include <errno.h>
@@ -87,26 +110,54 @@ pub fn closing_fails(folder: &Folder, file: &str) -> String {
         #include <string.h>
         #include <sys/syscall.h>
         #include <unistd.h>
-        int close(int file) {{
+        static int is_the_file(int file) {{
             char link[40], path[4096] = "";
             sprintf(link, "/proc/self/fd/%d", file);
             ssize_t length = readlink(link, path, sizeof path - 1);
-            syscall(SYS_close, file);
-            if (length < 0 || strcmp(strrchr(path, '/') + 1, "{file}") != 0) return 0;
+            return length > 0 && strcmp(strrchr(path, '/') + 1, "{file}") == 0;
+        }}
+        static int error(void) {{
             errno = EIO;
             return -1;
-        }}"#
+        }}
+        {function}"#
     );
-    fs::write(folder.0.join("close.c"), code).expect("a file in the new folder");
+    fs::write(folder.0.join("library.c"), code).expect("a file in the new folder");
     let mut compiler = folder.command("cc", &[]);
-    compiler.args(["-shared", "-fPIC", "-o", "close.so", "close.c"]);
-    assert!(
-        compiler
-            .status()
-            .expect("a C compiler, which Rust needs, too")
-            .success()
-    );
-    folder.0.join("close.so").display().to_string()
+    compiler.args(["-shared", "-fPIC", "-o", "library.so", "library.c"]);
+    let status = compiler
+        .status()
+        .expect("a C compiler, which Rust needs, too");
+    assert!(status.success());
+    folder.0.join("library.so").display().to_string()
+}
+
+/// Opens a terminal: the side with screen and keyboard, and the path of the side for programs.
+#[allow(unsafe_code)] // Rust has no functions for this.
+pub fn new_terminal() -> (File, String) {
+    unsafe extern "C" {
+        fn unlockpt(terminal: c_int) -> c_int;
+        fn ptsname_r(terminal: c_int, name: *mut c_char, length: usize) -> c_int;
+    }
+    let mut options = OpenOptions::new();
+    let options = options.read(true).write(true);
+    let terminal = options.open("/dev/ptmx").expect("a terminal");
+    let mut name = [0; 64];
+    // SAFETY: the terminal is open, and the name fits with the zero at its end.
+    let results = unsafe {
+        let file = terminal.as_raw_fd();
+        (
+            unlockpt(file),
+            ptsname_r(file, name.as_mut_ptr(), name.len()),
+        )
+    };
+    assert_eq!(results, (0, 0));
+    let name: Vec<u8> = name
+        .iter()
+        .map(|byte| *byte as u8)
+        .take_while(|byte| *byte != 0)
+        .collect();
+    (terminal, String::from_utf8(name).expect("a path"))
 }
 
 /// Waits until something happens in another process, but not forever.
@@ -126,7 +177,7 @@ pub fn locks_of(program: &Child) -> usize {
 }
 
 /// Whether a program waits for something other than a disk.
-fn is_asleep(program: &Child) -> bool {
+pub fn is_asleep(program: &Child) -> bool {
     let state = fs::read_to_string(format!("/proc/{}/stat", program.id())).expect("its state");
     state.contains(") S ")
 }
