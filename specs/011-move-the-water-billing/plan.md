@@ -59,9 +59,10 @@ water-billing/
 that can't be calculated is an ordinary value, an exception code, because the run goes on.
 There is no `panic!`, `unwrap` or `expect` on data from a file.
 
-**Damaged input.** GnuCOBOL's rules for it are part of today's behavior (FR-003, FR-013,
-FR-052). They live only in `files.rs` and `fields.rs`, so the rest of the code reads like the
-billing rules.
+**Damaged input.** GnuCOBOL's rules for it are part of today's behavior (FR-003, FR-013). They
+live only in `files.rs` and `fields.rs`, so the rest of the code reads like the billing rules.
+Sums of packed numbers are calculated pair by pair, because only that gives the old results for
+damaged numbers, too.
 
 **Locks (FR-005).** The old programs lock their files with `fcntl`, the new ones with the
 standard library's `File::try_lock`. Both keep a second run away from the same files. Linux

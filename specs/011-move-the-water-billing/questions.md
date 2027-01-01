@@ -2,14 +2,16 @@
 feature: 011-move-the-water-billing
 gate: modernize
 round: 1
-status: open
+status: answered
 ---
 
 # Open questions: modernize round 1
 
-The old code leaves these four points open. Everything else goes on meanwhile. Answer with
-one comment on the pull request that starts with `@copilot`, for example
-`@copilot Q1: A, Q2: recommended, Q3: recommended, Q4: recommended`.
+The old code left these four points open. They are answered: **Q1: A, Q2: B, Q3: B, Q4: A**
+([comment in #12](https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642)).
+
+Who decided: the user told the coordinating agent to answer the questions on its own and to
+review the outcomes. The agent chose the answers under that instruction.
 
 ## Q1: Late payment charge for members on the support scheme
 

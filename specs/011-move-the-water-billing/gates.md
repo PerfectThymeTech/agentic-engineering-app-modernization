@@ -2,8 +2,8 @@
 kind: modernize
 modernization: 011-move-the-water-billing
 issue: 11
-awaiting: human
-understand: pending
+awaiting: agent
+understand: done
 step: understand
 step_state: in-progress
 updated: 2027-01-01
@@ -38,3 +38,5 @@ anywhere else.
 - 2027-01-01 — agent decision: GnuCOBOL's own settings (COB_*) and special file names aren't part of the app — its documentation mentions none of them
 - 2027-01-01 — described the old code (spec.md), planned the new one (plan.md, modules.json), and recorded 11 cases from the old tests
 - 2027-01-01 — asked 4 questions in one round: late charge on the support scheme, cut-off customer file, full disk at the end, numbers that are too large
+- 2027-01-01 — applied the answers Q1: A, Q2: B, Q3: B, Q4: A — https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642
+- 2027-01-01 — agent decision: sums of damaged packed numbers give the old results except where GnuCOBOL reads memory outside of its table — there, the old result is undefined (spec.md, Where the old result is undefined)

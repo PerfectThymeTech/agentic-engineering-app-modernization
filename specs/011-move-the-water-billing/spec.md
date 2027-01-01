@@ -43,8 +43,10 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   character, which is a byte below 32 except backspace, tab, form feed, SI (15) and escape.
   If both apply, it's 06. A CR right at the end of the file gives 06. (Runtime)
 - **FR-004** Text output: blanks at the end of a line aren't written, and LF ends each line.
-  If a line would contain a control character as in FR-003, nothing is written and it's a
-  file error with status 71. (Runtime)
+  If a line would contain a byte below 32, here also a tab, it isn't written and it's a file
+  error with status 71. A few combinations get through by a mistake in the runtime: the byte
+  is followed directly by a backspace, or after one byte by an escape, after two by a form
+  feed, after three by SI, or after four by a tab. (Runtime)
 - **FR-005** Opening a file fails with status 35 if an input file doesn't exist, 37 if it
   isn't allowed or if an output file is a folder, 61 if another process has locked it, and
   30 for any other reason, such as a missing folder of an output file. Opening an output
@@ -56,9 +58,11 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   for most other reasons. CUSTOUT is written record by record. Text output is written in
   blocks of 4,096 bytes, so an error shows up with the line that goes past a block.
   (Runtime)
-- **FR-008** An error while the last block is written at the end of a run is **not
-  reported**: the file is incomplete, and the return code is that of a good run. See
-  [question 3](questions.md). (`CLOSE` in LWBILL:392, LWDATX:65, LWSUMM:107; runtime)
+- **FR-008** An error while the last block is written at the end of a run is a file error
+  like any other, with the same message, status and return code 16. **This is an intended
+  difference** ([decision], question 3). The old programs don't report it: the file is
+  incomplete, and the return code is that of a good run. (`CLOSE` in LWBILL:392, LWDATX:65,
+  LWSUMM:107; runtime)
 - **FR-009** Messages go to the standard output. Files that were open when a program stops
   keep what was written until then. (`DISPLAY`, `STOP RUN`)
 
@@ -71,15 +75,24 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   exact halves go away from zero (LWCALC:107, 122, 124, 131, 171).
 - **FR-011** A result with more digits than its field **loses its leading digits**, without
   a message. Only the total of a bill (FR-065) and the amounts of the summary (FR-036) are
-  checked. See [question 4](questions.md). Example: a member who owes 9,999,999.99 and gets
-  a bill is asked to pay about 50,000. (`COMPUTE` and `ADD` without `ON SIZE ERROR`, for
-  example LWCALC:150, LWBILL:302, LWSUMM:175)
+  checked. That stays as it is ([decision], question 4). Example: a member who owes
+  9,999,999.99 and gets a bill is asked to pay about 50,000. (`COMPUTE` and `ADD` without
+  `ON SIZE ERROR`, for example LWCALC:150, LWBILL:302, LWSUMM:175)
 - **FR-012** Negative numbers in text files have the letters `p` to `y` as their last
   digit, for 0 to 9 (`docs/file-layouts.md`, *Formats*). If a negative result loses all its
   digits other than zeros (FR-011), it keeps its sign: `00000000p`.
 - **FR-013** The programs also calculate with fields that aren't numeric, because only some
   of them are checked (FR-041 to FR-047). Each character then counts as the digit in the
-  lower half of its byte: a blank is 0, `A` is 1, `O` is 15. (Runtime)
+  lower half of its byte: a blank is 0, `A` is 1, `O` is 15. (Runtime) Some details:
+  - If such a digit from 10 to 15 is printed or written again, it's one of the characters
+    `:` to `?`.
+  - In a packed number, the pair 2 and 15 counts as 25, not as 35. So `+2O449` days with a
+    letter O are 25,449.
+  - A tariff's number or a last reading that starts with the byte 255 counts as 10 to the
+    power of its length, and with the byte 0 as the same number, but negative.
+  - In sums of packed numbers, a pair whose second digit is above 9 counts as 255, and one
+    whose first digit is above 9 as 0. A pair of the sum that gets too large for that
+    becomes two digits of 15.
 
 ## Dates: LWDATE
 
@@ -108,9 +121,9 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   the days are the answer if the function has one, otherwise what the request had.
   (LWDATX:69-87)
 - **FR-022** `WIND` takes the last six characters of the first date. (LWDATX:33-35, 73)
-- **FR-023** Days have a sign in front. Anything but `-` in that column counts as `+`. Zero
-  has the sign of the request, so `-00000` stays. Characters that aren't digits follow
-  FR-013. (LWDATX:39-40, 74, 84)
+- **FR-023** Days have a sign in front, in the request and in the answer. Anything but `-` in
+  that column counts as `+`. Zero has the sign of the request, so `-00000` stays. Characters
+  that aren't digits follow FR-013. (LWDATX:39-40, 74, 84)
 - **FR-024** Return code 0, or 4 if at least one status isn't 00. (LWDATX:66, 76-78)
 - **FR-025** A file error prints `LWDATX  FILE ERROR, STATUS nn` and ends with code 16. An
   empty DATEREQ gives an empty DATERES and code 0. (LWDATX:96-101)
@@ -133,8 +146,8 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
 - **FR-034** A bill of another class has a line, but is in no total. If no bill was
   counted, `NO BILLS` comes instead of the totals. (LWSUMM:150-154, 187-189)
 - **FR-035** The number of bills has five digits and the consumption seven. Larger totals
-  lose their leading digits (FR-011) and don't change the return code. Characters of the
-  consumption that aren't digits count as 0 in the totals. (LWSUMM:57-64, 174-176)
+  lose their leading digits (FR-011) and don't change the return code. (LWSUMM:57-64,
+  174-176)
 - **FR-036** The amounts have six digits before the point. An amount that would make a
   total larger than 999,999.99 is left out of that total, and only of the amount. At the
   end, the program prints `LWSUMM  TOTAL TOO LARGE, REPORT INCOMPLETE` and ends with code
@@ -148,7 +161,8 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
 
 ### Start
 
-- **FR-040** PARMIN has one record. Only its first line counts. The run date must be valid
+- **FR-040** PARMIN has one record. Only its first line counts. Without one, it's a file
+  error with status 10. The run date must be valid
   (FR-014) and the run number numeric. Otherwise: `LWBILL  PARAMETER RECORD NOT VALID`,
   code 16. This comes before any other file is opened. (LWBILL:130-146)
 - **FR-048** The tariffs are loaded next: every line of TARIFF that doesn't start with `*`,
@@ -165,10 +179,11 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
   compared as text. (LWBILL:165-174, 326-356, 407-412)
 - **FR-051** Every customer is written to CUSTOUT, in the same order. All fields that no
   requirement changes stay as they are, byte by byte. (LWBILL:177, 193-195)
-- **FR-052** If CUSTIN ends in the middle of a record, the run goes on with that record.
-  The missing bytes come **from the customer before it**, or are binary zeros for the
-  first. So a member can be billed with another member's balance, and the return code is 0.
-  See [question 2](questions.md). (`READ` in LWBILL:329; runtime)
+- **FR-052** If CUSTIN ends in the middle of a record, the run stops with
+  `LWBILL  FILE CUSTIN   STATUS 04` and code 16. **This is an intended difference**
+  ([decision], question 2). The old program goes on: it completes the record with the
+  bytes of the customer before it, or with binary zeros for the first, so a member can be
+  billed with another member's balance. (`READ` in LWBILL:329; runtime)
 
 ### Checks: LWEDIT
 
@@ -230,7 +245,7 @@ The first reason that applies counts.
   standing charge plus volume charge minus rebate, rounded. (LWCALC:113-142)
 - **FR-066** Late payment charge, if the balance after the payments is **more than** 5.00:
   1.5 % of it, cut off, at least 1.00. Members on the support scheme pay **0.75 %**, also at
-  least 1.00. See [question 1](questions.md). (LWCALC:24, 144-155)
+  least 1.00. That stays as it is ([decision], question 1). (LWCALC:24, 144-155)
 - **FR-065** The total is all of these. If it has more than five digits before the point:
   E31. (LWCALC:157-164)
 - **FR-067** The new average daily use is three parts of the old one and one part of
@@ -261,12 +276,12 @@ The README, `docs/billing-rules.md`, `docs/file-layouts.md`, `docs/operations.md
 comments in the code were compared with the code, sentence by sentence. They agree except
 for this:
 
-| Written rule | What the code does | Settled by |
+| Written rule | What the old code does | Settled |
 | --- | --- | --- |
-| *Billing rules* 7.2: members on the support scheme are exempt from the late payment charge | They pay half the rate, at least 1.00 (FR-066). A comment in LWCALC:142-143 says so, too | [Question 1](questions.md) |
-| *File layouts*: CUSTIN has records of 80 bytes and nothing between them | A cut-off record is completed with the data of the member before it (FR-052) | [Question 2](questions.md) |
-| *Operations*: code 16 for a file error, and the program prints the name of the file and the status | An error while the last block is written gives code 0 (FR-008). `lwdatx` prints no name (FR-025) | [Question 3](questions.md) |
-| *Operations*: `lwsumm` ends with code 8 if a total is too large. E31: bill is too large, bill by hand | Only the amounts are checked (FR-011, FR-035) | [Question 4](questions.md) |
+| *Billing rules* 7.2: members on the support scheme are exempt from the late payment charge | They pay half the rate, at least 1.00 (FR-066). A comment in LWCALC:142-143 says so, too | Stays as it is ([question 1][decision]) |
+| *File layouts*: CUSTIN has records of 80 bytes and nothing between them | A cut-off record is completed with the data of the member before it (FR-052) | Intended difference: it's a file error ([question 2][decision]) |
+| *Operations*: code 16 for a file error, and the program prints the name of the file and the status | An error while the last block is written gives code 0 (FR-008). `lwdatx` prints no name (FR-025) | Intended difference: it's a file error. `lwdatx` still prints no name ([question 3][decision]) |
+| *Operations*: `lwsumm` ends with code 8 if a total is too large. E31: bill is too large, bill by hand | Only the amounts are checked (FR-011, FR-035) | Stays as it is ([question 4][decision]) |
 
 The old tests pass and contradict nothing. None of them has a member on the support scheme
 who owes money, a cut-off file, a full disk, or a number that is too large.
@@ -283,8 +298,25 @@ They contradict no written rule, so the new code does the same.
 - A balance of exactly 5.00 has no late payment charge, and 5.01 has one of 1.00 (FR-066).
 - A CR at the very end of a text file gives status 06, not 09 (FR-003).
 
+## Where the old result is undefined
+
+Some damaged numbers make GnuCOBOL's runtime read memory outside of one of its tables. The
+result then depends on what happens to be there, so no other program can give the same one.
+It happens only in a sum of packed numbers, for a pair of digits whose second one is above 9:
+if both numbers have one at the same place, or if the smaller of two numbers with different
+signs has one. These
+sums are the balance with its payments and the charges of the year in `lwbill`, and the
+amounts to pay in `lwsumm`. Half bytes above 9 can't come from the programs themselves, only
+from a damaged file.
+
+This was proved for `lwsumm`: 10,000 random files, many of them damaged, gave 29 different
+results. After a test version of the new code had got the bytes that are next to that table in
+Ubuntu's library, there were none.
+
 ## Not part of the app
 
 GnuCOBOL's own settings, such as `COB_FILE_PATH` or `COB_LS_VALIDATE`, and its special file
 names (in quotes, or starting with `-F`). The old documentation mentions none of them. The
 new programs ignore them.
+
+[decision]: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642
