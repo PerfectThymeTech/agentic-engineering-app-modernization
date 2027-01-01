@@ -1404,6 +1404,11 @@ def _questions_open(feature_dir: Path) -> bool:
     return bool(match and re.search(r"^status:\s*open\s*$", match.group(1), re.MULTILINE))
 
 
+def _holds_the_step(feature_dir: Path) -> bool:
+    """Whether an open question of a modernization concerns more than the modules that are `blocked` by it."""
+    return _questions_open(feature_dir) and not modules_in(module_plan(feature_dir)[0], "blocked")
+
+
 def _open_questions(feature_dir: Path) -> int:
     qfile = feature_dir / "questions.md"
     if not qfile.exists():
@@ -1469,7 +1474,11 @@ def merge_problems(feature_dir: Path, data: dict[str, str], require: str = "merg
             problems.append("tasks.md is missing")
     if data.get("awaiting") == "human":
         problems.append("ledger says the item is still awaiting human input")
-    if _open_questions(feature_dir):
+    if require == "step":
+        if _holds_the_step(feature_dir):
+            problems.append("questions.md has an open question, but no module is `blocked` by it. Mark the modules that wait for "
+                            "the answer, or set `awaiting=human` if this step does")
+    elif _open_questions(feature_dir):
         problems.append("questions.md still has open questions")
     return problems
 
@@ -1684,7 +1693,8 @@ def render_status(feature_dir: Path, data: dict[str, str], body: str = "") -> st
     if open_q:
         directory = feature_dir.as_posix() if kind == "assess" else f"specs/{feature_dir.name}"
         out += ["", f"❓ **{open_q} open question(s)** in `{directory}/questions.md` — "
-                "answer them in a PR comment that starts with `@copilot`."]
+                + ("answer them in the session that asks, or in a PR comment. On a pull request of Copilot, it starts with "
+                   "`@copilot`." if kind == "modernize" else "answer them in a PR comment that starts with `@copilot`.")]
     paused = paused_entry(data, body) if kind != "assess" else ""
     if paused:
         command = "/speckit-agentic-modernize" if kind == "modernize" else "/speckit-agentic-start"
@@ -1821,7 +1831,7 @@ def cmd_phase(args: argparse.Namespace) -> int:
         "label": schema["labels"][phase],
         "phase_labels": sorted(schema["labels"].values()),
         # A modernization asks without a gate that would notice a forgotten `awaiting`.
-        "needs_input": data.get("awaiting") == "human" or kind_of(data) == "modernize" and _questions_open(feature_dir),
+        "needs_input": data.get("awaiting") == "human" or kind_of(data) == "modernize" and _holds_the_step(feature_dir),
     }))
     return 0
 

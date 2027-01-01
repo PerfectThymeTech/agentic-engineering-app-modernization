@@ -69,6 +69,10 @@ behavior → New code → Case* in the requirement table.
 The `modernize.py check` of `Project checks` runs the cases and measures the
 coverage. Don't repeat that, and don't report that there is no approval.
 
+If a local session asks you to write your review into a file below
+`specs/<NNN>-<slug>/reviews/`, write and commit only that file. It's the one exception
+to *read-only*.
+
 ## Checks
 
 | Area | What to verify |

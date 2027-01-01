@@ -55,8 +55,6 @@ def session(status, path="dynamic/copilot-swe-agent/copilot"):
 
 class ConflictNoticeTest(CheckoutTestCase):
     discovery = "repos/o/r/pulls?state=open&per_page=100"
-    head_query = "repos/o/r/pulls?state=open&head=o%3Arelease&per_page=100"
-    base_query = "repos/o/r/pulls?state=open&base=release&per_page=100"
 
     def run_conflict(self, pulls, comments=(), argv=(), team="alice bob", fail=(), responses=None, cost=0,
                      sessions=()):
@@ -138,44 +136,39 @@ class ConflictNoticeTest(CheckoutTestCase):
         target = pull(9, ref="fix", base="release")
         excluded = [pull(10, ref="Release"), pull(11, ref="release", repo="fork/r"),
                     {**pull(13, ref="release"), "state": "closed"}]
-        responses = {self.head_query: json.dumps([[second, *excluded], [first]]),
-                     self.base_query: json.dumps([[second], [target]])}
+        # GitHub's filter by head finds nothing in a fork that belongs to the same owner as its parent.
+        responses = {self.discovery: json.dumps([[second, *excluded], [first, second], [target]])}
         posted, listed = self.run_conflict({7: [first], 8: [second], 9: [target]}, argv=["--branch=release"],
                                           responses=responses)
         self.assertEqual(self.code, 0)
-        self.assertEqual(listed[:2], [self.head_query, self.base_query])
-        self.assertNotIn(self.discovery, listed)
+        self.assertEqual([path for path in listed if "/pulls?" in path], [self.discovery])
         self.assertEqual(sum(path == "repos/o/r/pulls/8" for path, _, _ in self.calls), 1)
         self.assertCountEqual([path for path, _ in posted],
                               ["repos/o/r/issues/7/comments", "repos/o/r/issues/9/comments"])
 
-    def test_branch_encodes_both_filters_and_empty_results_stop_after_two_lists(self):
+    def test_a_branch_without_pull_requests_stops_after_one_list(self):
         branch = "-Fix/a+b#x&state=all%$(id)"
-        encoded = "-Fix%2Fa%2Bb%23x%26state%3Dall%25%24%28id%29"
-        queries = [self.head_query.replace("release", encoded), self.base_query.replace("release", encoded)]
-        posted, listed = self.run_conflict({7: [pull()]}, argv=[f"--branch={branch}"],
-                                          responses=dict.fromkeys(queries, "[[]]"), cost=10)
+        posted, listed = self.run_conflict({7: [pull()]}, argv=[f"--branch={branch}"], cost=10)
         self.assertEqual(self.code, 0)
         self.assertEqual(posted, [])
-        self.assertEqual(listed, queries)
-        self.assertEqual(self.calls, [(queries[0], 0, 480), (queries[1], 10, 470)])
+        self.assertEqual(listed, [self.discovery])
+        self.assertEqual(self.calls, [(self.discovery, 0, 480)])
         self.assertNotIn(branch, self.output)
 
     def test_branch_rechecks_both_refs_and_eligibility_after_discovery(self):
         current = [pull(7, ref="renamed"), pull(8, ref="Release"),
                    pull(10, ref="release", repo="fork/r"), {**pull(11, ref="release"), "state": "closed"},
                    pull(12, ref="fix", base="Release")]
-        responses = {self.head_query: json.dumps([[pull(n, ref="release") for n in (7, 8, 10, 11)]]),
-                     self.base_query: json.dumps([[pull(12, base="release")]])}
+        responses = {self.discovery: json.dumps([[*(pull(n, ref="release") for n in (7, 8, 10, 11)), pull(12, base="release")]])}
         posted, listed = self.run_conflict({pr["number"]: [pr] for pr in current}, argv=["--branch=release"],
                                           responses=responses)
         self.assertEqual(self.code, 0)
         self.assertEqual(posted, [])
-        self.assertEqual(listed, [self.head_query, self.base_query])
+        self.assertEqual(listed, [self.discovery])
         self.assertEqual(self.waits, [])
 
     def test_branch_missing_refs_need_live_evidence(self):
-        responses = {self.head_query: '[[{"number":7},{"number":8},{"number":9}]]', self.base_query: "[[]]"}
+        responses = {self.discovery: '[[{"number":7},{"number":8},{"number":9}]]'}
         missing_base = {**pull(7, ref="release"), "base": None}
         pulls = {7: [missing_base], 8: [pull(8, ref="")], 9: [pull(9, ref="release")]}
         posted, _ = self.run_conflict(pulls, argv=["--branch=release"], responses=responses)
@@ -183,15 +176,11 @@ class ConflictNoticeTest(CheckoutTestCase):
         self.assertIn("#8", self.output)
         self.assertEqual([path for path, _ in posted], ["repos/o/r/issues/9/comments"])
 
-    def test_failed_branch_direction_keeps_other_matches_without_broadening_scope(self):
-        for failed, other, pr in ((self.head_query, self.base_query, pull(base="release")),
-                                  (self.base_query, self.head_query, pull(ref="release"))):
-            with self.subTest(failed=failed):
-                responses = {failed: subprocess.CalledProcessError(1, "gh"), other: json.dumps([[pr]])}
-                posted, listed = self.run_conflict({7: [pr]}, argv=["--branch=release"], responses=responses)
-                self.assert_incomplete("discovery")
-                self.assertCountEqual(listed, [failed, failed, other] + ["repos/o/r/issues/7/comments?per_page=100"] * 3)
-                self.assertEqual([path for path, _ in posted], ["repos/o/r/issues/7/comments"])
+    def test_a_failed_branch_list_is_incomplete(self):
+        posted, listed = self.run_conflict({}, argv=["--branch=release"],
+                                           responses={self.discovery: subprocess.CalledProcessError(1, "gh")})
+        self.assert_incomplete("discovery")
+        self.assertEqual((posted, listed), ([], [self.discovery] * 2))
 
     def test_invalid_branch_selectors_never_fall_back_to_full_discovery(self):
         for branch in ("", " ", "foo\n::warning::text", "a..b", "a//b", "invalid\udcff"):
@@ -344,7 +333,7 @@ class ConflictNoticeTest(CheckoutTestCase):
                      pull(mergeable=True, state="clean"), pull(ref="renamed"), pull(base="other")):
             with self.subTest(last=last):
                 first = pull(base="release") if last["base"]["ref"] == "other" else pull(ref="release")
-                responses = {self.head_query: json.dumps([[first]]), self.base_query: "[[]]"}
+                responses = {self.discovery: json.dumps([[first]])}
                 posted, _ = self.run_conflict({7: [first, last]}, argv=["--branch=release"], responses=responses)
                 self.assertEqual(self.code, 0)
                 self.assertEqual(posted, [])
@@ -598,6 +587,12 @@ class RecordedNoticesTest(unittest.TestCase):
         # A later push asks something new.
         self.pushed = "2026-12-26T03:43:18Z"
         self.assertEqual(self.gates("sdd:approval|1|3")[1], ["POST"])
+
+    def test_the_answer_to_a_local_sessions_question_starts_no_cloud_session(self):
+        for branch, example in (("copilot/x", "`@copilot Q1: B"), ("modernization-011/tax", "`Q1: B")):
+            self.setUp()
+            self.pr["head"]["ref"] = branch
+            self.assertIn(f"for example {example}", self.gates("modernize:translate|1", phase="modernize:translate")[0][0])
 
     def test_an_answer_updates_the_notice_without_a_new_one(self):
         self.gates("sdd:clarify|1")

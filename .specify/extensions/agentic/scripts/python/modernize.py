@@ -3,8 +3,9 @@
 
 Usage:
   modernize.py setup                       Install both sides' tools on this machine, as CI does
-  modernize.py record [--only PREFIX] [--main REF]
-                                           Run the old code and store what it does as the expected result
+  modernize.py record [--only PREFIX] [--decided] [--main REF]
+                                           Run the old code and store what it does as the expected result. With
+                                           --decided, run the new code for the cases in which it differs on purpose
   modernize.py check [--setup] [--main REF]
                                            Compare old and new code, and measure what the cases and tests reach
   modernize.py next                        Name the module to port next
@@ -51,10 +52,12 @@ import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
+from textwrap import indent
 
 CONFIG = "modernization.toml"
 FOLDER = "modernization"
 CASES = f"{FOLDER}/cases"
+DRIVERS = f"{FOLDER}/drivers"
 MODULES = "modules.json"
 LINES_RE = re.compile(r"[1-9]\d*(?:-[1-9]\d*)?(?:, ?[1-9]\d*(?:-[1-9]\d*)?)*")
 SPEC_RE = re.compile(r"specs/\d{3,7}-[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -324,7 +327,8 @@ def rewritten(root: Path, copy: Path, files: Iterable[str]) -> list[str]:
             for file in sorted(files) if not (copy / file).is_file() or (copy / file).read_bytes() != (root / file).read_bytes()]
 
 
-def drivers(known: set[str]) -> set[str]:
+def scripts(known: set[str]) -> set[str]:
+    """The drivers, and whatever else the commands use."""
     return {file for file in below(known, FOLDER) if not (file.startswith(f"{CASES}/") and file.endswith(".json"))}
 
 
@@ -664,7 +668,8 @@ def compare_results(command: str, cases: list[dict], root: Path, config: dict, s
     problems, silent, rules = [], [], config.get("normalize", [])
     for case in cases:
         if "expect" not in case:
-            problems.append(f"{case['id']}: no expected result yet. Run `modernize.py record`")
+            how = " --decided" if "decision" in case and "source" in config else ""
+            problems.append(f"{case['id']}: no expected result yet. Run `modernize.py record{how}`")
             continue
         try:
             actual = run_case(command, case, root, config.get("timeout_seconds", DEFAULT_TIMEOUT), extra)
@@ -686,16 +691,16 @@ def compare_results(command: str, cases: list[dict], root: Path, config: dict, s
 
 
 def record(root: Path, config: dict, cases: list[dict], prefix: str,
-           changed_code: Callable[[], list[str]] = list) -> list[str]:
-    """Write what the old code does into the cases. It must do the same thing twice. Only after the migration, when
-    there's no `[source]` any more, it's the new code."""
-    side, rules = config.get("source", config["target"]), config.get("normalize", [])
-    which = "old" if "source" in config else "new"
+           changed_code: Callable[[], list[str]] = list, decided: bool = False) -> list[str]:
+    """Write what the old code does into the cases. It must do the same thing twice. It's the new code only for the
+    cases with a `decision` (`decided`), and after the migration, when there's no `[source]` any more."""
+    which = "old" if "source" in config and not decided else "new"
+    side, rules = config["source" if which == "old" else "target"], config.get("normalize", [])
     if not side.get("run"):
         return ["the old code can't run: `[source]` has no `run` command"]
     problems, changed, failed = [], {}, []
     for case in cases:
-        if not case["id"].startswith(prefix) or "decision" in case:
+        if not case["id"].startswith(prefix) or "source" in config and ("decision" in case) != decided:
             continue
         try:
             results = [run_case(side["run"], case, root, config.get("timeout_seconds", DEFAULT_TIMEOUT)) for _ in range(2)]
@@ -1102,7 +1107,7 @@ def check_old(root: Path, config: dict, plan: dict, cases: list[dict], known: se
     if problems := execute(source.get("build", []), root, "the build of the old code"):
         return problems, []
     problems, notes = compare_old(root, config, plan, cases, known, checkout)
-    problems += rewritten(checkout, root, below(known, source["path"]) | drivers(known))
+    problems += rewritten(checkout, root, below(known, source["path"]) | scripts(known))
     # Only now: what they run must not look as if a case had reached it.
     failed = execute(source.get("test", []), root, "the old tests")
     if has_exception(config, "old-tests-fail"):
@@ -1168,7 +1173,7 @@ def check_new(root: Path, config: dict, plan: dict, cases: list[dict], known: se
     report, failed = measure(root, coverage, lambda: execute(coverage["command"], root, "the coverage run"))
     missed, totals = (failed, []) if failed else new_code_result(root, config, report, known)
     measured = matching(checkout, [*coverage["files"], *coverage.get("tests", [])], known)
-    return problems + missed + rewritten(checkout, root, measured | drivers(known)), notes + totals
+    return problems + missed + rewritten(checkout, root, measured | scripts(known)), notes + totals
 
 
 def elsewhere(root: Path, config: dict, known: set[str], main: str) -> list[str]:
@@ -1196,6 +1201,15 @@ def elsewhere(root: Path, config: dict, known: set[str], main: str) -> list[str]
     return [f"{text}: " + ", ".join(f"`{name}`" for name in sorted(files - own)) + "." for files, text in texts if files - own]
 
 
+def listing(commands: list[str], warning: str) -> str:
+    """Short commands in the sentence, and scripts of several lines below it, as they are."""
+    short = ", ".join(f"`{command.replace('`', chr(39))}`" for command in commands if "\n" not in command)
+    blocks = [indent(f"````sh\n{command}\n````" if "```" in command else f"```sh\n{command}\n```", "  ")
+              for command in commands if "\n" in command]
+    return f"{short}{' and ' if short and blocks else ''}{'the script below' if blocks else ''}. {warning}" + "".join(
+        f"\n{block}" for block in blocks)
+
+
 def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str], main: str) -> list[str]:
     """What the person who merges has to know, because no check can judge it."""
     lines = [text for (side, key), text in UNSET.items() if side in config and not config[side].get(key)]
@@ -1207,8 +1221,8 @@ def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: 
             ("measure the old code", [*measured.get("before", []), measured.get("run"), *measured.get("after", [])],
              "The settings of these tools can leave code out."),
             ("measure the new code", target["coverage"]["command"], "The settings of these tools can leave code out.")):
-        if commands := [f"`{' '.join(command.split()).replace('`', chr(39))}`" for command in commands if command]:
-            lines.append(f"Commands that {what}: {', '.join(commands)}. {warning}")
+        if commands := [command.strip() for command in commands if command]:
+            lines.append(f"Commands that {what}: {listing(commands, warning)}")
     for rule in config.get("exception", []):
         where = f" (`{rule['path']}`: `{' / '.join(rule['code'].split(chr(10)))}`)" if rule["rule"] == "not-covered" else ""
         lines.append(f"Exception: {RULES[rule['rule']]}{where}. {rule['reason']} ([decision]({rule['decision']}))")
@@ -1229,7 +1243,7 @@ def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: 
     if "source" in config:
         lines += [f"Not ported: {patterns_of(root, [entry['path']], known)}. {entry['reason']}"
                   for entry in plan.get("not_ported", [])]
-        lines += [f"Old code that no case reaches: `{entry['path']}`, "
+        lines += [f"Old code that no case reaches, or not in every branch: `{entry['path']}`, "
                   + (f"line {entry['lines']}" if "lines" in entry else "the whole file") + f". {entry['reason']}"
                   for entry in plan.get("not_reached", [])]
     for table in (measured, target["coverage"]):
@@ -1241,9 +1255,11 @@ def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: 
     kinds = {PurePosixPath(file).suffix for file in files}
     if others := {file for file in below(known, target["path"]) - files - tests if PurePosixPath(file).suffix not in kinds}:
         lines.append(f"Files below `{target['path']}` that no coverage tool measured: {sizes(root, others)}.")
-    if found := drivers(known):
-        lines.append("Drivers that run the cases: " + ", ".join(f"`{path}`" for path in sorted(found))
-                     + ". A wrong driver can hide a difference.")
+    found = below(known, DRIVERS)
+    for what, files, warning in (("Drivers that run the cases", found, " A wrong driver can hide a difference."),
+                                 ("Scripts that help to run or measure", scripts(known) - found, "")):
+        if files:
+            lines.append(f"{what}: {', '.join(f'`{path}`' for path in sorted(files))}.{warning}")
     return lines + (elsewhere(root, config, known, main) if "source" in config else [])
 
 
@@ -1308,6 +1324,7 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("setup")
     recording, checking = commands.add_parser("record"), commands.add_parser("check")
     recording.add_argument("--only", default="", metavar="PREFIX")
+    recording.add_argument("--decided", action="store_true")
     checking.add_argument("--setup", action="store_true")
     for command in (recording, checking):
         command.add_argument("--main", metavar="REF", help="the default branch (found by itself if the clone knows it)")
@@ -1328,12 +1345,14 @@ def main(argv: list[str] | None = None) -> int:
             problems += uncommitted(root, config["source"]["path"]) if "source" in config else []
         else:
             problems = comparison_problems(root, config, main_ref)
-            side, cases, known = config.get("source", config["target"]), load_cases(root), known_files(root)
-            problems += uncommitted(root, side["path"]) if "source" in config else []
-            with copy_without(root, config["target"]["path"] if "source" in config else "") as copy:
+            new = args.decided or "source" not in config
+            side, cases, known = config["target" if new else "source"], load_cases(root), known_files(root)
+            problems += [] if new else uncommitted(root, side["path"])
+            other = config.get("source", {}).get("path", "") if new else config["target"]["path"]
+            with copy_without(root, other) as copy:
                 problems = problems or execute(side.get("build", []), copy, "the build")
                 problems = problems or record(copy, config, cases, args.only, lambda: rewritten(
-                    root, copy, drivers(known) | (below(known, side["path"]) if "source" in config else set())))
+                    root, copy, scripts(known) | (set() if new else below(known, side["path"]))), args.decided)
     except Invalid as error:
         problems = error.problems
     for problem in problems:

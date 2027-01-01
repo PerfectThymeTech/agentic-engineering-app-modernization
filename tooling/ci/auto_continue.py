@@ -131,7 +131,7 @@ def waiting_reason(ledger: dict) -> str:
         return "no implement or converge work is in progress"
     if data.get("awaiting") != "agent":
         return f"the ledger waits on `{data.get('awaiting')}`"
-    if ledger["questions_open"]:
+    if ledger["questions_open"] and not modernizes(ledger):  # There, other modules go on meanwhile.
         return "questions.md has open questions"
     return ""
 
@@ -493,8 +493,8 @@ def assess(repo: str, pr: dict, trusted: Callable[[dict], bool], now: datetime, 
     if problem:
         # Perhaps the session pushed nothing. Then the ledger is missing, or it's still the one of the previous step.
         # Only an open question waits for a person.
-        ledger["data"] = {"kind": "modernize", "issue": name.partition("-")[0].lstrip("0"), **ledger["data"],
-                          "step_state": "in-progress", "awaiting": "human" if ledger["questions_open"] else "agent"}
+        ledger["data"] = {"kind": "modernize", "issue": name.partition("-")[0].lstrip("0"), "awaiting": "agent",
+                          **ledger["data"], "step_state": "in-progress", **({} if ledger["questions_open"] else {"awaiting": "agent"})}
     if reason := waiting_reason(ledger):
         return skip(reason)
     sessions = agent_sessions(branch_runs(repo, pr["head"]["ref"], deadline=deadline))
