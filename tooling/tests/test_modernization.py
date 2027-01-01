@@ -604,7 +604,7 @@ class MergeTest(WithHub):
             modernization.finish(REPO, run)
             self.assertTrue(edits()[1].startswith("Closes #12\n\nMy own text."))
             self.assertIn("- A new exception.", edits()[1])
-            self.assertEqual(self.run_command("advance", "--sha", "c" * 40)[0], 0)
+            self.assertIn("#9: #9 takes the result", self.run_command("advance", "--sha", "c" * 40)[1])
 
     def test_a_merge_into_an_open_last_pull_request_starts_its_checks(self):
         # GitHub holds the checks of what GITHUB_TOKEN pushes until somebody approves them.
@@ -713,7 +713,9 @@ class MergeTest(WithHub):
                                 ([comment(1)], 1), ([comment(1)], 1), ([comment(1), comment(2)], 2)):
             with patch.object(self, "comments", comments):
                 self.running = [{"path": auto_continue.AGENT_PATH, "id": 1, "created_at": "2026-12-10T10:00:00Z", "status": "in_progress"}]
+                before = len(self.hub.said())
                 self.run_command("watch")
+                self.assertEqual(len(self.hub.said()), before, "the session can still record the answer")
                 self.running = []
                 self.run_command("watch")
             self.assertEqual(len(self.hub.said()), count, comments)
