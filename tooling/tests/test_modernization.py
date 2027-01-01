@@ -620,8 +620,9 @@ class MergeTest(WithHub):
             self.assertEqual(edits(), [], "nothing changed")
             self.assertEqual(len(self.hub.wrote("pulls")), 1, "no second pull request")
             # Another repository's branch with this name is no result of this modernization.
-            with patch.dict(final, {"head": {**final["head"], "repo": {"full_name": "stranger/r"}}}):
-                self.assertIsNone(modernization.last_pull(REPO, run, "main"))
+            for other in ({"repo": {"full_name": "stranger/r"}}, {"repo": None}, {"ref": "copilot/x"}):
+                with patch.dict(final, {"head": {**final["head"], **other}}):
+                    self.assertIsNone(modernization.last_pull(REPO, run, "main"), other)
             # A step that repairs something merges, or somebody pushes to the branch.
             points.append("- A new exception.")
             self.assertIn("the list in it is current", self.run_command("advance", "--number", "9")[1])

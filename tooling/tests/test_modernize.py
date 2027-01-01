@@ -670,6 +670,10 @@ class ComparisonTest(Repository):
             self.cases = json.loads((self.root / "modernization/cases/calc.json").read_text(encoding="utf-8"))
             return out.getvalue()
 
+        # Each side is recorded without the other one.
+        gone = f"{PYTHON} -c \"import os, sys; sys.exit(os.path.exists('{{}}'))\""
+        self.config["source"]["build"], self.config["target"]["build"] = [gone.format("app")], [gone.format("legacy")]
+        self.write_config()
         self.assertIn("Recorded 0 result(s) of the old code.", record())
         large = self.cases[1]["expect"]
         self.assertIn("Recorded 1 result(s) of the new code.", record("--decided"))
