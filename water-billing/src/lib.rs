@@ -2,6 +2,7 @@
 //!
 //! Each program is a module with a function `run`. The files in `src/bin` only start them.
 
+pub mod billing;
 pub mod date_utility;
 pub mod dates;
 pub mod fields;

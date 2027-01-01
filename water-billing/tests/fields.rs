@@ -1,6 +1,6 @@
 //! Numbers as they are stored in the files (FR-011 to FR-013).
 
-use water_billing::fields::{Packed, number, signed_digits};
+use water_billing::fields::{Packed, calculated, number, signed_digits};
 
 #[test]
 fn packed_numbers_keep_their_value_and_sign() {
@@ -141,4 +141,7 @@ fn numbers_in_text_files() {
             "{text}"
         );
     }
+    assert_eq!(calculated(b"0125"), 125);
+    assert_eq!(calculated(b"\xFF125"), 10_000, "a damaged first byte");
+    assert_eq!(calculated(b"\x00125"), -10_000, "a damaged first byte");
 }

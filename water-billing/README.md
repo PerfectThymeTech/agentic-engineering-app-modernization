@@ -6,6 +6,7 @@ messages and return codes.
 
 | Program | What it does | Reads | Writes |
 | --- | --- | --- | --- |
+| `lwbill` | The billing run: reads meter readings and payments, and writes the bills and the new customer master | PARMIN, TARIFF, CUSTIN, TRANIN | CUSTOUT, BILLS, EXCEPT |
 | `lwsumm` | Prints the bills of a run with totals for each class | BILLS | REPORT |
 | `lwdatx` | Answers questions about dates | DATEREQ | DATERES |
 
@@ -29,12 +30,25 @@ cargo build --release
 ```
 
 The programs are then in `target/release/`. They take no arguments. An environment variable
-such as `DD_DATEREQ` names each file. Without it, a program uses the file of that name in the
-current folder:
+such as `DD_BILLS` names each file. Without it, a program uses the file of that name in the
+current folder. This does a billing run with the files of one of the old tests:
 
 ```bash
-DD_DATEREQ=requests.txt DD_DATERES=answers.txt target/release/lwdatx
-echo $?    # 0: every request was valid
+input=../samples/cobol-water-billing/tests/cases/02-exceptions/input
+export DD_PARMIN=$input/PARMIN.txt DD_TARIFF=$input/TARIFF.txt
+export DD_CUSTIN=$input/CUSTIN.dat DD_TRANIN=$input/TRANIN.txt
+export DD_CUSTOUT=/tmp/CUSTOUT.dat DD_BILLS=/tmp/BILLS.txt
+export DD_EXCEPT=/tmp/EXCEPT.txt DD_REPORT=/tmp/REPORT.txt
+
+target/release/lwbill    # return code 4: EXCEPT has exceptions
+target/release/lwsumm    # return code 0
+cat /tmp/EXCEPT.txt /tmp/REPORT.txt
+```
+
+The old tests themselves run with the new programs, too:
+
+```bash
+BIN_DIR=target/release ../samples/cobol-water-billing/tests/run-tests.sh
 ```
 
 ## Test
@@ -52,6 +66,8 @@ COBOL programs, case by case ([how](../docs/modernization.md)).
 
 | File | Content |
 | --- | --- |
+| `src/billing.rs` | The program `lwbill`: matches customers and transactions, and writes the results |
+| `src/billing/` | Its parts: customers, transactions, tariffs, the calculation of a bill, and the exceptions |
 | `src/summary.rs` | The program `lwsumm` |
 | `src/date_utility.rs` | The program `lwdatx` |
 | `src/dates.rs` | Calendar, working days and holidays |

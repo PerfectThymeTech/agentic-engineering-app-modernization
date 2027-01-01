@@ -392,8 +392,8 @@ This was checked with random files, many of them damaged:
 
 | Program | Runs | Different | Different after the new code had got the bytes next to that table in Ubuntu's library |
 | --- | --- | --- | --- |
-| `lwsumm` | 10,000 | 29 | 0 |
-| `lwbill` | 12,000 | 15 | 0 |
+| `lwsumm` | 13,000 | 37 | 0 |
+| `lwbill` | 24,000 | 23 | 0 |
 
 ## Where the new programs keep data apart
 

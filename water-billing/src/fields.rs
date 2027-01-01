@@ -17,6 +17,12 @@ const NEGATIVE: u8 = 0x40;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Packed<const BYTES: usize>([u8; BYTES]);
 
+impl<const BYTES: usize> Default for Packed<BYTES> {
+    fn default() -> Self {
+        Self::ZERO
+    }
+}
+
 /// The digits of a number in pairs, with a zero in place of the sign. It has room for every sum.
 type Pairs = [u8; 8];
 
@@ -33,8 +39,18 @@ impl<const BYTES: usize> Packed<BYTES> {
         Self::from_digits(number < 0, &text.as_bytes()[text.len() - (2 * BYTES - 1)..])
     }
 
+    /// The number if it has no more digits than there is room for.
+    pub fn checked(number: i64) -> Option<Self> {
+        let packed = Self::new(number);
+        (packed.value() == number).then_some(packed)
+    }
+
     pub fn from_bytes(bytes: [u8; BYTES]) -> Self {
         Self(bytes)
+    }
+
+    pub fn bytes(self) -> [u8; BYTES] {
+        self.0
     }
 
     /// Stores as many characters as the number has digits.
@@ -75,6 +91,20 @@ impl<const BYTES: usize> Packed<BYTES> {
             .collect();
         digits.pop();
         digits
+    }
+
+    /// The digits as characters, with the sign in the last one, as in `signed_digits`.
+    pub fn signed_text(self) -> Vec<u8> {
+        let mut text = self.digits();
+        if self.is_negative() {
+            text[2 * BYTES - 2] |= NEGATIVE;
+        }
+        text
+    }
+
+    /// The same number with the other sign.
+    pub fn negated(self) -> Self {
+        Self::from_digits(!self.is_negative(), &self.digits())
     }
 
     /// The sum. If it has too many digits, only the last ones stay.
@@ -167,6 +197,22 @@ pub fn number(text: &[u8]) -> i64 {
     text.iter().fold(0, |number, character| {
         number * 10 + i64::from(character & 0x0F)
     })
+}
+
+/// The value of a number that the billing run calculates with. Numbers that start with a byte 255 or 0 come only from
+/// damaged files. They always counted as 1 and a zero for each digit, or as the same number below zero.
+pub fn calculated(text: &[u8]) -> i64 {
+    match text {
+        [0xFF, ..] => 10_i64.pow(text.len() as u32),
+        [0, ..] => -(10_i64.pow(text.len() as u32)),
+        _ => number(text),
+    }
+}
+
+/// The last digits of a number as characters, without its sign.
+pub fn last_digits<const DIGITS: usize>(number: i64) -> [u8; DIGITS] {
+    let text = format!("{:019}", number.unsigned_abs());
+    array(&text.as_bytes()[text.len() - DIGITS..])
 }
 
 /// A field of a record, with its fixed length.

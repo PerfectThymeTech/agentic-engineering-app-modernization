@@ -33,6 +33,10 @@ impl Folder {
         fs::read_to_string(self.0.join(name)).expect("a file that the program wrote")
     }
 
+    pub fn read_bytes(&self, name: &str) -> Vec<u8> {
+        fs::read(self.0.join(name)).expect("a file that the program wrote")
+    }
+
     /// Whether nobody else uses a file.
     pub fn is_free(&self, name: &str) -> bool {
         let mut options = OpenOptions::new();
@@ -109,6 +113,12 @@ pub fn locks_of(program: &Child) -> usize {
     locks.lines().filter(|lock| lock.contains(&process)).count()
 }
 
+/// Whether a program waits for something other than a disk.
+fn is_asleep(program: &Child) -> bool {
+    let state = fs::read_to_string(format!("/proc/{}/stat", program.id())).expect("its state");
+    state.contains(") S ")
+}
+
 /// A run that can't write the last block of a file, because the file is a pipe that is full.
 pub struct WaitingRun {
     program: Child,
@@ -131,7 +141,7 @@ impl WaitingRun {
             .spawn()
             .expect("the program starts");
         wait_until("the program locks its files", || locks_of(&program) > 0);
-        sleep(Duration::from_millis(200)); // Now it has read everything and waits.
+        wait_until("the program waits for the pipe", || is_asleep(&program));
         assert_eq!(program.try_wait().expect("its state"), None);
         Self { program, pipe }
     }
