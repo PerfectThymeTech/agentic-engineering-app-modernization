@@ -20,7 +20,7 @@ Commands:
                                 tell a person about a step that nothing moves.
   merge --number N [--local]    Merge one reviewed step. With --local, where no workflows run: run the same checks
                                 here, on a clean checkout of the pull request's head.
-  finish --issue N              Open the last pull request, into the default branch. A person merges it.
+  finish --issue N              Open the last pull request, into the default branch, or update its list. A person merges it.
 
 Nothing here merges into another branch than `modernization/*`.
 
@@ -67,6 +67,7 @@ SESSION_WAIT, SESSION_POLL = 1200, 30  # seconds: a session can run for minutes 
 QUIET = timedelta(hours=4)  # without any change, `watch` tells a person
 REVIEW_DUE = "the next review is due"
 WAITS = "nothing to do: it waits for an answer"
+POINTS = ("<!-- modernization-points:start -->", "<!-- modernization-points:end -->")
 BODY_LIMIT = 60000  # GitHub allows 65536 characters
 AGENT, MODEL = "sdd-developer", "claude-opus-5.6"
 COPILOT = "copilot-swe-agent[bot]"
@@ -272,11 +273,18 @@ def step_problems(run: Run, root: Path) -> list[str]:
     if step == "understand":
         moved, state = old["data"].get("understand") != "done", "this step was already done"
     else:
+        # A module can leave the plan: nobody needs it, or its code is in another one now. `Project checks` wants each old
+        # file in a module or under `not_ported`. Under a new name, it would only start again, so fewer have to be open.
+        left = step in was and step not in now
+        still_open = [sum(status != "done" for status in plan_.values()) for plan_ in (was, now)]
         # After the last module, a step can repair what the reviews of the whole find. Then no module starts again.
-        moved = was.get(step) != now.get(step) or bool(was) and set(was.values()) == {"done"}
-        state = f"the module `{step}` was already `{was.get(step)}`"
+        moved = (still_open[1] < still_open[0] if left else was.get(step) != now.get(step)) or (
+            bool(was) and set(was.values()) == {"done"})
+        state = (f"the module `{step}` left it, but as many are open as before" if left else
+                 f"the module `{step}` was already `{was[step]}`" if step in was else f"the module `{step}` isn't in the plan")
     return [] if moved else [f"This step changed nothing in the plan: {state}. Port the module that `modernize.py next` names, or "
-                             "ask the question that blocks it and apply the answer."]
+                             "ask the question that blocks it and apply the answer. A step that takes a module out of the plan "
+                             "has the name of that module."]
 
 
 def problems(repo: str, run: Run, changed: list[str], draft: bool, root: Path, head: str) -> list[str]:
@@ -536,8 +544,11 @@ def merge(repo: str, number: int, local: bool) -> str:
     if blocker := merge_blocker(repo, live, still, local):
         raise Stop(f"#{number} can't be merged: {blocker}")
     title = f"{pr['title']} (#{number})"
+    # GitHub holds the checks of what GITHUB_TOKEN pushes until somebody approves them. So while the last pull request is
+    # open, the person's token merges into its branch.
+    token = agent_token() if last_pull(repo, run, pr["base"]["repo"]["default_branch"]) else ""
     # `sha` makes GitHub refuse the merge if somebody pushed in the meantime.
-    api(f"repos/{repo}/pulls/{number}/merge", "PUT", sha=pr["head"]["sha"], merge_method="squash", commit_title=title,
+    api(f"repos/{repo}/pulls/{number}/merge", "PUT", token, sha=pr["head"]["sha"], merge_method="squash", commit_title=title,
         commit_message=f"Refs #{run.issue}")
     return f"merged #{number} into {run.branch}"
 
@@ -614,9 +625,9 @@ def session_ended(repo: str, branch: str, wait: int) -> bool:
 
 
 def step_of(repo: str, sha: str) -> int:
-    """The open pull request into a modernization branch with this head, or 0."""
-    return next((pr["number"] for pr in api(f"repos/{repo}/commits/{sha}/pulls")
-                 if pr["state"] == "open" and BRANCH.fullmatch(pr["base"]["ref"])), 0)
+    """The open pull request into or from a modernization branch with this head, or 0."""
+    return next((pr["number"] for pr in api(f"repos/{repo}/commits/{sha}/pulls") if pr["state"] == "open"
+                 and (BRANCH.fullmatch(pr["base"]["ref"]) or BRANCH.fullmatch(pr["head"]["ref"]))), 0)
 
 
 def progress(repo: str, pr: dict, run: Run) -> str:
@@ -638,6 +649,8 @@ def advance(repo: str, number: int, idle: bool = False) -> str:
     """Whatever this pull request needs next. Every run reads the live state, so an extra one does no harm. `idle`: the
     schedule asks, not an event. Then this run also does what the triage sweep does after an event."""
     pr, run = pull(repo, number)
+    if run and run.final and pr["state"] == "open":
+        return finish(repo, run)
     if run is None or run.final or pr["state"] != "open":
         return "nothing to do: it isn't an open step of a modernization"
     if pr["draft"] and (state := progress(repo, pr, run)) != "done":
@@ -703,6 +716,17 @@ def escalated(repo: str, number: int) -> bool:
                                                   triage_sweep.decision_checker(repo))[1])
 
 
+def answer_to(repo: str, pr: dict) -> int:
+    """The latest comment that a person with write access wrote after the last commit, or 0. An answer that a session
+    recorded is in a newer commit."""
+    since = api(f"repos/{repo}/commits/{pr['head']['sha']}")["commit"]["committer"]["date"]
+    has_write = auto_continue.write_checker(repo, os.environ.get("BLOCKED_USERS", ""), strict=True)
+    # Automation can post with a person's token, and marks that.
+    return max((comment["id"] for comment in auto_continue.pr_comments(repo, pr["number"])
+                if comment["created_at"] > since and comment["user"].get("type") == "User" and "<!-- " not in comment["body"]
+                and has_write(comment["user"]["login"])), default=0)
+
+
 def quiet(item: dict) -> bool:
     return datetime.now(timezone.utc) - datetime.fromisoformat(item["updated_at"].replace("Z", "+00:00")) >= QUIET
 
@@ -736,9 +760,13 @@ def look_after(repo: str, run: Run, pr: dict) -> str:
     except Exception as error:
         alarm(repo, number, run, told(error), head)
         return told(error)
-    # SDD gates sets the label together with its notice.
-    if result == WAITS and quiet(pr) and "sdd:needs-input" not in {label["name"] for label in pr["labels"]}:
-        alarm(repo, number, run, "a question is open, but nobody was told. See `questions.md`", head)
+    if result == WAITS and quiet(pr) and not running(repo, pr["head"]["ref"]):
+        # SDD gates sets the label together with its notice.
+        if "sdd:needs-input" not in {label["name"] for label in pr["labels"]}:
+            alarm(repo, number, run, "a question is open, but nobody was told. See `questions.md`", head)
+        elif comment := answer_to(repo, pr):
+            alarm(repo, number, run, "somebody answered, but no session recorded it, so the question in `questions.md` is still "
+                  "open", f"{head} {comment}")
     if result.startswith("waiting: ") and quiet(pr) and not escalated(repo, number):
         alarm(repo, number, run, result.removeprefix("waiting: "), head)
     return result
@@ -750,8 +778,7 @@ def no_step(repo: str, run: Run) -> str:
     assigned = {user["login"] for user in issue.get("assignees") or []}
     if issue["state"] != "open" or not assigned & {"Copilot", "copilot-swe-agent", COPILOT} or not quiet(issue):
         return ""
-    default = api(f"repos/{repo}")["default_branch"]
-    if open_pulls(repo, head=f"{repo.partition('/')[0]}:{run.branch}", base=default):
+    if last_pull(repo, run, api(f"repos/{repo}")["default_branch"]):
         return ""
     return f"no step is open, although Copilot is assigned. Add `{READY}` to #{run.issue} to start the next one"
 
@@ -779,17 +806,33 @@ def finish_issue(repo: str, number: int) -> str:
     return finish(repo, run)
 
 
+def last_pull(repo: str, run: Run, default: str) -> dict | None:
+    return next(iter(open_pulls(repo, head=f"{repo.partition('/')[0]}:{run.branch}", base=default)), None)
+
+
+def with_points(body: str, points: str) -> str:
+    """The description with the current list. Whatever a person wrote around it stays."""
+    before, start, rest = body.partition(POINTS[0])
+    _, end, after = rest.partition(POINTS[1])
+    block = f"{POINTS[0]}\n{points}\n{POINTS[1]}"
+    return before + block + after if start and end else f"{body.rstrip()}\n\n### What no check can judge\n\n{block}"
+
+
 def finish(repo: str, run: Run) -> str:
-    """Open the last pull request. It lists everything that no check can judge, for the person who merges."""
+    """Open the last pull request. It lists everything that no check can judge, for the person who merges. If it's open
+    already, bring the list up to date: the branch can change until then."""
     default = api(f"repos/{repo}")["default_branch"]
-    if found := open_pulls(repo, head=f"{repo.partition('/')[0]}:{run.branch}", base=default):
-        return f"#{found[0]['number']} takes the result to `{default}`"
-    issue = request_of(repo, run.issue)
     fetch(default, run.branch)
     with checkout(f"origin/{run.branch}") as tree:
         points = open_points(tree, f"origin/{default}")
     if len(points) > BODY_LIMIT:
         points = points[:BODY_LIMIT].rpartition("\n")[0] + "\n- … and more: see the summary of `Project checks`."
+    if last := last_pull(repo, run, default):
+        old = (api(f"repos/{repo}/pulls/{last['number']}")["body"] or "").replace("\r\n", "\n")
+        if (new := with_points(old, points)) != old:
+            api(f"repos/{repo}/pulls/{last['number']}", "PATCH", body=new)
+        return f"#{last['number']} takes the result to `{default}`, and the list in it is current"
+    issue = request_of(repo, run.issue)
     subject = re.sub(r"^\[[^\]]*\]:?\s*", "", issue["title"]).strip()
     body = f"""Closes #{run.issue}
 
@@ -799,7 +842,9 @@ def finish(repo: str, run: Run) -> str:
 
 ### What no check can judge
 
+{POINTS[0]}
 {points}
+{POINTS[1]}
 
 What the check counted is in the summary of `Project checks`: the cases per module, the lines and branches of both sides,
 and lines that the coverage tool doesn't count.
@@ -830,7 +875,7 @@ def open_points(tree: Path, main: str) -> str:
                                       modernize.load_cases(tree), modernize.known_files(tree), main)
     except modernize.Invalid as error:
         raise Stop(f"the modernization branch is broken: {error}") from None
-    return "\n".join(f"- {point}" for point in found) or "Nothing."
+    return "\n".join(f"- {point}" for point in found).replace("<!--", "&lt;!--") or "Nothing."
 
 
 def answer(repo: str, number: int, message: str) -> None:

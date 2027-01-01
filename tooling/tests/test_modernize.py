@@ -445,6 +445,10 @@ class ComparisonTest(Repository):
             passed, text = self.check()
         self.assertTrue(passed, text)
         self.assertIn(f"Commands that prepare or run the old code: `{PYTHON} -c pass`, ", text)
+        for side, command in (("old", coverage["after"][0]), ("new", self.config["target"]["coverage"]["command"][1])):
+            line = next(line for line in text.splitlines() if line.startswith(f"- Commands that measure the {side} code: "))
+            self.assertIn(f"`{command}`", line)
+            self.assertIn("The settings of these tools can leave code out", line)
 
     def test_code_that_nobody_measures_is_named(self):
         self.git("checkout", "-q", "main")
@@ -492,6 +496,27 @@ class ComparisonTest(Repository):
         self.config["source"]["coverage"]["run"] = self.config["target"]["run"]
         self.cases[1]["expect"]["stdout"] = "discount 190\n"
         self.assertIn("calc/large (old code): exit code 2 instead of 0", self.check()[1])
+
+    def test_the_old_code_can_be_built_in_a_copy_of_it(self):
+        # Its build overwrites a committed file, so it can't run where it is.
+        self.write("legacy/stamp.txt", "built on Monday\n")
+        self.commit()
+        self.plan["modules"][0]["source"].append("legacy/stamp.txt")
+        coverage = self.config["source"]["coverage"]
+        coverage["without_code"] = ["legacy/*.txt"]
+        build = ("import os, pathlib, shutil; os.makedirs('build', exist_ok=True); shutil.copytree('legacy', 'build/src', "
+                 "dirs_exist_ok=True); pathlib.Path('build/src/stamp.txt').write_text('built on Friday')")
+        coverage["before"].append(f"{PYTHON} -c \"{build}\"")
+        coverage["run"] = f'{PYTHON} {self.tracer} run "{{root}}/build/old" "{{root}}/build/src" {{root}}/build/src/calc.py'
+        coverage["after"] = [f"{PYTHON} {self.tracer} report build/old build/src build/old.lcov"]
+        passed, text = self.check()
+        self.assertTrue(passed, text)
+        self.assertIn("Old code that the cases reach: lines 5 of 5", text)
+        # What it measures has to be the old code, not something that was made from it.
+        coverage["before"].append(f"{PYTHON} -c \"open('build/src/calc.py', 'a').write('# converted')\"")
+        text = self.check()[1]
+        self.assertIn("legacy/calc.py isn't in the coverage report of the old code. The report has `build/src/calc.py`, but that "
+                      "file is different.", text)
 
     def test_what_a_program_writes_elsewhere_is_not_lost(self):
         stray = "\nimport pathlib\nfolder = pathlib.Path(__file__).parents[{}] / '{}'\n" \
@@ -865,6 +890,26 @@ class NewCoverageTest(Repository):
         self.config["exception"] = [{"rule": "branches-not-measured", "reason": "x", "decision": DECISION}]
         self.assertEqual(self.result(report, files=files)[0], "")
         self.assertIn("remove the exception", self.result(report + "SF:app/src/form.js\nBRDA:1,0,0,1\nend_of_record\n")[0])
+
+    def test_only_a_condition_needs_branch_data(self):
+        for name, text, lines, gap in (
+                ("rates.py", "# used for the monthly report\nRATE = 7\n", [2], False),
+                ("rates.py", "RATE = 7  # used for the monthly report, if any\n", [1], False),
+                ("rates.h", "/* 7 in case of doubt, else 8 */\nint rate() { return 7; } // when?\n", [2], False),
+                ("rates.cob", "000100* FOR THE MONTHLY REPORT\n000200     MOVE 7 TO RATE.\n", [2], False),
+                ("rates.cob", "000100* RATES\n000200     IF OLD = 1 MOVE 7 TO RATE.\n", [2], True),
+                ("rates.c", "int rate(int old) {\n  if (old) return 7;\n  return 8;\n}\n", [1, 2, 3], True),
+                ("rates.js", "const rate = old ? 7 : 8;\n", [1], True), ("rates.rs", "let rate = if old { 7 } else { 8 };\n", [1], True),
+                ("rates.go", "ok := old && valid\n", [1], True), ("rates.sh", "} else {\n", [1], True)):
+            with self.subTest(name=name, text=text):
+                self.write(f"legacy/{name}", text)
+                file = f"legacy/{name}"
+                data = {file: {"lines": dict.fromkeys(lines, 1), "branches": {}}}
+                kind = Path(name).suffix
+                self.assertEqual(modernize.kinds_without_branches(self.root, data, data), [kind] if gap else [])
+                # If the same report has branches of another file of this kind, the tool can measure them.
+                other = data | {f"legacy/other{kind}": {"lines": {1: 1}, "branches": {(1, "0"): 1}}}
+                self.assertEqual(modernize.kinds_without_branches(self.root, data, other), [])
 
     def test_measured_code_that_is_not_in_the_repository_is_named(self):
         full = f"SF:app/src/calc.py\n{self.LINES}{self.BRANCHES}end_of_record\n"

@@ -96,8 +96,8 @@ In this command:
    isn't a command-line program, write the drivers now. Pick a coverage tool for
    the new code that measures branches; a pinned nightly or preview toolchain only
    for that run is fine. Each side's `setup` lists all tools that this side needs, also
-   for its driver. No command may change the old code or a driver: write into a
-   folder that `.gitignore` names. For the old code, measure the lines and branches
+   for its driver. No command may change the old code or a driver. If the old build
+   writes into its own folder, build in a copy below `build/` and measure there. For the old code, measure the lines and branches
    that the cases reach. If no tool can, that's a question for a person.
 7. **Turn the inputs of the old tests into cases**, then
    `modernize.py record` and `modernize.py check`.
@@ -185,7 +185,8 @@ In this command:
 
 In the cloud, the workflow opens the last pull request. Locally, run
 `modernization.py finish --issue <N>`. It goes from the modernization branch into
-the default branch and lists what no check can judge.
+the default branch and lists what no check can judge. Run it again after every later
+change to the modernization branch, so that the list stays current.
 
 Then stop. **Only a person merges it.** Tell them what to look at: the accepted
 gaps, the intended differences, what wasn't ported, and the drivers.
@@ -222,7 +223,9 @@ one. Normally that's what the old code does today.
 
 **Apply an answer:** change `spec.md`, set the module back to `pending` and remove its
 `question`, set `status: answered` in `questions.md`, and run
-`gates.py set awaiting=agent`. An accepted gap becomes an `[[exception]]`, and an
+`gates.py set awaiting=agent`. If a module isn't ported after all, or another one gets
+its code, take it out of `modules.json`, put its old files under `not_ported` or into the
+other module's `source`, and keep its name as the ledger's `step`. An accepted gap becomes an `[[exception]]`, and an
 intended difference a `decision` in its case. Both link the comment with the person's
 answer. Without that link, the check fails.
 

@@ -92,8 +92,11 @@ RULES = {
     "branches-not-measured": "no tool measures branches for this language",
     "not-covered": "a line or branch that no test can reach",
 }
-# In most languages, a condition has one of these. So a file without them needs no branch data.
-CONDITION = re.compile(r"\b(?:if|else|elsif|elif|case|switch|when|while|until|for|match|unless|evaluate)\b|\?|&&|\|\|", re.I)
+# A condition in most languages: a keyword at the start of a statement or of a value, or an operator. A keyword elsewhere
+# in a line is usually a word in a comment or a text.
+CONDITION = re.compile(
+    r"^[\W\d]*(?:if|else|elsif|elif|case|switch|when|while|until|for|match|unless|evaluate)\b(?!\s*(?:=[^=]|[.,]))|"
+    r"(?:[={]|=>|->|\breturn)\s*(?:if|match|switch|case|when)\b|\?[^:]*:|&&|\|\|", re.I)
 # Comments and attributes that hide code from a coverage tool.
 SUPPRESSIONS = re.compile(
     r"pragma:\s*no\s*(?:cover|branch)|(?:istanbul|c8|v8)\s+ignore|coverage\(off\)|no_coverage|ExcludeFromCodeCoverage|"
@@ -316,7 +319,8 @@ def uncommitted(root: Path, folder: str) -> list[str]:
 
 def rewritten(root: Path, copy: Path, files: Iterable[str]) -> list[str]:
     """What runs has to be what is in the repository. `copy` is where the commands worked."""
-    return [f"the commands or cases change `{file}`, so what ran isn't what's in the repository. Let them write elsewhere"
+    return [f"the commands or cases change `{file}`, so what ran isn't what's in the repository. Let them work in a folder "
+            "that .gitignore names, for example in a copy below `build/`"
             for file in sorted(files) if not (copy / file).is_file() or (copy / file).read_bytes() != (root / file).read_bytes()]
 
 
@@ -793,22 +797,39 @@ PARSERS: dict[str, Callable[[str], Coverage]] = {"lcov": parse_lcov, "cobertura"
                                                  "jacoco": parse_jacoco}
 
 
+def file_here(base: Path, reported: str) -> str:
+    """The reported file, if it's in `base`, or ''."""
+    resolved = (base / reported.replace("\\", "/")).resolve()  # a link to a folder leads to the file itself
+    return resolved.relative_to(base).as_posix() if resolved.is_relative_to(base) and resolved.is_file() else ""
+
+
+def source_of(base: Path, reported: str, files: set[str]) -> str:
+    """The source file that the report means, or ''. Tools write absolute paths, or paths from their own source folder.
+    A build can also work in a copy of the code. An equal file there counts as the original, a changed one doesn't."""
+    def common(file: str) -> int:
+        pairs = zip(reversed(PurePosixPath(file).parts), reversed(PurePosixPath(name).parts))
+        return next((count for count, (one, other) in enumerate(pairs) if one != other), 0)
+
+    if name := file_here(base, reported):
+        if name in files:
+            return name
+        content = (base / name).read_bytes()
+        same = [file for file in files if common(file) and (base / file).read_bytes() == content]
+        best = [file for file in same if common(file) == max(map(common, same))]
+        if len(best) == 1:
+            return best[0]
+    path = Path(reported.replace("\\", "/"))
+    ends = [file for file in files if not path.is_absolute() and f"/{file}".endswith("/" + path.as_posix().removeprefix("./"))]
+    return ends[0] if len(ends) == 1 else ""
+
+
 def match_files(root: Path, report: Coverage, files: set[str]) -> dict[str, dict]:
-    """The reported data per source file. Tools write absolute paths, or paths from their own source folder."""
+    """The reported data per source file."""
     found: dict[str, dict] = {}
     base = root.resolve()
     for reported, data in report.items():
-        path = Path(reported.replace("\\", "/"))
-        resolved = (base / path).resolve()  # a link to a folder leads to the file itself
-        if resolved.is_relative_to(base):
-            name = resolved.relative_to(base).as_posix()
-        else:
-            name = "" if path.is_absolute() else path.as_posix()
-        if name not in files:
-            ends = [file for file in files if name and file.endswith("/" + name.removeprefix("./"))]
-            if len(ends) != 1:
-                continue
-            name = ends[0]
+        if not (name := source_of(base, reported, files)):
+            continue
         merged = found.setdefault(name, {"lines": {}, "branches": {}})
         for kind in merged:
             for key, hits in data[kind].items():
@@ -844,14 +865,17 @@ def read_report(root: Path, settings: dict) -> tuple[Coverage, list[str]]:
         return Coverage(), [f"can't read the coverage report `{settings['report']}`: {error}"]
 
 
-def kinds_without_branches(root: Path, data: dict[str, dict]) -> list[str]:
-    """The kinds of files that have conditions, but no branch data. One tool can measure them, and another one not."""
-    groups: dict[str, list[str]] = {}
-    for file, measured in data.items():
-        if measured["lines"]:
-            groups.setdefault(PurePosixPath(file).suffix, []).append(file)
-    return sorted(kind for kind, files in groups.items() if not any(data[file]["branches"] for file in files)
-                  and any(CONDITION.search((root / file).read_text(encoding="utf-8", errors="replace")) for file in files))
+def kinds_without_branches(root: Path, data: dict[str, dict], report: dict[str, dict]) -> list[str]:
+    """The kinds of files in `data` that have conditions, but no branches anywhere in the report: one tool can measure
+    branches, and another one not. Only lines count that the report counts, so comments don't."""
+    measured = {PurePosixPath(name.replace("\\", "/")).suffix for name, found in report.items() if found["branches"]}
+    gaps = set()
+    for file, found in data.items():
+        if (kind := PurePosixPath(file).suffix) not in measured | gaps:
+            text = (root / file).read_text(encoding="utf-8", errors="replace").splitlines()
+            if any(CONDITION.search(text[line - 1]) for line in found["lines"] if 0 < line <= len(text)):
+                gaps.add(kind)
+    return sorted(gaps)
 
 
 def uncounted(text: list[str], counted: Iterable[int]) -> list[int]:
@@ -896,8 +920,12 @@ def old_code_result(root: Path, config: dict, plan: dict, report: Coverage, know
         if not measured or not measured["lines"]:
             absent += file not in empty
             if finished and not whole and file not in empty:
-                problems.append(f"{file} isn't in the coverage report of the old code. Add a case that runs it. If it has "
-                                "no code that runs, add it to `without_code` of [source.coverage]")
+                other = next((name for name in map(lambda name: file_here(root.resolve(), name), report)
+                              if PurePosixPath(name).name == PurePosixPath(file).name), "")
+                problems.append(f"{file} isn't in the coverage report of the old code. " + (
+                    f"The report has `{other}`, but that file is different. Only an equal copy shows what the old code does"
+                    if other else "Add a case that runs it. If it has no code that runs, add it to `without_code` of "
+                                  "[source.coverage]"))
             continue
         if file in empty:
             problems.append(f"{file} is listed in `without_code` of [source.coverage], but it has code that runs")
@@ -915,7 +943,7 @@ def old_code_result(root: Path, config: dict, plan: dict, report: Coverage, know
     lines, branches = ([hits for file in counted if file in data for hits in data[file][kind].values()]
                        for kind in ("lines", "branches"))
     accepted = has_exception(config, "old-code-not-measured")
-    gaps = kinds_without_branches(root, {file: data[file] for file in counted if file in data})
+    gaps = kinds_without_branches(root, {file: data[file] for file in counted if file in data}, report)
     if gaps and not accepted:
         problems.append(f"the coverage report of the old code has no branch data for {', '.join(f'`{kind}`' for kind in gaps)} "
                         "files, so a side of a condition that no case takes stays hidden. Turn it on in the coverage tool. If "
@@ -993,7 +1021,7 @@ def new_code_result(root: Path, config: dict, report: Coverage, known: set[str])
         problems += [f"{file}: the exception for `{code}` isn't needed any more: remove it" for number, code in
                      sorted(accepted.items()) if number not in used]
     problems += [f"{path}: has an exception, but [target.coverage] doesn't measure it" for path in sorted(excused)]
-    gaps = kinds_without_branches(root, {file: data[file] for file in files if file in data})
+    gaps = kinds_without_branches(root, {file: data[file] for file in files if file in data}, report)
     unmeasured = not hits_of["branches"] or bool(gaps)
     if unmeasured and not has_exception(config, "branches-not-measured"):
         where = f" for {', '.join(f'`{kind}`' for kind in gaps)} files" if gaps and hits_of["branches"] else ""
@@ -1003,8 +1031,7 @@ def new_code_result(root: Path, config: dict, report: Coverage, known: set[str])
         problems.append("branches are measured now: remove the exception `branches-not-measured`")
     notes = [f"New code that the tests run: lines {share(hits_of['lines'])}, branches {share(hits_of['branches'])}."]
     base = root.resolve()
-    generated = {path.relative_to(base).as_posix() for path in ((base / name.replace("\\", "/")).resolve() for name in report)
-                 if path.is_relative_to(base) and path.is_file()} - known
+    generated = {file_here(base, name) for name in report if not source_of(base, name, known)} - {""}
     if generated:
         notes.append("Measured code that isn't in the repository, for example because the build generates it. It doesn't count: "
                      + ", ".join(f"`{file}`" for file in sorted(generated)[:LISTED]) + ".")
@@ -1174,12 +1201,14 @@ def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: 
     lines = [text for (side, key), text in UNSET.items() if side in config and not config[side].get(key)]
     source, target = config.get("source", {}), config["target"]
     measured = source.get("coverage", {})
-    commands = [*source.get("setup", []), *source.get("build", []), *measured.get("before", []),
-                *(command for command in (source.get("run"), measured.get("run")) if command)]
-    if commands:
-        lines.append("Commands that prepare or run the old code: " + ", ".join(
-            f"`{' '.join(command.split()).replace('`', chr(39))}`" for command in commands)
-            + ". Nothing there may change what it does.")
+    for what, commands, warning in (
+            ("prepare or run the old code", [*source.get("setup", []), *source.get("build", []), source.get("run")],
+             "Nothing there may change what it does."),
+            ("measure the old code", [*measured.get("before", []), measured.get("run"), *measured.get("after", [])],
+             "The settings of these tools can leave code out."),
+            ("measure the new code", target["coverage"]["command"], "The settings of these tools can leave code out.")):
+        if commands := [f"`{' '.join(command.split()).replace('`', chr(39))}`" for command in commands if command]:
+            lines.append(f"Commands that {what}: {', '.join(commands)}. {warning}")
     for rule in config.get("exception", []):
         where = f" (`{rule['path']}`: `{' / '.join(rule['code'].split(chr(10)))}`)" if rule["rule"] == "not-covered" else ""
         lines.append(f"Exception: {RULES[rule['rule']]}{where}. {rule['reason']} ([decision]({rule['decision']}))")

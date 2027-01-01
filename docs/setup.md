@@ -633,8 +633,10 @@ hours, in case an event got lost; that takes less than a minute if no modernizat
 
 It merges nothing else: [`modernization.py`](../tooling/ci/modernization.py) refuses every
 pull request that doesn't go into a `modernization/*` branch, and your ruleset protects the
-default branch anyway. For the merges, it uses the workflow's own token. Starting Copilot
-and the reviews needs `GH_AW_AGENT_TOKEN`. Copilot always starts by itself here, also with
+default branch anyway. Starting Copilot and the reviews needs `GH_AW_AGENT_TOKEN`. Merges
+use the workflow's own token. While the last pull request is open, they use
+`GH_AW_AGENT_TOKEN`, too, because GitHub holds the checks of what the workflow's own token
+pushes until somebody approves them. Copilot always starts by itself here, also with
 [`SDD_INTAKE_ASSIGN=manual`](#intake-assignment).
 
 ### Conflict scans and recovery
