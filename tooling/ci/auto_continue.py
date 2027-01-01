@@ -16,6 +16,10 @@ once Copilot's own Actions run for the branch (AGENT_PATH) has completed. A run 
 the time limit counts like a clean pause. Each relay carries a marker naming the run it follows, so a
 session end gets one relay.
 
+A modernization (docs/modernization.md) continues without the variable, on its step pull requests: the ones into a
+`modernization/*` branch. Its ledger has `kind: modernize` and no approval. There the relay follows a session that left
+`step_state: in-progress`, the cap counts per pull request, and progress is what the session logged in the ledger.
+
 Guards: at most CAP relays per approval (approvals are counted in the ledger history); the ticked
 tasks or the converge passes must rise between relays; a relay that Copilot doesn't pick up within
 NO_START stops (without the time this run waited for a runner). A stop posts one 🔔 (notify.py continue-stopped) and relays nothing more
@@ -48,6 +52,7 @@ ENABLED_VALUES = frozenset({"on", "true", "1", "yes"})
 WRITE_ROLES = frozenset({"admin", "maintain", "write"})
 # The status block's line while the next session starts by itself; the sweep refreshes a block that
 # still shows it after continuation stopped.
+MODERNIZATION = "modernization/"  # the branches whose pull requests continue without the variable
 CONTINUES_MARK = "🔁 **Continues automatically**"
 NEEDS_INPUT_LABEL = "sdd:needs-input"
 TRIAGE_LOCK_LABEL = "sdd:review-triage"
@@ -66,10 +71,17 @@ LEDGER_PATH_RE = re.compile(r"^specs/[^/]+/gates\.md$")
 # gates.py's pause hint, which the status block replaces while continuation is on.
 MANUAL_HINT = ("To continue, comment `@copilot continue` on the pull request "
                "(or run `/speckit-agentic-start` in a live session).")
+MODERNIZE_HINT = MANUAL_HINT.replace("-start`", "-modernize`")
 
 
-def enabled(value: str | None) -> bool:
-    return (value or "").strip().lower() in ENABLED_VALUES
+def enabled(value: str | None, pr: dict | None = None) -> bool:
+    """Whether paused work on the pull request continues by itself."""
+    into = ((pr or {}).get("base") or {}).get("ref") or ""
+    return (value or "").strip().lower() in ENABLED_VALUES or into.startswith(MODERNIZATION)
+
+
+def modernizes(ledger: dict) -> bool:
+    return ledger["data"].get("kind") == "modernize"
 
 
 # --- Ledger ---------------------------------------------------------------------
@@ -91,6 +103,9 @@ def parse_ledger(gates_text: str, tasks_text: str = "", questions_text: str = ""
     marks = TASK_RE.findall(tasks_text or "")
     questions = FRONT_RE.match(questions_text or "")
     passes = data.get("converge_passes", "0")
+    if data.get("kind") == "modernize":
+        # It has no task list. Each finished piece of work is a ledger entry; pausing and resuming are none.
+        marks = ["x" for entry in history if not entry.lower().startswith(("paused", "resumed"))]
     return {
         "data": data,
         "history": [entry.strip() for entry in history],
@@ -105,11 +120,14 @@ def parse_ledger(gates_text: str, tasks_text: str = "", questions_text: str = ""
 def waiting_reason(ledger: dict) -> str:
     """Why the ledger doesn't wait on agent work that a new session should continue; '' when it does."""
     data = ledger["data"]
-    if data.get("kind", "sdd") != "sdd":
+    if modernizes(ledger):
+        if data.get("step_state") != "in-progress":
+            return "the current step is done"
+    elif data.get("kind", "sdd") != "sdd":
         return "not a feature ledger"
-    if data.get("approval") != "approved":
+    elif data.get("approval") != "approved":
         return "implementation isn't approved"
-    if "in-progress" not in (data.get("implement"), data.get("converge")):
+    elif "in-progress" not in (data.get("implement"), data.get("converge")):
         return "no implement or converge work is in progress"
     if data.get("awaiting") != "agent":
         return f"the ledger waits on `{data.get('awaiting')}`"
@@ -254,14 +272,16 @@ def after_session(ledger: dict, latest: dict, earlier: list[dict], now: datetime
                 "expected": True}
     approved = this_approval(ledger, earlier)
     if len(approved) >= cap:
+        since = "for this pull request" if modernizes(ledger) else "since the approval"
         return {"action": "stop", "key": f"cap-{ledger['approval_round']}",
-                "reason": f"it reached its cap of {cap} automatic sessions since the approval"}
+                "reason": f"it reached its cap of {cap} automatic sessions {since}"}
     if approved:
         previous = approved[-1]
         if ledger["tasks_done"] <= _int(previous.get("tasks")) and \
                 ledger["converge_passes"] <= _int(previous.get("passes")):
             return {"action": "stop", "key": f"stall-{after}",
-                    "reason": "the last automatic session ticked no task and ran no converge pass"}
+                    "reason": "the last automatic session logged no finished work" if modernizes(ledger) else
+                              "the last automatic session ticked no task and ran no converge pass"}
     return {"action": "relay", "after": after, "session": len(approved) + 1, "expected": True,
             "reason": f"Copilot's session ended with agent work left; starting automatic session "
                       f"{len(approved) + 1} of up to {cap}"}
@@ -273,6 +293,16 @@ def relay_body(ledger: dict, decision: dict, cap: int = CAP, model: str = "") ->
     done, total = ledger["tasks_done"], ledger["tasks_total"]
     marker = (f"<!-- sdd-auto-continue:relay after={decision['after']} approval={ledger['approval_round']} "
               f"session={decision['session']} tasks={done} passes={ledger['converge_passes']} -->")
+    if modernizes(ledger):
+        return "\n".join([
+            f"@copilot{model} continue: run `/speckit-agentic-modernize{target}` and resume step "
+            f"`{ledger['data'].get('step', '')}` from the ledger. Push after every piece of finished work and log it. "
+            "Follow the *Modernizing an application* rules in `.github/copilot-instructions.md`: this session runs "
+            "without the custom agent.",
+            "",
+            f"Automatic continuation {decision['session']} of up to {cap} for this pull request.",
+            marker,
+        ])
     return "\n".join([
         f"@copilot{model} continue: run `/speckit-agentic-start{target}` and resume from the gate ledger and the "
         "ticked tasks. Keep working across phases and into convergence while the session budget allows. "
@@ -288,7 +318,7 @@ def relay_body(ledger: dict, decision: dict, cap: int = CAP, model: str = "") ->
 
 def status_note(enabled_value: str | None, ledger: dict, earlier: list[dict], decision: dict, cap: int = CAP) -> str:
     """The status block's line about continuation, from the sweep's own `decide` result, or ''."""
-    if not enabled(enabled_value) or waiting_reason(ledger):
+    if not (enabled(enabled_value) or modernizes(ledger)) or waiting_reason(ledger):
         return ""
     if decision.get("action") == "stop":
         return (f"⏹️ **Automatic continuation stopped**: {decision['reason']}. "
@@ -299,7 +329,8 @@ def status_note(enabled_value: str | None, ledger: dict, earlier: list[dict], de
     # The renderer can't check the relay token's owner (the sweep does, with the token), so the manual
     # fallback always stays visible.
     return (f"{CONTINUES_MARK}: when the current session ends, the sweep starts the next one "
-            f"({used} of up to {cap} automatic sessions used since the approval). If no session starts "
+            f"({used} of up to {cap} automatic sessions used "
+            f"{'for this pull request' if modernizes(ledger) else 'since the approval'}). If no session starts "
             f"within about {int(NO_START.total_seconds() // 60)} minutes, comment `@copilot continue`.")
 
 
@@ -307,8 +338,9 @@ def apply_note(status_md: str, note: str) -> str:
     """The gates.py status with the note, in place of its manual pause hint when continuation is on."""
     if not note:
         return status_md
-    if note.startswith(CONTINUES_MARK) and MANUAL_HINT in status_md:
-        return status_md.replace(MANUAL_HINT, "It should continue automatically (see below).").rstrip() + "\n\n" + note
+    hint = next((text for text in (MANUAL_HINT, MODERNIZE_HINT) if text in status_md), "")
+    if note.startswith(CONTINUES_MARK) and hint:
+        return status_md.replace(hint, "It should continue automatically (see below).").rstrip() + "\n\n" + note
     return status_md.rstrip() + "\n\n" + note
 
 
@@ -437,7 +469,8 @@ def pr_skip_reason(repo: str, pr: dict) -> str:
 
 def paused_work(ledger: dict) -> bool:
     return bool(ledger["history"] and ledger["history"][-1].lower().startswith("paused")
-                and (ledger["tasks_done"] < ledger["tasks_total"] or ledger["data"].get("converge") == "in-progress"))
+                and (ledger["tasks_done"] < ledger["tasks_total"] or ledger["data"].get("converge") == "in-progress"
+                     or modernizes(ledger) and ledger["data"].get("step_state") == "in-progress"))
 
 
 def assess(repo: str, pr: dict, trusted: Callable[[dict], bool], now: datetime, *,

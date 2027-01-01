@@ -311,7 +311,8 @@ def _kind(comment: dict) -> str:
 
 
 # --- The direct decision rule ---
-# The original #283 contract is in specs/283-direct-review-decisions/contracts/decision-rule.md.
+# The original contract is in PerfectThymeTech/agentic-engineering:
+# specs/283-direct-review-decisions/contracts/decision-rule.md.
 # Later changes: #335, #385, and #401 (`triage: fixed`; see "Answer an escalation" in docs/process.md).
 
 PR_URL = re.compile(r"https://[^#\s]+/pull/[1-9][0-9]*")
@@ -1224,7 +1225,7 @@ def main() -> int:
 
 def sweep_pr(repo: str, pr: dict, has_write: Callable[[str], bool], dry_run: bool) -> tuple[list[str], bool]:
     """Sweep one pull request: (its summary rows, whether its review history was unreadable)."""
-    continue_on = auto_continue.enabled(os.environ.get("SDD_AUTO_CONTINUE"))
+    continue_on = auto_continue.enabled(os.environ.get("SDD_AUTO_CONTINUE"), pr)
     relay_token = os.environ.get("RELAY_TOKEN", "")
     rows = []
     number = int(pr["number"])

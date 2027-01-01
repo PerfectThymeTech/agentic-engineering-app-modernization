@@ -2325,7 +2325,8 @@ class AgentModelTest(unittest.TestCase):
         return cells[0][2]
 
     def test_one_developer_model_named_everywhere(self):
-        # Contract C1 and C4 (specs/143-astra-dev-opus-reviews/contracts/model-settings.md); NotifyTest checks
+        # Contract C1 and C4 (PerfectThymeTech/agentic-engineering:
+        # specs/143-astra-dev-opus-reviews/contracts/model-settings.md); NotifyTest checks
         # that notify.py's messages name the same model.
         model = self.profile_model("sdd-developer")
         self.assertEqual(self.profile_model("idea-assessor"), model)
@@ -3552,7 +3553,8 @@ class TriageWorkflowTest(unittest.TestCase):
         # The fallback (no routing output) is the strong tier, and the cheap tier is the same model at medium effort.
         self.assertIn(f"  model: ${{{{ needs.lock.outputs.model || '{tiers['strong']}' }}}}\n", frontmatter)
         self.assertEqual(tiers["strong"].replace("?effort=high", "?effort=medium"), tiers["cheap"])
-        # Contract C2 and C3 (specs/143-astra-dev-opus-reviews/contracts/model-settings.md): the spec review and the
+        # Contract C2 and C3 (PerfectThymeTech/agentic-engineering:
+        # specs/143-astra-dev-opus-reviews/contracts/model-settings.md): the spec review and the
         # reviewer profiles use the strong tier's model, and no reviewer shares the developer's model family.
         self.assertEqual(ModelDocsTest.engine_model("sdd-spec-review"), tiers["strong"])
         strong_id = tiers["strong"].split("?", 1)[0]
