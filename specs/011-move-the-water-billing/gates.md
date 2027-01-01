@@ -61,3 +61,4 @@ anywhere else.
 - 2027-01-01 — ported the billing run: 527 cases give the same results as the old program, and 11 differ on purpose (questions 2, 3 and 5)
 - 2027-01-01 — fixed after the review of 9ff778b: a customer record of which only a part fits, and messages that come before other files are closed
 - 2027-01-01 — finished billing: the billing run gives the same results as the old program in 529 cases and differs on purpose in 12, all new code is tested, and the review passed
+- 2027-01-01 — fixed after the Copilot review of the last pull request: a locked output file stays as it is, and a file that can't be read is an error (both by the standing decision), plus the tests' environment and the coverage tool for ARM64

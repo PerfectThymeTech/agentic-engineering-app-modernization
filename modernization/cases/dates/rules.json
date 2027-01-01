@@ -1075,5 +1075,26 @@
       "stdout": "LWDATX  FILE ERROR, STATUS 34\n",
       "files": {}
     }
+  },
+  {
+    "name": "requests-that-cannot-be-read",
+    "why": "FR-006: this file can be opened, but not read. ",
+    "args": [
+      "lwdatx"
+    ],
+    "env": {
+      "DD_DATEREQ": "/proc/self/mem"
+    },
+    "decision": {
+      "reason": "A text file that can't be read to its end is a file error. The old program takes it for the end of the file, without a message (standing decision)",
+      "decision": "https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWDATX  FILE ERROR, STATUS 30\n",
+      "files": {
+        "DATERES": ""
+      }
+    }
   }
 ]

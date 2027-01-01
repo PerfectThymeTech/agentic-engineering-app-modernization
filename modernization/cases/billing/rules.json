@@ -2920,6 +2920,82 @@
     }
   },
   {
+    "name": "parmin-that-cannot-be-read",
+    "why": "FR-006: this file can be opened, but not read. ",
+    "args": [
+      "lwbill"
+    ],
+    "env": {
+      "DD_PARMIN": "/proc/self/mem"
+    },
+    "files": {
+      "TARIFF": "H202301010198500003129750425000700\nB202301010452000025141001625000700\nP202301010315099999911800118000700\n",
+      "CUSTIN": "1000004MEMBER 0                HA 12061420231229001000\u0000\u0000\u0003\f\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          ",
+      "TRANIN": "1000004R20240326A001031\n"
+    },
+    "decision": {
+      "reason": "A text file that can't be read to its end is a file error. The old program takes it for the end of the file, without a message (standing decision)",
+      "decision": "https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWBILL  FILE PARMIN   STATUS 30\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "tariff-that-cannot-be-read",
+    "why": "FR-006: this file can be opened, but not read. ",
+    "args": [
+      "lwbill"
+    ],
+    "env": {
+      "DD_TARIFF": "/proc/self/mem"
+    },
+    "files": {
+      "PARMIN": "202403280042\n",
+      "CUSTIN": "1000004MEMBER 0                HA 12061420231229001000\u0000\u0000\u0003\f\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          ",
+      "TRANIN": "1000004R20240326A001031\n"
+    },
+    "decision": {
+      "reason": "A text file that can't be read to its end is a file error. The old program takes it for the end of the file, without a message (standing decision)",
+      "decision": "https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWBILL  FILE TARIFF   STATUS 30\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "tranin-that-cannot-be-read",
+    "why": "FR-006: this file can be opened, but not read. ",
+    "args": [
+      "lwbill"
+    ],
+    "env": {
+      "DD_TRANIN": "/proc/self/mem"
+    },
+    "files": {
+      "PARMIN": "202403280042\n",
+      "TARIFF": "H202301010198500003129750425000700\nB202301010452000025141001625000700\nP202301010315099999911800118000700\n",
+      "CUSTIN": "1000004MEMBER 0                HA 12061420231229001000\u0000\u0000\u0003\f\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          "
+    },
+    "decision": {
+      "reason": "A text file that can't be read to its end is a file error. The old program takes it for the end of the file, without a message (standing decision)",
+      "decision": "https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWBILL  FILE TRANIN   STATUS 30\n",
+      "files": {
+        "BILLS": "",
+        "CUSTOUT": "",
+        "EXCEPT": ""
+      }
+    }
+  },
+  {
     "name": "customer-with-highest-bytes-in-the-middle",
     "why": "FR-059: E01 and copied, and then the next one is out of sequence",
     "args": [

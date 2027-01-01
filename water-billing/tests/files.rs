@@ -219,6 +219,13 @@ fn a_folder_as_input_counts_as_an_empty_file() {
     );
 }
 
+/// The old programs took every error for the end of the file. This file can be opened, but not read.
+#[test]
+fn a_file_that_cannot_be_read_is_an_error() {
+    let run = Folder::new().run_with(LWDATX, &[("DD_DATEREQ", "/proc/self/mem")]);
+    assert_eq!((run.code(), run.said()), (16, stopped_with("30")));
+}
+
 #[test]
 fn a_file_that_another_program_uses_is_locked() {
     let folder = Folder::new()
@@ -244,9 +251,9 @@ fn a_file_that_another_program_uses_is_locked() {
     lock(&results, false).expect("a lock for reading");
     assert_eq!(folder.run(LWDATX).said(), stopped_with("61"));
     assert_eq!(
-        results.metadata().expect("its length").len(),
-        0,
-        "the program empties the file before it asks for the lock"
+        folder.read("DATERES"),
+        ANSWER,
+        "the old programs emptied a file before they asked for the lock"
     );
 }
 

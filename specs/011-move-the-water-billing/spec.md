@@ -55,8 +55,10 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
 - **FR-005** Opening a file fails with status 35 if an input file doesn't exist, 37 if it
   isn't allowed or if an output file is a folder, 61 if another process has locked it, and
   30 for any other reason, such as a missing folder of an output file. (Runtime)
-  - Opening an output file empties it. That happens before the program asks for the lock, so
-    a file that another process has locked is empty after status 61.
+  - Opening an output file empties it, but only after the program has the lock. So a file that
+    another process has locked stays as it is, with status 61. **This is an intended
+    difference** ([standing decision][decision-3]): the old programs empty it first, and
+    then refuse to use it.
   - The locks are POSIX locks (`fcntl`) on the whole file: a shared one for input and an
     exclusive one for output. A file whose name starts with `/dev/` isn't locked. Old and new
     programs, and scripts that use such locks, keep away from each other's files.
@@ -68,8 +70,11 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
     (LWDATX:65, LWSUMM:107, LWTARF:64, LWBILL:137, 392-393)
   - If an input and an output are the same file, closing the input ends both locks. That's how
     POSIX locks work, in the old and in the new programs.
-- **FR-006** A folder as text input counts as an empty file, and so does a read error: the
-  file ends there. CUSTIN as a folder gives status 30. (Runtime)
+- **FR-006** A folder as text input counts as an empty file. CUSTIN as a folder gives status 30.
+  An error while a file is read is a file error with status 30. **For text files, that is an
+  intended difference** ([standing decision][decision-3]): in the old programs, the file ends
+  there, without a message. So payments or bills can be missing, and the return code is that of
+  a good run. (Runtime)
 - **FR-007** A write that fails is a file error, with status 34 if the disk is full and 30
   for most other reasons. CUSTOUT is written record by record, and a record of which only a
   part fits gives status 30. Text output is written in blocks of 4,096 bytes, so an error
@@ -392,8 +397,8 @@ This was checked with random files, many of them damaged:
 
 | Program | Runs | Different | Different after the new code had got the bytes next to that table in Ubuntu's library |
 | --- | --- | --- | --- |
-| `lwsumm` | 13,000 | 37 | 0 |
-| `lwbill` | 24,000 | 23 | 0 |
+| `lwsumm` | 15,000 | 49 | 0 |
+| `lwbill` | 25,500 | 24 | 0 |
 
 ## Where the new programs keep data apart
 
@@ -409,6 +414,8 @@ These are all the situations that were found:
 | A pipe delivers a record of CUSTIN in parts (FR-052) | Take each part for a record | Wait for the rest | Test |
 | The last block of a text file can't be written (FR-008) | Say nothing | Report the status | Cases for a full disk, test for another reason |
 | An output file can't be closed, because an earlier write failed after all (FR-008) | Say nothing | Report the status | Tests for DATERES, REPORT, CUSTOUT, BILLS and EXCEPT |
+| A text file can't be read to its end, for example because a disk fails (FR-006) | Take it for the end of the file | Status 30 | Cases |
+| An output file is locked by another process (FR-005) | Empty it, and then stop with status 61 | Stop with status 61 and leave it as it is | Test |
 | Two runs write the same file, and the first one is at its last block (FR-005) | Let the second run write into it | Status 61 for the second run | Test |
 | A program is started with at least two closed standard streams (FR-009) | Write their messages or GnuCOBOL's warnings into one of the files | Discard what would go to a closed stream | Test |
 

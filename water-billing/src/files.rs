@@ -7,7 +7,7 @@ use crate::system::{close_file, lock};
 use std::env;
 use std::ffi::OsString;
 use std::fmt;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, ErrorKind, IsTerminal, Read, Seek, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
@@ -77,20 +77,29 @@ pub struct FileError {
 /// several can read it. Files whose path starts with `/dev/` aren't locked.
 fn open(file: &'static str, output: bool) -> Result<File, FileError> {
     let path = path_of(file);
-    let opened = if output {
-        File::create(&path)
-    } else {
-        File::open(&path)
-    };
-    opened
+    let mut options = OpenOptions::new();
+    options.read(!output).write(output).create(output);
+    options
+        .open(&path)
         .map_err(|error| Status::of_open(&error, output))
         .and_then(|opened| {
             if !path.as_os_str().as_bytes().starts_with(b"/dev/") {
                 lock(&opened, output).map_err(|error| Status::of_lock(&error))?;
             }
+            if output {
+                empty(&opened).map_err(|error| Status::of_write(&error))?;
+            }
             Ok(opened)
         })
         .map_err(|status| FileError { file, status })
+}
+
+/// Removes what an earlier run has written. Only now, because another program could have used the file until it was locked.
+fn empty(file: &File) -> io::Result<()> {
+    if file.metadata()?.is_file() {
+        file.set_len(0)?;
+    }
+    Ok(())
 }
 
 /// An environment variable such as `DD_BILLS` names the file. Without one, it's the file `BILLS` in this folder.
@@ -126,23 +135,25 @@ impl<const WIDTH: usize> TextReader<WIDTH> {
 
     /// The next line, filled with blanks, or nothing at the end of the file.
     pub fn read(&mut self) -> Result<Option<[u8; WIDTH]>, FileError> {
-        if self.peek().is_none() {
+        if self.peek()?.is_none() {
             return Ok(None);
         }
         let mut record = [b' '; WIDTH];
         let mut has_control_character = false;
         let mut has_ended = false;
         for column in &mut record {
-            match self.next() {
+            match self.next()? {
                 None | Some(b'\n') => {
                     has_ended = true;
                     break;
                 }
-                Some(b'\r') if self.peek() == Some(b'\n') => {}
                 Some(b'\r') => {
+                    if self.peek()? == Some(b'\n') {
+                        continue;
+                    }
                     has_control_character = true;
                     if self.is_stream {
-                        self.next(); // The old runtime couldn't step back in a pipe, so it lost this byte.
+                        self.next()?; // The old runtime couldn't step back in a pipe, so it lost this byte.
                     } else if self.has_ended {
                         // It read the carriage return again and again, until the line was too long.
                         return self.error(Status::LINE_TOO_LONG);
@@ -155,7 +166,7 @@ impl<const WIDTH: usize> TextReader<WIDTH> {
                 }
             }
         }
-        if !has_ended && !self.line_ends() {
+        if !has_ended && !self.line_ends()? {
             return self.error(Status::LINE_TOO_LONG);
         }
         if has_control_character {
@@ -165,30 +176,34 @@ impl<const WIDTH: usize> TextReader<WIDTH> {
     }
 
     /// A line of the full length needs a line feed, and can have a carriage return before it.
-    fn line_ends(&mut self) -> bool {
-        let next = self.next();
+    fn line_ends(&mut self) -> Result<bool, FileError> {
+        let next = self.next()?;
         let end = if next == Some(b'\r') {
-            self.next()
+            self.next()?
         } else {
             next
         };
-        end == Some(b'\n')
+        Ok(end == Some(b'\n'))
     }
 
-    fn next(&mut self) -> Option<u8> {
+    fn next(&mut self) -> Result<Option<u8>, FileError> {
         let byte = self.peek()?;
-        self.input.consume(1);
-        Some(byte)
+        self.input.consume(usize::from(byte.is_some()));
+        Ok(byte)
     }
 
-    /// The next byte. What can't be read counts as the end of the file.
-    fn peek(&mut self) -> Option<u8> {
+    /// The next byte, or nothing at the end of the file. A folder counts as an empty file.
+    fn peek(&mut self) -> Result<Option<u8>, FileError> {
         if self.has_ended {
-            return None;
+            return Ok(None);
         }
-        let next = self.input.fill_buf().ok().and_then(|bytes| bytes.first());
+        let next = match self.input.fill_buf() {
+            Ok(bytes) => bytes.first().copied(),
+            Err(error) if error.kind() == ErrorKind::IsADirectory => None,
+            Err(_) => return self.error(Status::OTHER_ERROR),
+        };
         self.has_ended = next.is_none();
-        next.copied()
+        Ok(next)
     }
 
     fn error<T>(&self, status: Status) -> Result<T, FileError> {
