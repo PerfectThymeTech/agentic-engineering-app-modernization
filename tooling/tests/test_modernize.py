@@ -340,6 +340,65 @@ class ComparisonTest(Repository):
         self.assertTrue(passed, text)
         self.assertIn("not committed", (self.root / "legacy/calc.py").read_text(encoding="utf-8"))
 
+    def test_neither_side_can_answer_for_the_other(self):
+        call = dedent("""\
+            import os
+            import runpy
+            runpy.run_path(os.environ["GITHUB_WORKSPACE"] + "/legacy/calc.py")
+            """)
+        self.write("app/src/calc.py", call)
+        with patch.dict(os.environ, {"GITHUB_WORKSPACE": str(self.root)}):
+            self.assertIn("calc/small (new code): exit code 1 instead of 0", self.check()[1])
+        # Here, the new code would be compared with itself.
+        self.write("app/src/calc.py", NEW.replace("amount // 10", "amount // 20"))
+        self.config["source"] |= {"run": self.config["target"]["run"], "coverage": {"not_measured": "No tool."}}
+        self.cases[1]["expect"]["stdout"] = "discount 190\n"
+        self.assertIn("calc/large (old code): exit code 2 instead of 0", self.check()[1])
+
+    def test_what_only_the_old_tests_reach_is_not_compared(self):
+        source = self.config["source"]
+        source["coverage"]["before"] = [f"{PYTHON} -c \"import os; os.makedirs('build', exist_ok=True)\""]
+        source["test"] = [*source["coverage"]["before"],
+                          f"{PYTHON} {self.tracer} run build/old legacy legacy/calc.py 200"]
+        del self.cases[1]
+        passed, text = self.check()
+        self.assertFalse(passed)
+        self.assertIn("legacy/calc.py: no case reaches line 3-4", text)
+
+    def test_a_coverage_report_from_an_earlier_run_does_not_count(self):
+        coverage = self.config["target"]["coverage"]
+        coverage["report"] = "app/new.lcov"
+        coverage["command"][2] = coverage["command"][2].replace("build/new.lcov", "app/new.lcov")
+        self.assertTrue(self.check()[0])
+        self.write("app/new.lcov", "SF:app/src/calc.py\nDA:1,1\nBRDA:1,0,0,1\nend_of_record\n")
+        self.write("app/src/calc.py", NEW + "\n\ndef unused():\n    return 1\n")
+        coverage["command"] = [f"{PYTHON} -c pass"]
+        self.assertIn("can't read the coverage report `app/new.lcov`", self.check()[1])
+
+    def test_what_the_coverage_tool_or_nobody_looks_at_is_in_the_summary(self):
+        hidden = "\n".join(f"#     step_{number}()" for number in range(12))
+        self.write("app/src/calc.py", NEW.replace("print(price(int(sys.argv[1])))", "print(price(int(sys.argv[1])), "
+                                                  "file=sys.stdout)\n    print('note', file=sys.stderr)") + hidden)
+        passed, text = self.check()
+        self.assertTrue(passed, text)
+        self.assertIn("Lines that the coverage tool doesn't count. Comments are fine, but its settings can hide code: "
+                      "`app/src/calc.py` 13-24.", text)
+        self.assertIn("the new code writes error output that isn't compared: 2, for example `calc/small` (note).", text)
+
+    def test_a_difference_outside_of_utf_8_is_shown(self):
+        self.write("legacy/calc.py", "import sys\nsys.stdout.buffer.write(b'Stra\\xdfe')\n")
+        self.write("app/src/calc.py", "import sys\nsys.stdout.buffer.write('Stra\\xdfe'.encode())\n")
+        self.cases = [case("street")]
+        self.record()
+        self.write_config()
+        summary = self.root.parent / "summary.md"
+        done = subprocess.run([sys.executable, modernize.__file__, "check", "--main", "main"], cwd=self.root,
+                              env={**os.environ, "GITHUB_STEP_SUMMARY": str(summary)}, capture_output=True)
+        self.assertEqual(done.returncode, 1)
+        for text in (done.stdout.decode("utf-8"), summary.read_text(encoding="utf-8")):
+            self.assertIn("calc/street (new code): stdout differs:", text)
+            self.assertIn("-Stra\\udcdfe", text)
+
     def test_a_broken_coverage_report_hides_no_difference(self):
         self.write("app/src/calc.py", NEW.replace("full", "FULL"))
         self.config["target"]["coverage"]["command"] = [f"{PYTHON} -c pass"]
@@ -434,7 +493,7 @@ class RecordTest(Repository):
                                                              "old.txt": None}})
         text = self.check()[1]
         self.assertIn("error output that isn't compared: 1, for example `calc/small`", text)
-        self.assertIn("Not compared: the files `*.log`, `log.txt` of `calc/small`", text)
+        self.assertIn("Not compared: the file `log.txt` in 1 case(s), for example `calc/small`.", text)
         for line in ("exit code 0 instead of 4", "file changed.txt is missing", "file old.txt is missing"):
             self.assertIn(line, text)
         self.cases[0]["stderr"] = True

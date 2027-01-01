@@ -7,13 +7,15 @@ one module, is a pull request into that branch. One last pull request takes the 
 SDD gates (sdd_gates.py) asks `recognize` and `problems` before it accepts a modernization's ledger, which has no
 approval. They run from the default branch and believe neither a label nor the ledger: the branch names a real issue
 that a person with write access wrote with the Modernization form, and the pull request changes neither the old code
-nor the harness.
+nor the harness. A check's result comes from the pull request's own workflow files, so `advance` and `merge` ask the
+same questions again.
 
 Commands:
   start --issue N [--local]     Check the issue and create the branch. Then start a Copilot session for the next step,
                                 or with --local only name the branch.
   advance (--number N | --sha SHA)
-                                Mark a finished step ready, merge a reviewed one, and start what comes next.
+                                Mark a finished step ready, merge a reviewed one, and start what comes next. If a check
+                                failed, let the step's session go on. Whatever stops this is said to a person.
   merge --number N [--local]    Merge one reviewed step. With --local, where no workflows run: run the same checks
                                 here, on a clean checkout of the pull request's head.
   finish --issue N              Open the last pull request, into the default branch. A person merges it.
@@ -33,6 +35,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
@@ -55,6 +58,8 @@ COMMENT = re.compile(r"https://[\w.-]+/([\w.-]+/[\w.-]+)/(?:issues|pull)/[1-9]\d
 CHECKS = ("SDD gates", "Project checks")
 HOLDING = ("sdd:needs-input", "sdd:review-triage", "sdd:re-triage", "sdd:re-review", "sdd:spec-changes-requested",
            "sdd:exempt")
+SESSION_WAIT, SESSION_POLL = 1200, 30  # seconds: a session can run for minutes after its last push
+BODY_LIMIT = 60000  # GitHub allows 65536 characters
 AGENT, MODEL = "sdd-developer", "claude-opus-5.6"
 COPILOT = "copilot-swe-agent[bot]"
 REVIEW_FIELDS = re.compile(r"^(step|commit|verdict|reviewer):[ \t]*(\S.*?)[ \t]*$", re.M)
@@ -211,7 +216,7 @@ def decision_problems(repo: str, links: set[str], has_write: Callable[[str], boo
 
 def review_problems(run: Run, root: Path, head: str) -> list[str]:
     """Where no review automation runs, another agent's review is in the modernization's directory. It names the
-    commit that it covers. After that, only the modernization's own records may change."""
+    commit that it covers. After that, only the ledger, the questions and the reviews may change."""
     def git(*args: str) -> int:
         return subprocess.run(["git", *args], cwd=root, capture_output=True).returncode
 
@@ -228,9 +233,32 @@ def review_problems(run: Run, root: Path, head: str) -> list[str]:
         return [f"`{path}` must name the `step`, the `commit`, the `reviewer` and the `verdict`."]
     if fields.get("verdict") != "pass":
         return [f"The review in `{path}` asks for changes."]
-    if git("merge-base", "--is-ancestor", commit, head) or git("diff", "--quiet", commit, head, "--", ".",
-                                                              f":(exclude){run.directory}"):
+    own = [f":(exclude){run.directory}/{name}" for name in ("gates.md", "questions.md", "reviews")]
+    if git("merge-base", "--is-ancestor", commit, head) or git("diff", "--quiet", commit, head, "--", ".", *own):
         return [f"The review in `{path}` covers `{commit[:7]}`, but the code changed since. Review it again."]
+    return []
+
+
+def step_problems(run: Run, root: Path) -> list[str]:
+    """A step has to move the modernization on. Otherwise an empty pull request would merge, and the same step would
+    start again and again."""
+    def before(name: str) -> str:
+        shown_file = subprocess.run(["git", "show", f"refs/remotes/origin/{run.branch}:{run.directory}/{name}"], cwd=root,
+                                    capture_output=True, text=True, encoding="utf-8")
+        return shown_file.stdout if shown_file.returncode == 0 else ""
+
+    def blocked(text: str) -> set[str]:
+        modules = json.loads(text)["modules"] if text else []
+        return {module["name"] for module in modules if module.get("status") == "blocked"}
+
+    old = auto_continue.parse_ledger(before("gates.md"))
+    new = auto_continue.parse_ledger((root / run.directory / "gates.md").read_text(encoding="utf-8"))
+    if new["tasks_done"] <= old["tasks_done"]:
+        return [f"No work is logged yet: the ledger's history has nothing new compared with `{run.branch}`."]
+    step, plan = new["data"].get("step", ""), root / run.directory / "modules.json"
+    if step in blocked(before("modules.json")) & blocked(plan.read_text(encoding="utf-8") if plan.exists() else ""):
+        return [f"The module `{step}` waited for an answer before this step, and it still does. Ask its question, and port "
+                "it with the answer."]
     return []
 
 
@@ -247,14 +275,29 @@ def problems(repo: str, run: Run, changed: list[str], draft: bool, root: Path, h
     found += config_problems(run, old, root)
     if not found:
         found += decision_problems(repo, decisions(root), has_write)
-    if not run.final and not automation():
-        found += review_problems(run, root, head)
+    if not run.final:
+        found += step_problems(run, root)
+        if not automation(repo):
+            found += review_problems(run, root, head)
     return found
 
 
-def automation() -> bool:
-    """Whether this repository's workflows review pull requests. If not, a step brings its own review."""
-    return os.environ.get("AGENTIC_WORKFLOWS", "").lower() == "on"
+def automation(repo: str) -> bool:
+    """Whether this repository's workflows review pull requests. If not, a step brings its own review. Workflows pass
+    the variable. A local session reads it, and can't go on if GitHub doesn't tell."""
+    value = os.environ.get("AGENTIC_WORKFLOWS")
+    for path in ("actions/variables/AGENTIC_WORKFLOWS", "actions/organization-variables?per_page=100"):
+        if value is not None:
+            break
+        try:
+            found = api(f"repos/{repo}/{path}")
+        except subprocess.CalledProcessError as error:
+            if "HTTP 404" not in (error.stderr or ""):
+                raise
+            continue
+        value = found.get("value") or next((item["value"] for item in found.get("variables", [])
+                                            if item["name"] == "AGENTIC_WORKFLOWS"), None)
+    return (value or "").lower() == "on"
 
 
 # --- GitHub -------------------------------------------------------------------------
@@ -399,13 +442,31 @@ def check_blocker(found: dict[str, dict], needed: tuple[str, ...] = CHECKS) -> s
     return f"{' and '.join(f'`{name}`' for name in left)} didn't pass yet" if left else ""
 
 
-def reviewed(repo: str, pr: dict) -> bool:
-    """Whether the spec-conformance review of this repository's automation is there. SDD gates checks Copilot's."""
+def failed_check(found: dict[str, dict], draft: bool) -> str:
+    """A check that only new work can repair. After the draft, SDD gates is also red while reviews and threads are open."""
+    return next((name for name, check in sorted(found.items())
+                 if check["status"] == "completed" and check["conclusion"] in ("failure", "timed_out")
+                 and (name in CHECKS if draft else name != "SDD gates")), "")
+
+
+def review_blocker(repo: str, pr: dict) -> str:
+    """What this repository's review automation still has to do. Nobody else looks at a step, so its reviews have to
+    cover the last change, and all that they found has to be closed."""
     import code_review
 
     hub = code_review.GitHub(repo, code_review.sweep.gh_text)
-    since = code_review.ready_at(hub.pages(f"issues/{pr['number']}/timeline"))
-    return bool(code_review.spec_reviews(hub.pages(f"pulls/{pr['number']}/reviews"), since))
+    threads = code_review.sweep.fetch_threads(repo, pr["number"])
+    if code_review.sweep.review_thread_counts(threads, code_review.sweep.decision_checker(repo))[0]:
+        return "a review thread is open"
+    steps, person, _, timeline = code_review.due(hub, pr["number"])
+    if steps or person:
+        return person or "the next review is due"
+    reviews, since = hub.pages(f"pulls/{pr['number']}/reviews"), code_review.ready_at(timeline)
+    if not code_review.spec_reviews(reviews, since):
+        return "the spec-conformance review isn't there yet"
+    if code_review.spec_running(code_review.sweep.spec_runs(repo, pr, since or pr["created_at"]), reviews):
+        return "a spec-conformance review is still running"
+    return ""
 
 
 def merge_blocker(repo: str, pr: dict, run: Run | None, local: bool) -> str:
@@ -416,6 +477,9 @@ def merge_blocker(repo: str, pr: dict, run: Run | None, local: bool) -> str:
         return "it isn't ready for review"
     if held := [name for name in HOLDING if name in {label["name"] for label in pr["labels"]}]:
         return f"it has the label `{held[0]}`"
+    reviews = automation(repo)
+    if local and reviews:
+        return "this repository's workflows review and merge it, so leave out --local"
     found = checks(repo, pr["head"]["sha"])
     if local:
         # Local checks add to what ran on GitHub. They never replace a failure there.
@@ -425,8 +489,10 @@ def merge_blocker(repo: str, pr: dict, run: Run | None, local: bool) -> str:
         return "no check ran for it. If this repository runs no workflows, use --local"
     elif blocker := check_blocker(found):
         return blocker
-    elif automation() and not reviewed(repo, pr):
-        return "the spec-conformance review isn't there yet"
+    if reviews:
+        fetch(run.branch, pr["head"]["ref"])
+        if blocker := review_blocker(repo, pr):
+            return blocker
     compared = api(f"repos/{repo}/compare/{quote(run.branch, safe='')}...{pr['head']['sha']}?per_page=1")
     return f"it lacks commits of `{run.branch}`. Merge that branch into it" if compared["behind_by"] else ""
 
@@ -438,11 +504,24 @@ def merge(repo: str, number: int, local: bool) -> str:
     request_of(repo, run.issue)
     if local:
         check_here(repo, pr, run)
+    elif wrong := judged(repo, pr, run):
+        raise Stop(f"#{number} can't be merged: {wrong[0]}")
+    # All that takes time. What counts is what is there now.
+    live, still = pull(repo, number)
+    if still != run or live["head"]["sha"] != pr["head"]["sha"]:
+        raise Stop(f"#{number} changed during the check. Try again")
+    if blocker := merge_blocker(repo, live, still, local):
+        raise Stop(f"#{number} can't be merged: {blocker}")
     title = f"{pr['title']} (#{number})"
     # `sha` makes GitHub refuse the merge if somebody pushed in the meantime.
     api(f"repos/{repo}/pulls/{number}/merge", "PUT", sha=pr["head"]["sha"], merge_method="squash", commit_title=title,
         commit_message=f"Refs #{run.issue}")
     return f"merged #{number} into {run.branch}"
+
+
+def fetch(*branches: str) -> None:
+    subprocess.run(["git", "fetch", "--quiet", "origin",
+                    *(f"+refs/heads/{name}:refs/remotes/origin/{name}" for name in branches)], check=True)
 
 
 @contextmanager
@@ -457,13 +536,24 @@ def checkout(commit: str) -> Iterator[Path]:
             subprocess.run(["git", "worktree", "remove", "--force", str(tree)], check=True)
 
 
+def judged(repo: str, pr: dict, run: Run) -> list[str]:
+    """`problems` of a finished step, from this script: a check on the pull request could come from files that it changed."""
+    import sdd_gates
+
+    default, head = pr["base"]["repo"]["default_branch"], pr["head"]["sha"]
+    fetch(default, run.branch, pr["head"]["ref"])
+    base = f"refs/remotes/origin/{run.branch}"
+    changed = sdd_gates.still_different(sdd_gates.changed_files(base, head), base, head)
+    with checkout(head) as tree:
+        return problems(repo, run, sdd_gates.still_different(changed, f"refs/remotes/origin/{default}", head), False, tree, head)
+
+
 def check_here(repo: str, pr: dict, run: Run) -> None:
     """What `SDD gates` and `Project checks` do, for a repository where no workflow runs."""
     import triage_sweep
 
     default, head = pr["base"]["repo"]["default_branch"], pr["head"]["sha"]
-    subprocess.run(["git", "fetch", "--quiet", "origin", *(f"+refs/heads/{name}:refs/remotes/origin/{name}"
-                                                           for name in (default, run.branch, pr["head"]["ref"]))], check=True)
+    fetch(default, run.branch, pr["head"]["ref"])
     decides = triage_sweep.decision_checker(repo)
     unresolved, escalated = triage_sweep.review_thread_counts(triage_sweep.fetch_threads(repo, pr["number"]), decides)
     environment = {**os.environ, "GITHUB_REPOSITORY": repo, "BASE_SHA": pr["base"]["sha"], "HEAD_SHA": head,
@@ -481,24 +571,82 @@ def check_here(repo: str, pr: dict, run: Run) -> None:
                 raise Stop(f"#{pr['number']} can't be merged: {name} failed (see above)")
 
 
+def session_ended(repo: str, branch: str) -> bool:
+    """Wait for Copilot's session, because it can push again. Nothing starts this script when a session ends."""
+    deadline = time.monotonic() + SESSION_WAIT
+    while any(run["status"] != "completed" for run in
+              auto_continue.agent_sessions(auto_continue.branch_runs(repo, branch))):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(SESSION_POLL)
+    return True
+
+
+def step_of(repo: str, sha: str) -> int:
+    """The open pull request into a modernization branch with this head, or 0."""
+    return next((pr["number"] for pr in api(f"repos/{repo}/commits/{sha}/pulls")
+                 if pr["state"] == "open" and BRANCH.fullmatch(pr["base"]["ref"])), 0)
+
+
+def unfinished(repo: str, pr: dict, run: Run) -> bool:
+    ledger = auto_continue.read_ledger(repo, run.directory, pr["head"]["sha"])
+    base = auto_continue.read_ledger(repo, run.directory, run.branch)
+    # The first commit of a session is empty, and its ledger still says that the previous step is done.
+    return (ledger["data"].get("step_state") != "done" or ledger["data"].get("awaiting") == "human"
+            or ledger["questions_open"] or ledger["tasks_done"] <= base["tasks_done"])
+
+
 def advance(repo: str, number: int) -> str:
     """Whatever this pull request needs next. Every run reads the live state, so an extra one does no harm."""
     pr, run = pull(repo, number)
     if run is None or run.final or pr["state"] != "open":
         return "nothing to do: it isn't an open step of a modernization"
-    if not pr["draft"]:
-        if blocker := merge_blocker(repo, pr, run, False):
-            return f"waiting: {blocker}"
-        return f"{merge(repo, number, False)}; {proceed(repo, run)}"
-    ledger = auto_continue.read_ledger(repo, run.directory, pr["head"]["sha"])
-    if ledger["data"].get("step_state") != "done" or ledger["data"].get("awaiting") == "human" or ledger["questions_open"]:
+    if pr["draft"] and unfinished(repo, pr, run):
         return "waiting: the step isn't finished"
-    if blocker := check_blocker({name: check for name, check in checks(repo, pr["head"]["sha"]).items() if name in CHECKS}):
-        return f"waiting: {blocker}"
+    if not session_ended(repo, pr["head"]["ref"]):
+        return "waiting: a Copilot session is still running"
+    pr, run = pull(repo, number)  # The session may have pushed until now.
+    if run is None or pr["state"] != "open" or pr["draft"] and unfinished(repo, pr, run):
+        return "waiting: it changed in the meantime"
     request_of(repo, run.issue)
+    found = checks(repo, pr["head"]["sha"])
+    if failed := failed_check(found, pr["draft"]):
+        return repair(repo, pr, f"The check `{failed}` failed for {pr['head']['sha'][:7]}")
+    if wrong := judged(repo, pr, run):
+        return repair(repo, pr, wrong[0])
+    if not pr["draft"]:
+        try:
+            said = merge(repo, number, False)
+        except Stop as stop:
+            return f"waiting: {stop}"
+        return go_on(repo, run, pr, said)
+    if blocker := check_blocker({name: check for name, check in found.items() if name in CHECKS}):
+        return f"waiting: {blocker}"
     # With the person's token, so that the reviews start.
     api("graphql", "POST", agent_token(), query=READY_MUTATION, variables={"id": pr["node_id"]})
     return "marked it ready for review"
+
+
+def repair(repo: str, pr: dict, problem: str) -> str:
+    """The step's session called it finished, so nobody else works on it. Let the session go on, with the limits that
+    every continuation has, or tell a person that it stopped."""
+    import notify
+
+    problem = notify.one_line(problem, 500).rstrip(".")
+    has_write = auto_continue.write_checker(repo, os.environ.get("BLOCKED_USERS", ""), strict=True)
+    action, reason = auto_continue.check_pr(repo, pr, has_write, agent_token(), os.environ.get("DRY_RUN") in ("1", "true"),
+                                            problem=problem)
+    return f"{problem}. {action}: {reason}"
+
+
+def go_on(repo: str, run: Run, pr: dict, said: str) -> str:
+    """Start what comes after a merged step. If a local session works on this modernization, it goes on by itself."""
+    if not pr["head"]["ref"].startswith("copilot/"):
+        return f"{said}. The session that pushed it goes on"
+    try:
+        return f"{said}; {proceed(repo, run)}"
+    except (Stop, subprocess.SubprocessError, ValueError, KeyError) as error:
+        raise Stop(f"{said}, but the next step didn't start: {told(error)}. Add `{READY}` to #{run.issue} to go on") from None
 
 
 def finish_issue(repo: str, number: int) -> str:
@@ -520,10 +668,11 @@ def finish(repo: str, run: Run) -> str:
     if found := open_pulls(repo, head=f"{repo.partition('/')[0]}:{run.branch}", base=default):
         return f"#{found[0]['number']} takes the result to `{default}`"
     issue = request_of(repo, run.issue)
-    subprocess.run(["git", "fetch", "--quiet", "origin", f"+refs/heads/{run.branch}:refs/remotes/origin/{run.branch}"],
-                   check=True)
+    fetch(run.branch)
     with checkout(f"origin/{run.branch}") as tree:
         points = open_points(tree)
+    if len(points) > BODY_LIMIT:
+        points = points[:BODY_LIMIT].rpartition("\n")[0] + "\n- … and more: see the summary of `Project checks`."
     subject = re.sub(r"^\[[^\]]*\]:?\s*", "", issue["title"]).strip()
     body = f"""Closes #{run.issue}
 
@@ -570,6 +719,31 @@ def answer(repo: str, number: int, message: str) -> None:
     api(f"repos/{repo}/issues/{number}/comments", "POST", body=message)
 
 
+def told(error: Exception) -> str:
+    """The reason in one line, also when `gh` or `git` failed."""
+    import notify
+
+    return notify.one_line((getattr(error, "stderr", "") or "").strip() or str(error)).rstrip(".")
+
+
+def stopped(repo: str, args: argparse.Namespace, error: Exception) -> None:
+    """Say it where people look: nobody reads the log of a run that started by itself."""
+    reason = told(error)
+    print(f"Stopped: {reason}.")
+    if args.command == "start" and not args.local:
+        answer(repo, args.issue, f"The modernization didn't start: {reason}. Add `{READY}` again once that's fixed.")
+    elif args.command == "advance" and args.number:
+        body = (f"🔔 @{requester(repo, args.number)}: this modernization doesn't go on by itself: {reason}.\n\nIf nothing "
+                f"else helps, run **Actions → Modernization → Run workflow** with the number {args.number}.")
+        if body not in {comment["body"] for comment in auto_continue.pr_comments(repo, args.number)}:
+            api(f"repos/{repo}/issues/{args.number}/comments", "POST", body=body)
+
+
+def requester(repo: str, number: int) -> str:
+    _, run = pull(repo, number)
+    return api(f"repos/{repo}/issues/{run.issue if run else number}")["user"]["login"]
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -598,13 +772,17 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "merge":
             said = merge(repo, args.number, args.local)
         else:
-            numbers = [args.number] if args.number else [pr["number"] for pr in api(f"repos/{repo}/commits/{args.sha}/pulls")]
-            said = "; ".join(f"#{number}: {advance(repo, number)}" for number in numbers) or "no pull request has this commit"
+            args.number = args.number or step_of(repo, args.sha)
+            said = f"#{args.number}: {advance(repo, args.number)}" if args.number else "no open pull request has this commit"
     except Stop as stop:
-        print(f"Stopped: {stop}.")
-        if args.command == "start" and not args.local:
-            answer(repo, args.issue, f"The modernization didn't start: {stop}. Add `{READY}` again once that's fixed.")
+        stopped(repo, args, stop)
         return 1
+    except subprocess.SubprocessError as error:
+        stopped(repo, args, error)
+        return 1
+    except Exception as error:
+        stopped(repo, args, error)
+        raise
     print(f"{said[0].upper()}{said[1:]}.")
     return 0
 

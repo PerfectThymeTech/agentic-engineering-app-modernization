@@ -312,6 +312,16 @@ jobs:
             why="Its daily limit of ${AI_LIMIT} AI credits is used up or couldn't be checked ([what you can do](${GITHUB_SERVER_URL}/${repo}/blob/HEAD/docs/setup.md#daily-ai-credit-budget)). Add the \`sdd:re-review\` label later to start it again."
           fi
           gh pr comment "${PR}" --repo "${repo}" --body "The spec-conformance review ended without a review ([run](${RUN_URL})). ${why}"
+      - name: Move a modernization on
+        # A dispatched review doesn't belong to the pull request, so its end
+        # starts nothing (docs/modernization.md).
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          base="$(gh pr view "${PR}" --repo "${GITHUB_REPOSITORY}" --json baseRefName --jq .baseRefName)"
+          case "${base}" in
+            modernization/*) gh workflow run modernization.yml --repo "${GITHUB_REPOSITORY}" --ref "${DEFAULT_BRANCH}" -f pr="${PR}" ;;
+          esac
 ---
 
 # SDD spec-conformance review

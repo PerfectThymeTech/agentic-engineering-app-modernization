@@ -9,6 +9,10 @@ which starts a spec-conformance review, requests a Copilot code review, and
 removes a stale `sdd:spec-changes-requested`. At most LIMIT automatic reviews of
 each kind follow each time the pull request becomes ready; then a person decides.
 
+A step of a modernization (docs/modernization.md) merges without a person, so there both reviews have to cover its
+last change. It gets STEP_LIMIT reviews of each kind, because triage may fix findings twice. After that, it waits
+for a person.
+
 A Copilot review covers the head when nothing reviewable changed since: the
 head's tree equals the clean merge of the reviewed commit and the merge base,
 except for bookkeeping in the pull request's own feature ledger. Anything that
@@ -57,6 +61,7 @@ CHANGES_REQUESTED = ("a Copilot review requests changes; it blocks until Copilot
                      "it")
 SHOWN_PATHS = 10
 LIMIT = 2
+STEP_LIMIT = 3
 SPEC_WORKFLOW = sweep.SPEC_WORKFLOW
 SPEC_LABEL = "sdd:spec-changes-requested"
 SPEC_REQUEST = "sdd:re-review"
@@ -64,6 +69,8 @@ SPEC_FOOTER = re.compile(r"workflow_id:\s*sdd-spec-review[\s,]")
 SPEC_CHANGES = re.compile(r"(?:^|\n)\W*Verdict\W+Changes requested", re.I)
 SPEC_ENDED = ("Both automatic spec-conformance reviews are used, and code changed since the last one requested changes. "
               f"Add `{SPEC_REQUEST}` for another review, or check these changes yourself before merging")
+STEP_ENDED = ("The automatic spec-conformance reviews of this step are used up, and code changed since the last one. "
+              f"Add `{SPEC_REQUEST}` for another one. Then the step merges by itself")
 SPEC_FAILED = f"The automatic spec-conformance review ended without a result. Add `{SPEC_REQUEST}` to start it again"
 SPEC_NOBODY = ("A spec-conformance review is due, but nobody it could start for has write access. "
                f"Add `{SPEC_REQUEST}` to start it")
@@ -149,12 +156,21 @@ def completed_reviews(reviews: list[dict]) -> list[dict]:
                    and SHA.fullmatch(r.get("commit_id") or "")), key=lambda r: r["submitted_at"])
 
 
-def requirement_ended(reviews: list[dict], events: list[dict]) -> bool:
-    """Whether LIMIT reviews completed since the pull request last became ready. Reviews from before its latest
+def merges_itself(base: str) -> bool:
+    """Whether the pull request goes into the branch of a modernization: no person looks at it before the merge."""
+    return base.startswith(base_ref(auto_continue.MODERNIZATION))
+
+
+def limit(base: str) -> int:
+    return STEP_LIMIT if merges_itself(base) else LIMIT
+
+
+def requirement_ended(reviews: list[dict], events: list[dict], allowed: int = LIMIT) -> bool:
+    """Whether that many reviews completed since the pull request last became ready. Reviews from before its latest
     return to draft never count. One that opened as ready has neither event, so all its reviews count; an empty
     history is no evidence, so the requirement stays."""
     since = max(notify.ready_since({}, events), notify.latest(events, lambda e: e.get("event") == "convert_to_draft"))
-    return bool(events) and sum(r["submitted_at"] >= since for r in completed_reviews(reviews)) >= LIMIT
+    return bool(events) and sum(r["submitted_at"] >= since for r in completed_reviews(reviews)) >= allowed
 
 
 def change_request(reviews: list[dict]) -> dict | None:
@@ -304,7 +320,7 @@ def evaluate(api: GitHub, number: int) -> tuple[str, dict]:
     outstanding = change_request(reviews)
     if outstanding is not None and not repaired(outstanding.get("commit_id"), base, head):
         return "blocked", pr
-    if requirement_ended(reviews, timeline):
+    if requirement_ended(reviews, timeline, limit(base)):
         return "ended", pr
     if attempted(reviews, timeline, head):
         return "attempted", pr
@@ -361,18 +377,27 @@ def manual_spec_pending(events: list[dict], since: str, has_write: Callable[[str
 
 def spec_follow_up(reviews: list[dict], events: list[dict], base: str, head: str) -> str:
     """What the latest spec-conformance review leads to once its findings are closed: "review" if it requested
-    changes and code changed since, "ended" if LIMIT automatic reviews ran by then, or ''. A review that a person
-    asked for with SPEC_REQUEST doesn't count."""
+    changes (for a step: whatever it said) and code changed since, "ended" if all automatic reviews ran by then, or
+    ''. A review that a person asked for with SPEC_REQUEST doesn't count."""
     done = spec_reviews(reviews, ready_at(events))
-    if not done or not SPEC_CHANGES.search(done[-1]["body"]) or not changed_since(done[-1]["commit_id"], base, head):
+    if (not done or not (merges_itself(base) or SPEC_CHANGES.search(done[-1]["body"]))
+            or not changed_since(done[-1]["commit_id"], base, head)):
         return ""
     asked = {next((r["submitted_at"] for r in done if r["submitted_at"] > e["created_at"]), "") for e in events
              if manual_spec_request(e)}
-    return "ended" if sum(r["submitted_at"] not in asked for r in done) >= LIMIT else "review"
+    return "ended" if sum(r["submitted_at"] not in asked for r in done) >= limit(base) else "review"
 
 
 def ready_at(events: list[dict]) -> str:
     return notify.latest(events, lambda e: e.get("event") == "ready_for_review")
+
+
+def spec_running(runs: list[dict], reviews: list[dict]) -> bool:
+    """Whether a run of the spec-conformance review still has to post its review. After that, it goes on for minutes,
+    and nothing checks again when it ends. The review's footer names its run."""
+    posted = [review["body"] for review in spec_reviews(reviews, "")]
+    return any(run["status"] != "completed" and not any(f"id: {run['id']}, workflow_id:" in body for body in posted)
+               for run in runs)
 
 
 def due(api: GitHub, number: int) -> tuple[list[str], str, dict, list[dict]]:
@@ -402,11 +427,7 @@ def due(api: GitHub, number: int) -> tuple[list[str], str, dict, list[dict]]:
     steps, person, ready = [], [], ready_at(timeline)
     all_closed = not still_open(threads)
     runs = sweep.spec_runs(api.repo, pr, ready or pr["created_at"])
-    # After posting its review, a run goes on for minutes, and nothing checks again when it ends. The review's
-    # footer names its run.
-    posted = [review["body"] for review in spec_reviews(reviews, "")]
-    if all(run["status"] == "completed" or any(f"id: {run['id']}, workflow_id:" in body for body in posted)
-           for run in runs):
+    if not spec_running(runs, reviews):
         done = spec_reviews(reviews, ready)
         # The review skips a commit that it already reviewed, for example before a return to draft.
         first = ready and not done and all(r["commit_id"] != head["sha"] for r in spec_reviews(reviews, ""))
@@ -419,7 +440,7 @@ def due(api: GitHub, number: int) -> tuple[list[str], str, dict, list[dict]]:
                 # has checked the fixes.
                 found = [t for t in started_by(sweep.TRIAGE_AUTHORS) if t["comments"][0]["createdAt"] >= last_review]
                 if not found or not all(sweep.answered_by_person(t, decides) for t in found):
-                    person.append(SPEC_ENDED)
+                    person.append(STEP_ENDED if merges_itself(base) else SPEC_ENDED)
             elif follow_up == "review" or first:
                 if latest_run and latest_run >= last_review:
                     person.append(SPEC_FAILED)
@@ -435,7 +456,8 @@ def due(api: GitHub, number: int) -> tuple[list[str], str, dict, list[dict]]:
             outcome = evaluate(api, number)[0]
             if outcome == "request":
                 steps.append("copilot")
-            elif required and (outcome in ("attempted", "blocked") or outcome == "ended" and changes_requested(reviews)):
+            elif required and (outcome in ("attempted", "blocked")
+                               or outcome == "ended" and (changes_requested(reviews) or merges_itself(base))):
                 person.append(COPILOT_ENDED)
     return steps, ". ".join(person), pr, timeline
 
@@ -478,6 +500,10 @@ def next_review(repo: str, number: int) -> str:
             # A request made with this token starts no run, so start the wait for its review.
             sweep.gh_text(["workflow", "run", "sdd-triage-sweep.yml", "--repo", repo, "--ref",
                            os.environ["DEFAULT_BRANCH"], "-f", f"pr={number}", "-f", "wait=true"])
+    if "label" in steps and merges_itself(base_ref(pr["base"]["ref"])):
+        # The label was the last thing that held it back, and removing it with this token starts no run.
+        sweep.gh_text(["workflow", "run", "modernization.yml", "--repo", repo, "--ref", os.environ["DEFAULT_BRANCH"],
+                       "-f", f"pr={number}"])
     return "; ".join(done)
 
 

@@ -226,7 +226,8 @@ A new review waits until Copilot's session has ended. A session on your own
 computer can't be seen, so finish pushing there before you close the last
 finding.
 
-**After two automatic reviews of a kind, you decide.** The count starts again
+**After two automatic reviews of a kind, you decide** (a modernization's module:
+[three](modernization.md#who-checks-the-agents)). The count starts again
 when the pull request becomes ready again. If code changed after the second
 spec-conformance review requested changes, a 🔔 says so, unless you answered all
 its findings with `triage: fixed` or `triage: reject`. For Copilot, the

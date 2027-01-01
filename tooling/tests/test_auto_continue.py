@@ -99,6 +99,8 @@ class ModernizationTest(unittest.TestCase):
         self.assertEqual((stop["action"], stop["reason"]), ("stop", "the last automatic session logged no finished work"))
         ported = self.ledger("cases for tax", "paused", "resumed", "tax ported", "paused")
         self.assertEqual(auto_continue.decide(ported, runs, [marker], NOW)["session"], 2)
+        broken = auto_continue.relay_body(ported, first, problem="The check `Project checks` failed for c0ffee0")
+        self.assertIn("It isn't finished yet, so solve this first: The check `Project checks` failed for c0ffee0. Push", broken)
         note = auto_continue.status_note("off", ported, [marker], auto_continue.decide(ported, runs, [marker], NOW))
         self.assertIn("(1 of up to 8 automatic sessions used for this pull request)", note)
 

@@ -14,7 +14,8 @@ Usage:
 that isn't a command-line program gets a small driver on each side, which is then the program that runs. The expected
 exit code, output and files come only from the old code (`record`), and `check` runs the old code again, so a case
 can't claim something that the old code doesn't do. The new code builds, passes its tests and runs the cases of every
-module that `modules.json` calls `done` in a temporary copy without the old code, so that it can't just call it.
+module that `modules.json` calls `done`. Each side works in its own temporary copy without the other side, so neither
+can answer for the other, and the checkout stays as it is.
 
 Two measurements look for gaps. The coverage of the **old** code by the cases shows behavior that nobody compares.
 The coverage of the **new** code by its tests must be 100% of the lines and branches.
@@ -58,6 +59,7 @@ STATUSES = ("pending", "blocked", "done")
 DEFAULT_TIMEOUT = 60
 DIFF_LINES = 20
 SHOWN_PROBLEMS = 40  # GitHub drops a job summary of more than 1 MiB.
+UNCOUNTED = 10  # lines in a row
 
 COMMANDS = {"setup", "build", "test"}
 KEYS = {
@@ -475,6 +477,12 @@ def load_cases(root: Path) -> list[dict]:
     return cases
 
 
+def environment() -> dict[str, str]:
+    """Without what leads back to the checkout, where both sides are."""
+    return {key: value for key, value in os.environ.items()
+            if key not in ("GITHUB_WORKSPACE", "RUNNER_WORKSPACE", "PWD", "OLDPWD")}
+
+
 def place(text: str, root: Path) -> str:
     return text.replace("{root}", str(root))
 
@@ -489,7 +497,7 @@ def run_case(command: str, case: dict, root: Path, timeout: int, extra: dict[str
             (work / path).write_bytes(data)
         # Replaced after splitting, because the repository's path can contain spaces and backslashes.
         argv = [place(part, root) for part in shlex.split(command)] + case.get("args", [])
-        env = {**os.environ, "TZ": "UTC", **{key: place(value, root) for key, value in (extra or {}).items()},
+        env = {**environment(), "TZ": "UTC", **{key: place(value, root) for key, value in (extra or {}).items()},
                **case.get("env", {})}
         done = subprocess.run(argv, cwd=work, env=env, input=decode(case.get("stdin", "")), capture_output=True,
                               timeout=timeout)
@@ -557,9 +565,14 @@ def swallowed(cases: list[dict], rules: list[dict]) -> list[str]:
     return problems
 
 
+def last_line(output: object) -> str:
+    said = decode(output).decode("utf-8", "replace").strip().splitlines()
+    return said[-1].strip()[:200] if said else ""
+
+
 def compare(command: str, cases: list[dict], root: Path, config: dict, side: str,
             extra: dict[str, str] | None = None) -> tuple[list[str], list[str]]:
-    """Run each case on one side against its expected result: (problems, the cases whose error output nobody compares)."""
+    """Run each case on one side against its expected result: (problems, the error output that nobody compares)."""
     problems, silent, rules = [], [], config.get("normalize", [])
     for case in cases:
         if "expect" not in case:
@@ -573,7 +586,7 @@ def compare(command: str, cases: list[dict], root: Path, config: dict, side: str
         except OSError as error:
             return [*problems, f"can't run the {side} code: {error}"], silent
         if actual["stderr"] and not case.get("stderr"):
-            silent.append(case["id"])
+            silent.append(f"`{case['id']}`" + (f" ({said})" if (said := last_line(actual["stderr"])) else ""))
         found = differences(case["expect"], compared(case, actual), rules)
         if side == "old" and "decision" in case:
             # A person decided that the new code differs here, so the old code mustn't agree.
@@ -609,8 +622,7 @@ def record(root: Path, config: dict, cases: list[dict], prefix: str) -> list[str
         elif "expect" not in case or differences(case["expect"], first, rules):
             changed.setdefault(case["file"], {})[case["index"]] = first
             if first["exit"]:
-                said = decode(results[0]["stderr"]).decode("utf-8", "replace").strip().splitlines()
-                failed.append(f"  {case['id']}: exit code {first['exit']}. {said[-1][:200] if said else ''}".rstrip())
+                failed.append(f"  {case['id']}: exit code {first['exit']}. {last_line(results[0]['stderr'])}".rstrip())
     for path, results in changed.items():
         listed = json.loads(path.read_text(encoding="utf-8"))
         for index, result in results.items():
@@ -744,6 +756,19 @@ def read_report(root: Path, settings: dict) -> tuple[Coverage, list[str]]:
         return Coverage(), [f"can't read the coverage report `{settings['report']}`: {error}"]
 
 
+def uncounted(text: list[str], counted: Iterable[int]) -> list[int]:
+    """The lines of each longer stretch that the coverage tool doesn't count."""
+    found, stretch, known = [], [], set(counted)
+    for number in range(1, len(text) + 2):
+        if number <= len(text) and number not in known:
+            stretch.append(number)
+            continue
+        if sum(bool(text[line - 1].strip()) for line in stretch) >= UNCOUNTED:
+            found += stretch
+        stretch = []
+    return found
+
+
 def share(hits: Iterable[int]) -> str:
     counts = list(hits)
     hit = sum(map(bool, counts))
@@ -810,7 +835,7 @@ def new_code_result(root: Path, config: dict, report: Coverage, known: set[str])
     empty = matching(root, settings.get("without_code", []), known)
     excused = {(rule["path"], rule["code"].strip()) for rule in config.get("exception", [])
                if rule["rule"] == "not-covered"}
-    used, hits_of = set(), {"lines": [], "branches": []}
+    used, hits_of, skipped = set(), {"lines": [], "branches": []}, []
     for file in sorted(files):
         text = (root / file).read_text(encoding="utf-8", errors="replace").splitlines()
         hidden = [number for number, line in enumerate(text, 1) if SUPPRESSIONS.search(line)]
@@ -824,6 +849,8 @@ def new_code_result(root: Path, config: dict, report: Coverage, known: set[str])
             continue
         if file in empty:
             problems.append(f"{file} is listed in `without_code`, but it has code that runs")
+        if long := uncounted(text, measured["lines"]):
+            skipped.append(f"`{file}` {ranges(long)}")
         for kind, counts in measured.items():
             missed = []
             for key, hits in counts.items():
@@ -849,6 +876,9 @@ def new_code_result(root: Path, config: dict, report: Coverage, known: set[str])
     if others := sorted({PurePosixPath(file).suffix or PurePosixPath(file).name for file in rest} - kinds):
         notes.append(f"Files below `{config['target']['path']}` that no coverage tool measured: "
                      + ", ".join(f"`{kind}`" for kind in others) + ".")
+    if skipped:
+        notes.append("Lines that the coverage tool doesn't count. Comments are fine, but its settings can hide code: "
+                     + "; ".join(skipped) + ".")
     return problems, notes
 
 
@@ -857,7 +887,7 @@ def new_code_result(root: Path, config: dict, report: Coverage, known: set[str])
 def execute(commands: list[str], root: Path, what: str) -> list[str]:
     for command in commands:
         print(f"\n$ {command}", flush=True)
-        code = subprocess.run(command, shell=True, cwd=root).returncode
+        code = subprocess.run(command, shell=True, cwd=root, env=environment()).returncode
         if code:
             return [f"{what} failed: `{command}` ended with exit code {code}"]
     return []
@@ -869,19 +899,28 @@ def setup(root: Path, config: dict) -> list[str]:
 
 
 @contextmanager
-def without_old_code(root: Path, config: dict, known: set[str]) -> Iterator[Path]:
-    """A temporary copy of the repository without the old code. The new code has to build, pass its tests and run there.
-    Otherwise it could just call the old code. The checkout itself stays as it is, whatever happens."""
-    old = below(known, config["source"]["path"]) if "source" in config else set()
+def copy_without(root: Path, folder: str, known: set[str]) -> Iterator[Path]:
+    """A temporary copy of the repository without the other side's folder. One side could otherwise just call the other,
+    or be compared with itself. The checkout stays as it is, whatever happens."""
     with tempfile.TemporaryDirectory(prefix="modernize-", ignore_cleanup_errors=True) as name:
         copy = Path(name).resolve()
-        for file in known - old:
+        for file in known - (below(known, folder) if folder else set()):
             (copy / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(root / file, copy / file, follow_symlinks=False)
         yield copy
 
 
+def measure(root: Path, settings: dict, *steps: Callable[[], list[str]]) -> tuple[Coverage, list[str]]:
+    """Run the steps that write the coverage report. A report that was there before them is nobody's result."""
+    (root / settings["report"]).unlink(missing_ok=True)
+    for step in steps:
+        if failed := step():
+            return Coverage(), failed
+    return read_report(root, settings)
+
+
 def check_old(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str]) -> tuple[list[str], list[str]]:
+    """`root` is the copy without the new code."""
     source = config.get("source")
     if not source:
         return [], ["The comparison with the old code has ended: there's no `[source]` section."]
@@ -890,35 +929,43 @@ def check_old(root: Path, config: dict, plan: dict, cases: list[dict], known: se
                     "Old code that the cases reach: **not measured**."]
     if problems := execute(source.get("build", []), root, "the build of the old code"):
         return problems, []
+    problems, notes = compare_old(root, config, plan, cases, known)
+    # Only now: what they run must not look as if a case had reached it.
     failed = execute(source.get("test", []), root, "the old tests")
     if has_exception(config, "old-tests-fail"):
-        problems = [] if failed else ["the old tests pass now: remove the exception `old-tests-fail`"]
+        failed = [] if failed else ["the old tests pass now: remove the exception `old-tests-fail`"]
+    return problems + failed, notes
+
+
+def compare_old(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str]) -> tuple[list[str], list[str]]:
+    source, coverage = config["source"], config["source"]["coverage"]
+    problems: list[str] = []
+    silent: list[str] = []
+
+    def run() -> list[str]:
+        found, said = compare(coverage.get("run", source["run"]), cases, root, config, "old", coverage.get("env"))
+        problems.extend(found)
+        silent.extend(said)
+        return []
+
+    if measures := "report" in coverage and bool(cases):
+        report, failed = measure(
+            root, coverage,
+            lambda: execute(coverage.get("before", []), root, "the preparation of the old code's coverage"), run,
+            lambda: execute(coverage.get("after", []), root, "the coverage report of the old code"))
     else:
-        problems = failed
-    coverage, notes = source["coverage"], []
-    measures = "report" in coverage and bool(cases)
-    if measures:
-        # The old tests may have left data. Only what the cases reach counts here.
-        (root / coverage["report"]).unlink(missing_ok=True)
-        if failed := execute(coverage.get("before", []), root, "the preparation of the old code's coverage"):
-            return problems + failed, notes
-    found, silent = compare(coverage.get("run", source["run"]), cases, root, config, "old", coverage.get("env")) \
-        if measures else compare(source["run"], cases, root, config, "old")
-    problems += found
+        problems, silent = compare(source["run"], cases, root, config, "old")
     decided = sum("decision" in case for case in cases)
     errors = sum(bool(case["expect"]["exit"]) for case in cases if "expect" in case)
-    notes.append(f"Cases that the old code has to confirm: {len(cases) - decided} of {len(cases)}. "
-                 f"In {errors} of them, it ends with an error.")
+    notes = [f"Cases that the old code has to confirm: {len(cases) - decided} of {len(cases)}. "
+             f"In {errors} of them, it ends with an error."]
     if silent:
         notes.append(f"Cases in which the old code writes error output that isn't compared: {len(silent)}, for example "
-                     f"`{silent[0]}`.")
+                     f"{silent[0]}.")
     if not measures:
         reason = coverage.get("not_measured", "There's no case yet.")
         return problems, [*notes, f"Old code that the cases reach: **not measured**. {reason}"]
-    if failed := execute(coverage.get("after", []), root, "the coverage report of the old code"):
-        return problems + failed, notes
-    report, unreadable = read_report(root, coverage)
-    found, more = (unreadable, []) if unreadable else old_code_result(root, config, plan, report, known)
+    found, more = (failed, []) if failed else old_code_result(root, config, plan, report, known)
     return problems + found, notes + more
 
 
@@ -931,13 +978,15 @@ def check_new(root: Path, config: dict, plan: dict, cases: list[dict], known: se
         if problems := execute(target.get(key, []), root, f"`{key}` of the new code"):
             return problems, []
     ported = [case for case in cases if case["module"] in done]
-    problems, _ = compare(target["run"], ported, root, config, "new")
+    problems, silent = compare(target["run"], ported, root, config, "new")
     notes = [f"Cases that the new code has to pass: {len(ported)} of {len(cases)}. Per module: "
              + ", ".join(f"`{name}` {sum(case['module'] == name for case in ported)}" for name in sorted(done)) + "."]
-    if failed := execute(target["coverage"]["command"], root, "the coverage run"):
-        return problems + failed, notes
-    report, unreadable = read_report(root, target["coverage"])
-    missed, totals = (unreadable, []) if unreadable else new_code_result(root, config, report, known)
+    if silent:
+        notes.append(f"Cases in which the new code writes error output that isn't compared: {len(silent)}, for example "
+                     f"{silent[0]}. Is that an error that the old code reports, too, or a crash?")
+    report, failed = measure(root, target["coverage"],
+                             lambda: execute(target["coverage"]["command"], root, "the coverage run"))
+    missed, totals = (failed, []) if failed else new_code_result(root, config, report, known)
     return problems + missed, notes + totals
 
 
@@ -965,8 +1014,12 @@ def open_points(config: dict, plan: dict, cases: list[dict], known: set[str]) ->
     lines += [f"Different on purpose: `{case['id']}`. {case['decision']['reason']} "
               f"([decision]({case['decision']['decision']}))" for case in cases if "decision" in case]
     lines += [f"Not compared: what matches `{rule['pattern']}`. {rule['reason']}" for rule in config.get("normalize", [])]
-    lines += [f"Not compared: the files {', '.join(f'`{name}`' for name in case['ignore_files'])} of `{case['id']}`."
-              for case in cases if case.get("ignore_files")]
+    ignored: dict[str, list[str]] = {}
+    for case in cases:
+        for name in case.get("ignore_files", []):
+            ignored.setdefault(name, []).append(case["id"])
+    lines += [f"Not compared: the file `{name}` in {len(ids)} case(s), for example `{ids[0]}`."
+              for name, ids in ignored.items()]
     lines += [f"Not ported: `{entry['path']}`. {entry['reason']}" for entry in plan.get("not_ported", [])]
     lines += [f"Old code that no case reaches: `{entry['path']}`, "
               + (f"line {entry['lines']}" if "lines" in entry else "the whole file") + f". {entry['reason']}"
@@ -995,9 +1048,11 @@ def check(root: Path, config: dict, with_setup: bool, main: str) -> int:
         notes.extend(result[1])
 
     if not failed:
-        add(check_old(root, config, plan, cases, known))
-        with without_old_code(root, config, known) as copy:
+        # First the new side: nothing that the old one builds or installs on the machine can help it.
+        with copy_without(root, config.get("source", {}).get("path", ""), known) as copy:
             add(check_new(copy, config, plan, cases, known))
+        with copy_without(root, config["target"]["path"] if "source" in config else "", known) as copy:
+            add(check_old(copy, config, plan, cases, known))
     done = sum(module["status"] == "done" for module in plan["modules"])
     lines = ["## Modernization", "", "✅ Passed" if not problems else f"❌ {len(problems)} problem(s)", "",
              f"- Modules ported: {done} of {len(plan['modules'])}.", *(f"- {note}" for note in notes)]
@@ -1010,7 +1065,7 @@ def check(root: Path, config: dict, with_setup: bool, main: str) -> int:
     text = "\n".join(lines)
     print("\n" + text)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(summary, "a", encoding="utf-8") as stream:
+        with open(summary, "a", encoding="utf-8", errors="backslashreplace") as stream:
             stream.write(text + "\n")
     return 1 if problems else 0
 
@@ -1031,7 +1086,8 @@ def repository() -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+        # A difference can contain bytes that aren't UTF-8.
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("setup")
@@ -1056,8 +1112,10 @@ def main(argv: list[str] | None = None) -> int:
             problems = setup(root, config)
         else:
             problems = comparison_problems(root, config, main_ref)
-            problems = problems or execute(config.get("source", config["target"]).get("build", []), root, "the build")
-            problems = problems or record(root, config, load_cases(root), args.only)
+            side, cases = config.get("source", config["target"]), load_cases(root)
+            with copy_without(root, config["target"]["path"] if "source" in config else "", known_files(root)) as copy:
+                problems = problems or execute(side.get("build", []), copy, "the build")
+                problems = problems or record(copy, config, cases, args.only)
     except Invalid as error:
         problems = error.problems
     for problem in problems:

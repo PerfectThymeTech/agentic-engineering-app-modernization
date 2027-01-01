@@ -413,7 +413,12 @@ def review_required(reviews_file: str, events_file: str, base_branch: str, head:
         if result.covered:
             ended = code_review.spec_follow_up(reviews, events, base, head) == "ended"
             return False, f"{code_review.SPEC_ENDED}." if ended else ""
-        if not code_review.changes_requested(reviews) and code_review.requirement_ended(reviews, events):
+        ended = (not code_review.changes_requested(reviews)
+                 and code_review.requirement_ended(reviews, events, code_review.limit(base)))
+        if ended and code_review.merges_itself(base):
+            return True, (f"Copilot code review required: {result.reason}. The automatic ones are used up, and nobody "
+                          "else looks at this step. Re-request a review from Copilot; then it merges by itself.")
+        if ended:
             return False, (f"No further Copilot code review is required: {code_review.LIMIT} completed since the pull "
                            f"request became ready. Before merging, check what no review saw: {result.reason}. "
                            "To have it reviewed, re-request a review from Copilot.")
@@ -473,7 +478,7 @@ def evaluate(paths: list[str], draft: bool, exempt: bool,
             return result
         ledgers, kind, allowed = [run.directory], "modernization", None
         # Without the repository's review automation, `unfit` has checked the review that a step brings along.
-        if not draft and (run.final or modernization.automation()):
+        if not draft and (run.final or modernization.automation(os.environ.get("GITHUB_REPOSITORY", ""))):
             required, message = review()
             if required:
                 fail(message)

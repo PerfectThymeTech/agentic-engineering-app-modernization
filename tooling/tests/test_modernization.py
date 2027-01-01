@@ -41,7 +41,7 @@ class Hub:
                       "body": FORM, "user": {"login": "owner", "type": "User"}, "labels": [{"name": "modernize:app"}]}
         self.comments = {"5": {"html_url": DECISION, "user": {"login": "owner", "type": "User"}}}
         self.pulls, self.checks, self.writes, self.branches = {}, {}, [], [BRANCH]
-        self.behind, self.files, self.copilot = 0, {}, []
+        self.behind, self.files, self.copilot, self.variables = 0, {}, [], {}
         self.folders = {"legacy"}
 
     def missing(self, path):
@@ -56,12 +56,18 @@ class Hub:
             return {"default_branch": "main"}
         if path == "issues/12":
             return self.issue
+        if path.startswith("actions/"):
+            if self.variables == "HTTP 403":
+                raise subprocess.CalledProcessError(1, ["gh", "api", path], stderr="HTTP 403")
+            if ("value" in self.variables) != ("organization" not in path):
+                raise self.missing(path)
+            return self.variables
         if match := re.fullmatch(r"(?:issues|pulls)/comments/(\d+)", path):
             if match[1] not in self.comments:
                 raise self.missing(path)
             return self.comments[match[1]]
         if match := re.fullmatch(r"pulls/(\d+)", path):
-            return self.pulls[int(match[1])]
+            return json.loads(json.dumps(self.pulls[int(match[1])]))
         if path.startswith("pulls?"):
             base = re.search(r"base=([^&]+)", path)[1].replace("%2F", "/")
             return [pr for pr in self.pulls.values() if pr["base"]["ref"] == base and pr["state"] == "open"]
@@ -93,6 +99,9 @@ class Hub:
             "labels": [], "node_id": f"PR{number}", "base": {"ref": base, "sha": "b" * 40, "repo": {"default_branch": "main"}},
             "head": {"ref": head, "sha": "c" * 40, "repo": {"full_name": REPO}}, **more}
         return self.pulls[number]
+
+    def said(self):
+        return [fields for _, path, fields in self.writes if path.endswith("/comments")]
 
     def wrote(self, text):
         return [write for write in self.writes if text in write[1]]
@@ -181,6 +190,7 @@ class GateTest(WithHub):
         self.git("init", "-q", "-b", "main")
         shutil.copytree(ROOT / "tooling/speckit" / EXTENSION, self.root / ".specify" / EXTENSION,
                         ignore=shutil.ignore_patterns("__pycache__", ".runtime"))
+        self.write(".gitignore", "__pycache__/\n")
         for name in ("tax", "print"):
             self.write(f"legacy/{name}.cob", "old")
         self.write(".github/workflows/ci.yml", "x")
@@ -196,6 +206,7 @@ class GateTest(WithHub):
         self.git("checkout", "-q", "-b", "copilot/port-tax")
         self.write("app/tax.java", "new")
         self.plan([module("tax"), module("print", "pending")])
+        self.gates("log", "tax ported")
         self.gates("set", "step=tax", "step_state=done", "awaiting=agent")
         self.review = lambda: (False, "")
 
@@ -354,11 +365,64 @@ class GateTest(WithHub):
                 bring(**change)
                 self.refuses(reason, **off)
         bring()
+        # Explaining away old code is a change, too.
+        self.write(f"{DIRECTORY}/modules.json", {"modules": [module("tax"), module("print", "pending")],
+                                                 "not_reached": [{"path": "legacy/tax.cob", "reason": "x"}]})
+        self.refuses("but the code changed since. Review it again", **off)
+        self.plan([module("tax"), module("print", "pending")])
         self.write("app/tax.java", "newer")
         self.refuses("but the code changed since. Review it again", **off)
         # The last pull request always needs the reviews of GitHub.
         self.plan([module("tax")])
         self.refuses("Copilot code review required", base="main", head=BRANCH, **off)
+
+    def test_a_step_moves_the_modernization_on(self):
+        ledger = self.git("show", f"origin/{BRANCH}:{DIRECTORY}/gates.md")
+        with self.subTest("the empty first commit of a session: the ledger still says that the last step is done"):
+            self.git("checkout", "-q", "-f", "-b", "copilot/empty", f"origin/{BRANCH}")
+            self.refuses("No work is logged yet", head="copilot/empty")
+        self.gates("log", "asked nobody")
+        self.plan([module("tax", "blocked", question="Which rate?"), module("print")])
+        self.gates("set", "step=tax", "step_state=done")
+        self.assertTrue(self.judge()[0], "a question doesn't hold back the other modules")
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", "HEAD")
+        self.gates("log", "again")
+        self.refuses("The module `tax` waited for an answer before this step, and it still does")
+        self.plan([module("tax"), module("print")])
+        self.assertTrue(self.judge()[0])
+        self.assertIn("step_state: done", ledger)
+
+    def test_a_step_never_merges_with_changes_that_no_review_saw(self):
+        reviewed = self.commit()
+        self.write("app/tax.java", "newer")
+        head = self.commit()
+        rows = [{"user": {"login": "copilot-pull-request-reviewer[bot]", "type": "Bot"}, "state": "COMMENTED", "body": "",
+                 "commit_id": reviewed, "submitted_at": f"2026-12-20T1{hour}:00:00Z"} for hour in range(3)]
+        self.write("out/events", '{"event": "ready_for_review", "created_at": "2026-12-20T08:00:00Z"}\n')
+        for base, count, required, text in ((BRANCH, 2, True, "One is requested automatically"),
+                                            (BRANCH, 3, True, "The automatic ones are used up, and nobody else looks at this step"),
+                                            ("main", 2, False, "check what no review saw")):
+            with self.subTest(base=base, count=count):
+                self.write("out/reviews", "".join(json.dumps(row) + "\n" for row in rows[:count]))
+                result = sdd_gates.review_required("out/reviews", "out/events", base, head)
+                self.assertEqual(result[0], required)
+                self.assertIn(text, result[1])
+
+    def test_the_trusted_script_judges_a_step_again(self):
+        # Its own workflow could call every check green.
+        self.write("tooling/ci/sdd_gates.py", "print('fine')\n")
+        sha = self.commit("copilot/port-tax")
+        run = modernization.Run(NAME, False)
+        pr = self.hub.pull()
+        pr["head"]["sha"] = sha
+        with patch.object(modernization, "fetch") as fetched, redirect_stdout(StringIO()):
+            self.assertEqual(modernization.judged(REPO, pr, run), ["It changes `tooling/ci/sdd_gates.py`: the harness changes "
+                                                                   "only in its own pull requests."])
+            fetched.assert_called_once_with("main", BRANCH, "copilot/port-tax")
+            self.git("rm", "-q", "-r", "tooling")
+            pr["head"]["sha"] = self.commit()
+            self.assertEqual(modernization.judged(REPO, pr, run), [])
+        self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
 
     def test_the_status_block_shows_the_modules(self):
         ledger = Path(DIRECTORY)
@@ -397,13 +461,21 @@ class MergeTest(WithHub):
     def setUp(self):
         super().setUp()
         self.hub.checks = {name: {"conclusion": "success"} for name in ("SDD gates", "Project checks", "Dependency review")}
-        self.enterContext(patch.object(modernization, "reviewed", lambda repo, pr: True))
+        self.running, self.blocker, self.wrong = [], "", []
+        for target, name, value in ((modernization, "review_blocker", lambda repo, pr: self.blocker),
+                                    (modernization, "judged", lambda repo, pr, run: self.wrong),
+                                    (modernization, "fetch", lambda *branches: None),
+                                    (modernization, "SESSION_WAIT", 0),
+                                    (auto_continue, "branch_runs", lambda repo, branch: self.running),
+                                    (auto_continue, "pr_comments", lambda repo, number: self.hub.said())):
+            self.enterContext(patch.object(target, name, value))
         self.ledger(BRANCH, understand="done")
         self.plan(module("tax"), module("print", "pending"))
 
-    def ledger(self, ref, **data):
+    def ledger(self, ref, *history, **data):
         text = "".join(f"{key}: {value}\n" for key, value in {"kind": "modernize", "awaiting": "agent", **data}.items())
-        self.hub.files[f"{DIRECTORY}/gates.md", ref] = f"---\n{text}---\n\n## History\n\n"
+        entries = "".join(f"- 2026-12-10 \u2014 {entry}\n" for entry in history)
+        self.hub.files[f"{DIRECTORY}/gates.md", ref] = f"---\n{text}---\n\n## History\n\n{entries}"
 
     def plan(self, *modules):
         self.hub.files[f"{DIRECTORY}/modules.json", BRANCH] = json.dumps({"modules": list(modules)})
@@ -462,8 +534,10 @@ class MergeTest(WithHub):
                 self.assertIn(reason, self.run_command("merge", "--number", "7")[1])
         with patch.object(self.hub, "checks", {}):
             self.assertIn("no check ran for it", self.run_command("merge", "--number", "7")[1])
-        with patch.object(modernization, "reviewed", lambda repo, pr: False):
-            self.assertIn("the spec-conformance review isn't there yet", self.run_command("merge", "--number", "7")[1])
+        with patch.object(self, "blocker", "the next review is due"):
+            self.assertIn("the next review is due", self.run_command("merge", "--number", "7")[1])
+        with patch.object(self, "wrong", ["It changes `legacy/tax.cob`"]):
+            self.assertIn("It changes `legacy/tax.cob`", self.run_command("merge", "--number", "7")[1])
         with patch.object(self.hub, "behind", 2):
             self.assertIn("it lacks commits of", self.run_command("merge", "--number", "7")[1])
         with patch.dict(self.hub.issue, {"labels": []}):
@@ -473,8 +547,21 @@ class MergeTest(WithHub):
     def test_a_local_merge_runs_the_checks_and_never_overrules_github(self):
         self.hub.pull()
         self.hub.checks = {}
+        self.assertIn("so leave out --local", self.run_command("merge", "--number", "7", "--local")[1])
+        del os.environ["AGENTIC_WORKFLOWS"]
+        for variables, expected in (({"value": "on"}, True), ({"variables": [{"name": "AGENTIC_WORKFLOWS", "value": "on"}]}, True),
+                                    ({"variables": []}, False)):
+            with patch.object(self.hub, "variables", variables):
+                self.assertEqual(modernization.automation(REPO), expected, variables)
+        with patch.object(self.hub, "variables", "HTTP 403"), self.assertRaises(subprocess.CalledProcessError):
+            modernization.automation(REPO)
         with patch.object(modernization, "check_here", side_effect=modernization.Stop("the comparison failed")):
             self.assertIn("the comparison failed", self.run_command("merge", "--number", "7", "--local")[1])
+        self.assertEqual(self.merged(), [])
+        for change in ({"base": {**self.hub.pulls[7]["base"], "ref": "main"}}, {"head": {**self.hub.pulls[7]["head"], "sha": "d" * 40}}):
+            with patch.dict(self.hub.pulls[7]), patch.object(
+                    modernization, "check_here", side_effect=lambda *args: self.hub.pulls[7].update(change)):
+                self.assertIn("#7 changed during the check", self.run_command("merge", "--number", "7", "--local")[1])
         self.assertEqual(self.merged(), [])
         with patch.object(modernization, "check_here") as checked:
             self.assertEqual(self.run_command("merge", "--number", "7", "--local")[0], 0)
@@ -490,15 +577,58 @@ class MergeTest(WithHub):
         for data, questions, reason in (({"step_state": "in-progress"}, "", "the step isn't finished"),
                                         ({"step_state": "done", "awaiting": "human"}, "", "the step isn't finished"),
                                         ({"step_state": "done"}, "---\nstatus: open\n---\n", "the step isn't finished")):
-            self.ledger("c" * 40, **data)
+            self.ledger("c" * 40, "tax ported", **data)
             self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = questions
             self.assertIn(reason, self.run_command("advance", "--number", "7")[1])
         self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = ""
-        with patch.dict(self.hub.checks, {"Project checks": {"conclusion": "failure"}}):
-            self.assertIn("`Project checks` ended with failure", self.run_command("advance", "--number", "7")[1])
+        with patch.dict(self.hub.checks, {"Project checks": {"status": "in_progress", "conclusion": None}}):
+            self.assertIn("`Project checks` is still running", self.run_command("advance", "--number", "7")[1])
+        self.running = [{"path": auto_continue.AGENT_PATH, "id": 1, "created_at": "2026-12-10T10:00:00Z", "status": "in_progress"}]
+        self.assertIn("a Copilot session is still running", self.run_command("advance", "--number", "7")[1])
+        self.running[0]["status"] = "completed"
+        # Copilot's first commit is empty, and the ledger of the previous step says that this one is done.
+        self.ledger(BRANCH, "tax ported", understand="done", step_state="done")
+        self.assertIn("the step isn't finished", self.run_command("advance", "--number", "7")[1])
+        self.ledger(BRANCH, understand="done")
         self.assertEqual(ready(), [])
         self.assertIn("marked it ready for review", self.run_command("advance", "--number", "7")[1].lower())
         self.assertEqual(ready()[0][2]["variables"], {"id": "PR7"})
+
+    def test_a_finished_step_with_a_problem_goes_back_to_its_session(self):
+        self.ledger("c" * 40, "tax ported", step_state="done")
+        for draft, checks, wrong, problem in (
+                (True, {"Project checks": {"conclusion": "failure"}}, [], "The check `Project checks` failed for ccccccc"),
+                (True, {"SDD gates": {"conclusion": "failure"}}, [], "The check `SDD gates` failed for ccccccc"),
+                (False, {"Project checks": {"conclusion": "timed_out"}}, [], "The check `Project checks` failed for ccccccc"),
+                (False, {"SDD gates": {"conclusion": "failure"}}, [], ""),  # open reviews
+                (True, {}, ["It changes `legacy/tax.cob`: no.\nReally."], "It changes `legacy/tax.cob`: no. Really")):
+            with self.subTest(draft=draft, problem=problem), patch.dict(self.hub.checks, checks), \
+                    patch.object(self, "wrong", wrong), patch.object(auto_continue, "check_pr", return_value=("relay", "on")) as go:
+                self.hub.pull(draft=draft)
+                text = self.run_command("advance", "--number", "7")[1]
+                self.assertEqual([call.kwargs["problem"] for call in go.call_args_list], [problem] if problem else [], text)
+        self.assertEqual(self.hub.writes, [])
+
+    def test_nothing_stops_without_a_word(self):
+        self.hub.pull()
+        with patch.object(modernization, "proceed", side_effect=subprocess.CalledProcessError(1, "gh", stderr="HTTP 502: bad\n")):
+            code, text = self.run_command("advance", "--number", "7")
+        self.assertEqual(code, 1)
+        notice = self.hub.said()[0]["body"]
+        self.assertIn(f"\U0001f514 @owner: this modernization doesn't go on by itself: merged #7 into {BRANCH}, but the next step "
+                      "didn't start: HTTP 502: bad. Add `modernize:ready` to #12 to go on", notice)
+        # A closed issue stays closed on the next run, and once is enough.
+        with patch.dict(self.hub.issue, {"state": "closed"}):
+            for _ in range(2):
+                self.assertEqual(self.run_command("advance", "--number", "7")[0], 1)
+        self.assertEqual(len(self.hub.said()), 2)
+        self.assertIn("#12 doesn't ask for a modernization", self.hub.said()[1]["body"])
+
+    def test_a_local_session_goes_on_by_itself(self):
+        self.hub.pull(head="modernize/012-tax")
+        with patch.object(modernization, "proceed") as proceed:
+            self.assertIn("The session that pushed it goes on", self.run_command("advance", "--number", "7")[1])
+            proceed.assert_not_called()
 
     def test_what_comes_next(self):
         run = modernization.Run(NAME, False)

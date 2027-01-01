@@ -287,7 +287,7 @@ def after_session(ledger: dict, latest: dict, earlier: list[dict], now: datetime
                       f"{len(approved) + 1} of up to {cap}"}
 
 
-def relay_body(ledger: dict, decision: dict, cap: int = CAP, model: str = "") -> str:
+def relay_body(ledger: dict, decision: dict, cap: int = CAP, model: str = "", problem: str = "") -> str:
     issue = ledger["data"].get("issue", "")
     target = f" {issue}" if issue.isdigit() else ""
     done, total = ledger["tasks_done"], ledger["tasks_total"]
@@ -296,7 +296,9 @@ def relay_body(ledger: dict, decision: dict, cap: int = CAP, model: str = "") ->
     if modernizes(ledger):
         return "\n".join([
             f"@copilot{model} continue: run `/speckit-agentic-modernize{target}` and resume step "
-            f"`{ledger['data'].get('step', '')}` from the ledger. Push after every piece of finished work and log it. "
+            f"`{ledger['data'].get('step', '')}` from the ledger. "
+            + (f"It isn't finished yet, so solve this first: {problem}. " if problem else "") +
+            "Push after every piece of finished work and log it. "
             "Follow the *Modernizing an application* rules in `.github/copilot-instructions.md`: this session runs "
             "without the custom agent.",
             "",
@@ -474,9 +476,9 @@ def paused_work(ledger: dict) -> bool:
 
 
 def assess(repo: str, pr: dict, trusted: Callable[[dict], bool], now: datetime, *,
-           deadline: float | None = None) -> tuple[dict, dict, list[dict]]:
+           deadline: float | None = None, problem: str = "") -> tuple[dict, dict, list[dict]]:
     """What the pull request needs now, with its ledger and Copilot's sessions: a `decide` result, or `wait`
-    when a paused session still runs."""
+    when a paused session still runs. `problem` is why a modernization's step isn't done, whatever its ledger says."""
     def skip(reason: str) -> tuple[dict, dict, list[dict]]:
         return {"action": "skip", "reason": reason}, {}, []
 
@@ -487,6 +489,8 @@ def assess(repo: str, pr: dict, trusted: Callable[[dict], bool], now: datetime, 
     if not directory:
         return skip("no single feature ledger in the pull request")
     ledger = read_ledger(repo, directory, pr["head"]["sha"], deadline=deadline)
+    if problem and modernizes(ledger):
+        ledger["data"]["step_state"] = "in-progress"
     if reason := waiting_reason(ledger):
         return skip(reason)
     sessions = agent_sessions(branch_runs(repo, pr["head"]["ref"], deadline=deadline))
@@ -503,11 +507,11 @@ def assess(repo: str, pr: dict, trusted: Callable[[dict], bool], now: datetime, 
 
 
 def check_pr(repo: str, pr: dict, has_write: Callable[[str], bool], relay_token: str, dry_run: bool,
-             now: datetime | None = None) -> tuple[str, str]:
+             now: datetime | None = None, problem: str = "") -> tuple[str, str]:
     """Decide one pull request and carry it out. Returns (action, reason) for the sweep's summary."""
     trusted = comment_trust(has_write)
     now = now or run_started(repo)
-    decision, ledger, sessions = assess(repo, pr, trusted, now)
+    decision, ledger, sessions = assess(repo, pr, trusted, now, problem=problem)
     number, head = int(pr["number"]), pr["head"]
     if decision["action"] == "relay":
         if not relay_token:
@@ -538,7 +542,7 @@ def check_pr(repo: str, pr: dict, has_write: Callable[[str], bool], relay_token:
             if (manual_resume(comments, trusted, sessions[-1])
                     or decide(ledger, current, relays(comments, trusted), now) != decision):
                 return "skip", "sessions or continuation requests changed before posting"
-            body = relay_body(ledger, decision, model=named_model(comments, trusted))
+            body = relay_body(ledger, decision, model=named_model(comments, trusted), problem=problem)
             gh_text([*args, "-f", f"body={body}"], token=relay_token)
     elif decision["action"] == "stop":
         args = [sys.executable, str(Path(__file__).with_name("notify.py")), "continue-stopped", "--number", str(number),

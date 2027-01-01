@@ -55,12 +55,15 @@ and the next one starts by itself.
 - **`Project checks`** runs the comparison and measures the coverage, on every pull
   request.
 - **Separate agents** review every module against the old code. On GitHub, these are the
-  spec-conformance review and Copilot code review. In a local session without the
+  spec-conformance review and Copilot code review. Both have to cover the last change,
+  because nobody else looks at a module. They run up to three times each, and after that
+  the module waits for you. In a local session without the
   agentic workflows, it's another agent, and its review is stored in
   `specs/<NNN>-<slug>/reviews/`.
 - **`SDD gates`** makes sure that only a real modernization skips the approval: the
   issue comes from a person with write access and its form, the branch belongs to that
-  issue, and the pull request changes neither the old code nor the harness.
+  issue, and the pull request changes neither the old code nor the harness. The workflow
+  that merges a module checks this again with its own scripts.
 
 Nothing except you merges into the default branch.
 
@@ -83,14 +86,17 @@ one comment on the pull request:
 
 In a local session, answer in the chat.
 
+A 🔔 also comes when the work stops for another reason, for example when a check still fails
+after the agent tried to repair it. It says why, and what you can do.
+
 ## What the check proves
 
 `modernize.py check` passes only if:
 
 - the old code gives the recorded result for every case. So nobody can write down a
   result that the old code doesn't give;
-- the new code gives the same results. It builds and runs in a copy of the repository
-  without the old code, so it can't just call it;
+- the new code gives the same results. Each side builds and runs in its own copy of the
+  repository without the other side, so neither can answer for the other;
 - the tests of the new code run 100% of its lines and branches;
 - the cases reach all of the old code of each finished module, or a reason says why some
   of it can't run. This finds behavior that the old tests never covered;
@@ -175,9 +181,13 @@ tests = ["app/test/**/*.ts"]
 
 - **`{root}`** in `run` and `env` is the repository's folder. Every case runs in its own
   empty folder, so data that has to last longer needs such a path.
+- **Each side works in a temporary copy** with the files that Git knows or would add. So
+  nothing in your checkout changes, and nothing that `.gitignore` names is there: `build` has
+  to create it.
 - **`setup`** installs tools on the machine, and only CI and Copilot's environment run it.
   What the project itself needs, such as `npm ci`, belongs in `build`.
-- All other commands run from the repository's folder with the system's shell.
+- All other commands run from that folder with the system's shell. The old tests run last,
+  because what only they reach doesn't count as compared.
 - **`timeout_seconds`** at the top limits each case. The default is 60.
 
 What isn't there doesn't pass silently:
@@ -191,6 +201,7 @@ What isn't there doesn't pass silently:
 | New code that is in neither `files` nor `tests` | The check fails |
 | Files without code that runs, such as headers | The check fails until `without_code` names them, in the `coverage` section of their side |
 | Branch data in the new code's coverage report | The check fails, unless a person accepted it |
+| Longer stretches of new code that the coverage tool doesn't count | The summary lists them, because the tool's own settings can hide code |
 
 Two more sections are for special cases:
 
@@ -349,6 +360,7 @@ below, for example as the data that the screen gets. For the rest, the agent ask
 | *The modernization didn't start* | The comment says why. Fix it, and add `modernize:ready` again |
 | Nothing happens any more | Open the newest pull request into `modernization/<NNN>-<slug>`. If it waits for nothing, run **Actions → Modernization → Run workflow** with its number. If none is open, add `modernize:ready` to the issue |
 | A session stopped and no new one starts | Comment `@copilot continue` on the pull request. After 8 sessions for one pull request, or one without progress, it waits for you |
+| A module is done but doesn't merge | The run of **Modernization** says what it waits for. After three reviews of a kind, add `sdd:re-review`, or re-request the one from Copilot |
 | `SDD gates`: *#12 doesn't ask for a modernization* | The issue needs the label `modernize:app`, both answers of the form, and an author with write access. Open a new one with the form |
 | `SDD gates`: *a modernization's ledger, which has no approval* | The pull request goes into the wrong branch. Only `modernization/<NNN>-<slug>` is right, and only that branch may go into the default branch |
 | *Only the line endings differ* | The cases were recorded on another operating system. Add the `[[normalize]]` rule that the message names |

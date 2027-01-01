@@ -16,6 +16,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tooling/ci"))
 import code_review  # noqa: E402
+import modernization  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location(
     "gates_history", ROOT / "tooling/speckit/extensions/agentic/scripts/python/gates.py")
@@ -722,6 +723,35 @@ class NextReviewTest(LivePullRequest):
         self.spec_reviewed("\u2705 Conforms")
         self.close_threads()
         self.assertEqual(self.steps(), (["label"], ""))
+
+    def test_a_step_of_a_modernization_merges_only_with_its_last_change_reviewed(self):
+        self.hub.pr["base"]["ref"] = "modernization/007-login"
+        self.git("update-ref", "refs/remotes/origin/modernization/007-login", "refs/remotes/origin/main")
+        blocker = lambda: modernization.review_blocker("o/r", json.loads(self.gh(["api", "repos/o/r/pulls/7"])))
+        self.hub.ready()
+        self.started("in_progress")
+        self.hub.reviewed()
+        self.assertEqual(blocker(), "the spec-conformance review isn't there yet")
+        for _ in range(2):
+            # No person looks at it, so even a change after a positive review gets both reviews again.
+            self.spec_reviewed("\u2705 Conforms")
+            self.assertEqual(blocker(), "a review thread is open")
+            self.close_threads()
+            self.push()
+            self.assertEqual(blocker(), "the next review is due")
+            self.assertEqual(self.steps(), (["spec", "label", "copilot"], ""))
+            self.assertEqual(self.next(), [code_review.SPEC_WORKFLOW, "sdd-triage-sweep.yml", "modernization.yml"])
+            self.hub.reviewed()
+        self.spec_reviewed("\u2705 Conforms")
+        self.close_threads()
+        self.assertEqual((self.steps(), self.next()), ((["label"], ""), ["modernization.yml"]))
+        self.assertEqual((self.steps(), blocker()), (([], ""), ""))
+        self.started("in_progress")
+        self.assertEqual(blocker(), "a spec-conformance review is still running")
+        self.runs.pop()
+        self.push()
+        self.assertEqual(blocker(), f"{code_review.STEP_ENDED}. {code_review.COPILOT_ENDED}")
+        self.assertEqual(self.steps(), ([], f"{code_review.STEP_ENDED}. {code_review.COPILOT_ENDED}"))
 
     def test_a_review_that_a_person_requested_does_not_use_up_an_automatic_one(self):
         self.ready_and_reviewed()

@@ -1114,7 +1114,7 @@ class GateScriptsSourceTest(unittest.TestCase):
                 self.assertTrue(call.startswith('"${HARNESS}/'), call)
         self.assertEqual(self.WORKFLOW.count("HARNESS: ${{ steps.harness.outputs.dir }}"), 6)
 
-    def pick(self, event="pull_request", change_ci=False, has_base=True, from_merge=True):
+    def pick(self, event="pull_request", change_ci=False, has_base=True, from_merge=True, branches="main feature"):
         """Runs the step in a temporary repository: main changed gate.py after the feature branched; the
         feature optionally changed other.py in tooling/ci. GITHUB_SHA is their merge commit (a pull request
         event) or the feature's head (`from_merge=False`, a dispatched run)."""
@@ -1156,13 +1156,15 @@ class GateScriptsSourceTest(unittest.TestCase):
             Path(tmp, "runner").mkdir()
             # Relative paths: Git Bash's tar on Windows reads `C:` as a remote host.
             env = {**os.environ, "DEFAULT_BRANCH": "main", "GITHUB_EVENT_NAME": event, "GH_TOKEN": "x",
+                   "BRANCHES": branches, "PR": "",
                    "GITHUB_SHA": merge if from_merge else head, "GITHUB_SERVER_URL": "https://invalid.example",
                    "RUNNER_TEMP": "runner", "GITHUB_OUTPUT": "out.txt"}
             result = subprocess.run([bash, "step.sh"], cwd=tmp, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             outputs = dict(line.split("=", 1) for line in Path(tmp, "out.txt").read_text().splitlines())
             picked = outputs["dir"]
-            expected = head if picked == "tooling/ci" else merge if change_ci else git_("rev-parse", "main")
+            own = change_ci and "modernization/" not in branches
+            expected = head if picked == "tooling/ci" else merge if own else git_("rev-parse", "main")
             self.assertEqual(outputs["sha"], expected)
             self.assertIn("HARNESS_SHA: ${{ steps.harness.outputs.sha }}", self.WORKFLOW)
             directory = Path(picked) if Path(picked).is_absolute() else Path(tmp, picked)
@@ -1181,6 +1183,10 @@ class GateScriptsSourceTest(unittest.TestCase):
         # Dispatched on the head branch, the workflow comes from the head, and so do the scripts.
         self.assertEqual(self.pick(change_ci=True, from_merge=False)[:2], ("tooling/ci", ("old", "feature")))
         self.assertEqual(self.pick(event="merge_group")[:2], ("tooling/ci", ("old", "old")))
+        # A modernization merges by itself, so its pull requests never bring the scripts that judge them.
+        for branches in ("modernization/012-billing copilot/x", "main modernization/012-billing"):
+            for from_merge in (True, False):
+                self.assertEqual(self.pick(change_ci=True, from_merge=from_merge, branches=branches)[1], ("main", "old"))
         picked, contents, out = self.pick(has_base=False)
         self.assertEqual((picked, contents), ("tooling/ci", ("old", "old")))
         self.assertIn("::warning::", out)

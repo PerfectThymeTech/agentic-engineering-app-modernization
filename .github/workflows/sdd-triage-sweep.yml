@@ -35,7 +35,8 @@
 #
 # Last, it starts the review that is due (tooling/ci/code_review.py): a
 # spec-conformance review or a Copilot review after the findings are closed and
-# code changed, at most two automatic ones of each kind after the pull request
+# code changed, at most two automatic ones of each kind (three for a step of a
+# modernization, whose workflow it then starts) after the pull request
 # became ready. It also removes a stale `sdd:spec-changes-requested`.
 name: SDD triage sweep
 
