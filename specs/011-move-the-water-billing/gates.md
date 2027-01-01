@@ -2,7 +2,7 @@
 kind: modernize
 modernization: 011-move-the-water-billing
 issue: 11
-awaiting: agent
+awaiting: human
 understand: done
 step: understand
 step_state: in-progress
@@ -40,3 +40,5 @@ anywhere else.
 - 2027-01-01 — asked 4 questions in one round: late charge on the support scheme, cut-off customer file, full disk at the end, numbers that are too large
 - 2027-01-01 — applied the answers Q1: A, Q2: B, Q3: B, Q4: A — https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642
 - 2027-01-01 — agent decision: sums of damaged packed numbers give the old results except where GnuCOBOL reads memory outside of its table — there, the old result is undefined (spec.md, Where the old result is undefined)
+- 2027-01-01 — the independent review of e3a32fd asks for changes: 4 gaps in the description, file locks that differ, and 3 points that only a person can settle
+- 2027-01-01 — asked 3 questions in round 2: account numbers of FF, undefined sums of damaged amounts, features of GnuCOBOL itself

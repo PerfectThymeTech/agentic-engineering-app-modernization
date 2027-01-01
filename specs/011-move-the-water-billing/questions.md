@@ -1,19 +1,100 @@
 ---
 feature: 011-move-the-water-billing
 gate: modernize
-round: 1
-status: answered
+round: 2
+status: open
 ---
 
-# Open questions: modernize round 1
+# Open questions: modernize round 2
 
-The old code left these four points open. They are answered: **Q1: A, Q2: B, Q3: B, Q4: A**
+The independent review of the description found three more points that only a person can
+settle. Round 1 (Q1 to Q4) is answered. It's at the end of this file.
+
+## Q5: An account number of highest bytes
+
+**Question:** What happens if an account number consists of seven bytes `FF`?
+
+The billing run uses this value as its own mark for the end of a file (`src/LWBILL.cob`, lines
+69-73, 105-109, 326-356). If a damaged record of CUSTIN or TRANIN has it, the run takes it for
+the end and ignores everything after it. In a run with four customers, of which the second one was
+damaged like that, CUSTOUT had only the first one. The program said `CUSTOMERS READ 2` and ended
+with code 4, like a run with a normal exception. No message names the problem.
+
+Why it matters: CUSTOUT is the customer master of the next run. All members after the damaged
+record are gone from it.
+
+**Recommended:** Option B. Here, today's behavior does harm. Nothing else has to be invented for
+it, because the rules for every other damaged record then apply to this one, too.
+
+| Option | Description |
+| --- | --- |
+| A | Keep it as today: the file ends there, without a message |
+| B | Treat it like every other damaged record. The customer gets E01 and is copied, the transaction gets E41. The next record is out of sequence, because no number is higher: the run stops with `OUT OF SEQUENCE` and code 12 |
+
+## Q6: Damaged amounts whose old result depends on memory
+
+**Question:** Is it acceptable that the new code gives its own result where the old one is undefined?
+
+Amounts in CUSTIN and BILLS are packed: two digits for each byte. If a damaged file has a half
+byte above 9 there, the programs still calculate with it. For most of these numbers, the old result
+follows a rule, and the new code gives the same one. But in some sums, GnuCOBOL 3.2 reads
+memory outside of its own table (`libcob/numeric.c`), so the result depends on what happens to
+be there. Another build of GnuCOBOL can give another result. This can't be tested.
+
+It needs damaged amounts: 12,000 random runs of `lwbill` and 10,000 of `lwsumm`, many with damaged
+files, gave about 45 different results. With the bytes that Ubuntu's library has at that place, a test
+version of the new code gave the same result in every run.
+
+Why it matters: in these cases, the new and the old amount differ. Both are meaningless.
+
+**Recommended:** Option A. There's no old result to keep.
+
+| Option | Description |
+| --- | --- |
+| A | Accept it. Such a pair of digits counts as 255, like the other damaged pairs next to it |
+| B | Stop with a message and code 16 when a sum contains a damaged amount. Then files that go through today, with a defined result, stop, too |
+
+## Q7: What GnuCOBOL adds around the programs
+
+**Question:** Which features of GnuCOBOL itself must the new programs still have?
+
+GnuCOBOL gives every program some features that neither the code nor the manuals mention:
+
+- **Settings:** for example, `COB_FILE_PATH=BATCH` puts all files into the folder `BATCH`. There are
+  dozens of `COB_*` variables and a configuration file.
+- **File names:** quotes around a name in `DD_BILLS` are removed, `$NAME` in a path is replaced, and
+  a name can start with `-F`.
+- **Warnings:** if a program stops with a file error, GnuCOBOL prints lines such as
+  `libcob: warning: implicit CLOSE of RESULT-FILE ('DATERES')` to the error output. The messages
+  of the programs themselves go to the standard output.
+
+`docs/operations.md` names only `DD_<FILE>` and the current folder. I can't see whether your
+own scripts use more than that. The new programs keep `DD_<FILE>`, `dd_<FILE>` and `<FILE>`, as
+GnuCOBOL has them, and the same file locks.
+
+Why it matters: a script that uses such a setting wouldn't find its files. The program would then
+stop with status 35 and code 16 before it writes anything, or write its result into another folder.
+
+**Recommended:** Option A, if none of your scripts has a `COB_` variable or such a file name.
+
+| Option | Description |
+| --- | --- |
+| A | None of them. They belong to GnuCOBOL and not to the application |
+| B | `COB_FILE_PATH` and quotes around file names, but no other setting and no warnings |
+
+## Answer
+
+One comment on the pull request is enough, for example `Q5: B, Q6: recommended, Q7: A`.
+
+## Round 1, answered
+
+**Q1: A, Q2: B, Q3: B, Q4: A**
 ([comment in #12](https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642)).
 
 Who decided: the user told the coordinating agent to answer the questions on its own and to
 review the outcomes. The agent chose the answers under that instruction.
 
-## Q1: Late payment charge for members on the support scheme
+### Q1: Late payment charge for members on the support scheme
 
 **Question:** Do members on the support scheme pay a late payment charge?
 
@@ -38,7 +119,7 @@ purpose, and a change of bills is a decision of its own, apart from the move to 
 | A | Keep the reduced rate, as today. Somebody should then correct rule 7.2 |
 | B | No charge for them, as the rule says. Their bills become lower than today |
 
-## Q2: A customer file that is cut off
+### Q2: A customer file that is cut off
 
 **Question:** What happens if the last record of the customer master is incomplete?
 
@@ -57,7 +138,7 @@ Why it matters: a member gets a bill with somebody else's figures, and nobody is
 | A | Keep it as today: mix the two records, return code 0 |
 | B | Stop with `LWBILL  FILE CUSTIN   STATUS 04` and return code 16, like every other file error |
 
-## Q3: A disk that is full at the end of a run
+### Q3: A disk that is full at the end of a run
 
 **Question:** Does a program report it if it can't write the last part of a text file?
 
@@ -80,7 +161,7 @@ it is, so that scripts that read it go on working.
 | B | Report such an error like every other one: message with status 34, return code 16. `lwdatx` still prints no name |
 | C | As B, and `lwdatx` prints the name of the file, too |
 
-## Q4: Numbers that are too large
+### Q4: Numbers that are too large
 
 **Question:** What happens if an amount or a total has more digits than its field?
 
