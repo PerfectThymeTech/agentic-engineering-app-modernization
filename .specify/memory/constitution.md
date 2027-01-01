@@ -6,6 +6,8 @@ person or an agent writes the code. `/speckit-plan` checks plans against it.
 from this template should keep principles I–VI and fill in the technology
 section with `/speckit-constitution`.
 
+The section *Modernizations* contains the only exceptions to these principles.
+
 ## Core Principles
 
 ### I. Specification Before Code
@@ -115,6 +117,71 @@ The final line of a managed SDD pull request body must be `Refs #<issue>`.
 On an SDD squash commit that lands on the default branch, only GitHub-generated
 co-author attribution and its separator may follow that line.
 
+## Modernizations
+
+A modernization moves an existing application to another language or stack and
+keeps what it does. The old code already decides how the new code behaves, so
+a person doesn't have to decide it again. That justifies the exceptions below,
+and only those. Everything else in this constitution applies to a
+modernization, too.
+
+### What counts as a modernization
+
+All of this must be true. `SDD gates` checks it with the default branch's
+scripts, never with those of the pull request:
+
+- A person with write access opened the issue with the *Modernization* form. It
+  names the old code and the target language.
+- The work is on the branch `modernization/<NNN>-<slug>` of that issue, or in a
+  pull request into that branch.
+- It changes neither the old code nor the shared assets listed under *One
+  Issue, One Feature, One Branch, One Pull Request*.
+
+A label, a ledger entry, or the text of a pull request never makes a change a
+modernization. Work that doesn't meet all three points follows the principles
+without exception.
+
+### What is different
+
+- **No fixed questions and no approval before the implementation** (*Humans
+  Own Intent and Decisions*). Agents settle choices themselves and record them.
+  They must ask a person, and never answer for one, when:
+  - the old code contradicts its tests, or a written rule about what the
+    application must do;
+  - behavior can't be tested, or the old code can't run in the build
+    environment;
+  - a dependency has no equivalent in the target language; or
+  - the new code would behave differently, or would keep a security or privacy
+    problem of the old code.
+
+  In the first point, a written rule counts only if it affects results. Not
+  every outdated comment is a reason to ask. The agent normally recommends what
+  the old code does today.
+- **One pull request per module.** A modernization has one issue, one
+  directory, and one modernization branch. Each finished module goes into that
+  branch with its own pull request and merges there automatically once its
+  checks and reviews have passed.
+- **A different proof** (*Test-First, Verifiable Acceptance*). A module is
+  done when the same test cases give the same results with the old and the new
+  code, and the tests run 100% of the new code's lines and branches. This
+  replaces `Converged`. What a tool can't measure or compare never counts as
+  passed: only a person can accept such a gap, and the record links to that
+  decision.
+- **Reviews of a module** (*Separation of Duties*). An agent that didn't write
+  the module reviews it before it merges. If the repository's review
+  automation is off, that one review is enough for a module.
+
+### What stays the same
+
+- **A person merges the result into the default branch,** in one pull request
+  that gets every review and check that *Separation of Duties* requires.
+  Agents never merge into the default branch, turn on auto-merge for it, or
+  add a pull request to its queue.
+- That pull request lists every accepted gap, every intended difference, and
+  everything in the old code that wasn't ported or wasn't reached by a test.
+- The exceptions end with that merge. Later changes to the new code are
+  features and follow every principle.
+
 ## Technology Constraints
 
 This repository is a process template and doesn't prescribe a technology
@@ -144,6 +211,9 @@ The end-to-end cycle is documented in [`docs/process.md`](../../docs/process.md)
 8. Mark the pull request ready; Copilot code review and the spec-conformance
    reviewer review it; a human merges.
 
+A modernization starts with the **Modernization** form instead and follows
+`docs/modernization.md`. Its last step is step 8.
+
 Gate state lives in `specs/<feature>/gates.md`. The `SDD gates` check blocks
 merges until every gate has passed.
 
@@ -161,4 +231,4 @@ To amend it:
 Reviewers check every pull request for compliance. Any complexity that goes
 against Principle VII must be justified in `plan.md`.
 
-**Version**: 3.0.2 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-26
+**Version**: 4.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2027-01-01
