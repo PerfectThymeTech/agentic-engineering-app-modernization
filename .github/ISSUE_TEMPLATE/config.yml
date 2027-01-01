@@ -8,6 +8,9 @@ contact_links:
   - name: Ask a question
     url: https://github.com/PerfectThymeTech/agentic-engineering/discussions/categories/q-a
     about: Ask how the process or the harness works in the Q&A discussions.
+  - name: How a modernization works
+    url: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/blob/main/docs/modernization.md
+    about: Read how agents move an application to another language, and what you need before you start.
   - name: How the development process works
-    url: https://github.com/PerfectThymeTech/agentic-engineering/blob/main/docs/process.md
+    url: https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/blob/main/docs/process.md
     about: Read the end-to-end SDD and Copilot process before you open a feature request.

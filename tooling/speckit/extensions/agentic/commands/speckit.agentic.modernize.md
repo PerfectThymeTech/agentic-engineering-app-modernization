@@ -160,7 +160,9 @@ In this command:
 
      You never review your own step and never change a verdict. If you can't start
      another agent, ask the person to review the pull request.
-3. `gates.py set step_state=done`, commit, and push.
+3. `gates.py set step_state=done`, commit, and push. Locally, also fill the
+   status block:
+   `python3 tooling/ci/status_block.py --number <number> --ledger-dir <DIR>`.
 4. **In the cloud, end the session here.** The workflow marks the pull request
    ready, merges it after the reviews, and starts the next step.
 5. **Locally:**

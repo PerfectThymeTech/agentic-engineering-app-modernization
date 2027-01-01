@@ -4077,9 +4077,9 @@ class NotifyTest(unittest.TestCase):
     def test_ready_requests_reviews_once_per_ready_round_without_a_comment(self):
         made = []
 
-        def run(team="alice bob", draft=False, events=()):
+        def run(team="alice bob", draft=False, events=(), base="main"):
             made.clear()
-            pr = {"number": 7, "mergeable": True, "draft": draft, "state": "open", "user": {"login": "alice"}, "head": {"ref": "copilot/x"},
+            pr = {"number": 7, "mergeable": True, "base": {"ref": base}, "draft": draft, "state": "open", "user": {"login": "alice"}, "head": {"ref": "copilot/x"},
                   "created_at": "2026-12-07T08:00:00Z"}
             lists = {"/events": events, "/reviews": [], "/comments": []}
 
@@ -4103,6 +4103,7 @@ class NotifyTest(unittest.TestCase):
         self.assertEqual(len(run(events=[asked, ready])), 1, "ready again")
         self.assertEqual(run(team="alice"), [], "GitHub can't request the author")
         self.assertEqual(run(draft=True), [])
+        self.assertEqual(run(base="modernization/012-billing"), [], "a step of a modernization merges without a person")
 
 
 if __name__ == "__main__":

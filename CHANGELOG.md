@@ -8,6 +8,39 @@ and how to upgrade a repository created from the template.
 
 ## [Unreleased]
 
+This fork turns the template into a framework for app modernization. Everything else works
+as before. See the [upgrade notes](docs/versioning.md#2110-to-the-modernization-framework).
+
+### Added
+
+- **Modernizations** ([guide](docs/modernization.md)): agents move an existing application
+  to another language and prove that it behaves the same (#1).
+  - One short issue form, and one file, `modernization.toml`, with the commands for both sides.
+    Nothing depends on a language.
+  - `modernize.py` records what the old code does, runs the same cases against the old and the
+    new code, and requires 100% of the new code's lines and branches. It also names old code
+    that no case reaches. What it can't measure fails or is listed.
+  - `/speckit-agentic-modernize <issue>` does this step by step, on GitHub or in a local session.
+  - The workflow **Modernization** merges each reviewed module into the branch
+    `modernization/<NNN>-<slug>` and starts the next. A person merges the result.
+  - Questions only about real gaps, all in one round. No plan approval.
+- The constitution (4.0.0) allows these exceptions on the branch of a modernization that a
+  person asked for. `SDD gates` checks that with the default branch's scripts (#6).
+
+### Changed
+
+- `Project checks` may run for 60 minutes instead of 15, because a modernization builds both
+  sides.
+- A modernization's pull requests continue after a session without `SDD_AUTO_CONTINUE`.
+
+### Removed
+
+- The upstream template's own feature directories, `specs/037-*` to `specs/483-*` (#5).
+
+### Fixed
+
+- `sdd-dashboard.lock.yml` matches this repository's name, so `Harness checks` passes here.
+
 ## [2.11.0] - 2026-12-31
 
 Pull requests get through faster when runners are scarce, and reviews block a merge only for

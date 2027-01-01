@@ -30,6 +30,9 @@ reference: open a section when a step or a notification sends you there.
      git rm -r -q --ignore-unmatch -- 'specs/[0-9][0-9][0-9]-*' '.specify/assessments/[0-9][0-9][0-9]-*'
      ```
 
+   - Remove the example application in `samples/`, and `modernization.toml` and
+     `modernization/` if the template has them.
+
    - Replace the names of the template's repository and maintainers in
      `.github/ISSUE_TEMPLATE/config.yml`, `.github/CODEOWNERS`,
      `CONTRIBUTING.md`, `README.md`, and the manifests under
@@ -48,7 +51,11 @@ reference: open a section when a step or a notification sends you there.
    `copilot-setup-steps.yml`, and the command names in
    [review triage's allowlist](#let-review-triage-run-your-checks-and-read-sources).
 
-Then open a *Feature request (SDD)* issue and follow the
+**To modernize an application,** you can skip step 7, because `modernization.toml` has
+its commands. Add the old code and go on with the
+[quick start](modernization.md#quick-start).
+
+**For a feature,** open a *Feature request (SDD)* issue and follow the
 [process](process.md). The [preflight](#read-only-setup-and-upgrade-preflight)
 checks your setup at any time.
 
@@ -212,6 +219,9 @@ It's off by default:
 gh variable set SDD_AUTO_CONTINUE --body on
 ```
 
+- A [modernization](modernization.md) continues by itself, whatever this variable
+  says: its step pull requests go on until the step is done. The limits below apply to
+  each of these pull requests.
 - It continues only an approved implementation on Copilot's branch, with no
   open question, no waiting triage, and no Copilot session running.
 - It stops after 8 sessions per approval, when a session makes no progress,
@@ -374,6 +384,10 @@ uncomment `web-fetch:`. Don't add `curl`: it stays blocked. Then run
 `gh aw compile` and commit both workflow files. Leave out `rm`: it can't be
 limited to triage's own files, and triage doesn't need it.
 
+For a [modernization](modernization.md), the list needs no change, because triage runs the
+comparison through `python3`. Both toolchains must be on the runner, though. If one isn't
+there, triage can't verify a fix to the code and escalates it.
+
 When triage was denied a command or URL, a 🔔 on the pull request names the
 line to add. Add it only if it's really one of your checks.
 
@@ -508,7 +522,9 @@ The checks come with the files:
 - **`SDD gates`** checks the feature's ledger and review threads.
 - **`Harness checks`** tests and lints the harness, and checks action pins and
   lock files.
-- **`Project checks`** runs your build and tests. Both are skipped if
+- **`Project checks`** runs your build and tests, and for a
+  [modernization](modernization.md#what-the-check-proves) the comparison of the old and
+  the new code. Both are skipped if
   [their files didn't change or were already tested](#skip-your-expensive-jobs-when-only-specs-changed).
 - **`Dependency review`** fails when a pull request adds or updates a
   dependency with a known high or critical vulnerability. Update or replace
@@ -605,6 +621,20 @@ review came late and nothing happens, add `sdd:re-triage` or run the sweep.
 After you dismiss a Copilot change request, rerun `SDD gates` yourself. In a
 private repository, the wait uses Actions minutes, usually 2 to 5 per review.
 
+### Modernizations
+
+**Modernization** (`modernization.yml`) moves a [modernization](modernization.md) on. It
+uses no AI. `modernize:ready` on an issue creates the branch `modernization/<NNN>-<slug>` and
+starts Copilot with that branch as its base. Later, whenever a check or a review of a step's
+pull request ends, it marks a finished step ready, merges a reviewed one into that branch,
+starts the next one, and at the end opens the pull request into the default branch.
+
+It merges nothing else: [`modernization.py`](../tooling/ci/modernization.py) refuses every
+pull request that doesn't go into a `modernization/*` branch, and your ruleset protects the
+default branch anyway. For the merges, it uses the workflow's own token. Starting Copilot
+and the reviews needs `GH_AW_AGENT_TOKEN`. Copilot always starts by itself here, also with
+[`SDD_INTAKE_ASSIGN=manual`](#intake-assignment).
+
 ### Conflict scans and recovery
 
 **SDD conflicts** runs on supported branch pushes, excluding merge-queue refs
@@ -695,7 +725,7 @@ nothing to do: nothing starts.
 Anyone can open issues and comment in a public repository. These guards keep
 strangers from steering an agent:
 
-- **Issues.** An intake starts only when someone with write access adds the
+- **Issues.** An intake or a modernization starts only when someone with write access adds the
   label, and only if the author and every commenter are collaborators. It
   locks the conversation first. Otherwise it removes the label. To pursue an
   outside idea, open a new issue in your own words and link the original.
@@ -765,8 +795,8 @@ overwrites them. Every change goes in its own `sdd:exempt` pull request.
 | To change | Edit | Then |
 | --- | --- | --- |
 | How the Spec Kit commands behave | `tooling/speckit/presets/agentic-sdd/commands/` | Push the branch; **Spec Kit sync** regenerates the copies on it |
-| The ledger, the agentic commands, or commit behavior | `tooling/speckit/extensions/agentic/`, `tooling/speckit/config/git-config.yml` | Same |
-| Merge gates or the assessment outcome | `tooling/ci/` | `SDD gates` runs these scripts from the default branch, so a merged fix reaches every open pull request. Keep accepting the arguments that older workflow copies pass |
+| The ledger, the agentic commands, the comparison of old and new code, or commit behavior | `tooling/speckit/extensions/agentic/`, `tooling/speckit/config/git-config.yml` | Same |
+| Merge gates, the modernization flow, or the assessment outcome | `tooling/ci/` | `SDD gates` runs these scripts from the default branch, so a merged fix reaches every open pull request. Keep accepting the arguments that older workflow copies pass |
 | Agentic workflows | `.github/workflows/<name>.md` | Run `gh aw compile` and commit the lock file. Open pull requests pick it up when their branch is updated |
 | Agent profiles | `.github/agents/*.agent.md` | Takes effect after the merge; for `spec-reviewer` and `review-triager`, also merge the default branch into open pull requests ([why](#one-source-for-the-agents-rules)). If you change a `model:`, run `gh aw compile` |
 | An action's version | `.github/workflows/*.yml` | Pin the full commit SHA with a `# vX.Y.Z` comment |

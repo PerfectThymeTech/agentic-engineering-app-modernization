@@ -13,6 +13,7 @@ commands create and maintain these directories. See
 | `checklists/` | Requirement-quality checklists |
 | `gates.md` | Gate ledger: the state of every human-gated loop (checked by `SDD gates`) |
 | `questions.md` | Open questions waiting for a human answer |
+| `modules.json`, `reviews/` | Only for a [modernization](../docs/modernization.md): its modules and their progress, and reviews from local sessions |
 
 Directories stay here after their pull request merges, as the permanent record
 of what was built and why. Later changes get a new issue and a new directory.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Author gate for the intake agentic workflows (SDD intake, Assess intake).
+"""Author gate for the intakes (SDD intake, Assess intake) and the start of a modernization.
 
 The workflows' `roles` check covers only the person who added the ready label.
 Agents treat the issue's text, including its comments, as their instructions,

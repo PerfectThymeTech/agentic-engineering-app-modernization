@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "tooling/ci"))
 import auto_continue  # noqa: E402
 import modernization  # noqa: E402
 import sdd_gates  # noqa: E402
+import status_block  # noqa: E402
 
 EXTENSION = "extensions/agentic"
 NAME = "012-billing"
@@ -126,6 +127,46 @@ class RecognitionTest(unittest.TestCase):
                                ("../other", ""), ("/etc", ""), ("_No response_", ""), ("", ""), (".", "")):
             with self.subTest(text=text):
                 self.assertEqual(modernization.old_code(f"### Old code\n\n{text}\n\n### Target language\n\nGo\n"), expected)
+
+
+class NamesTest(unittest.TestCase):
+    """What the form, the labels, the workflow and the scripts have to call by the same name."""
+
+    def read(self, name):
+        return (ROOT / name).read_text(encoding="utf-8")
+
+    def test_the_form_gives_what_the_script_reads(self):
+        form = self.read(".github/ISSUE_TEMPLATE/modernization.yml")
+        self.assertIn(f'labels: ["{modernization.LABEL}"]', form)
+        for label in (modernization.OLD_CODE, modernization.TARGET):
+            self.assertRegex(form, rf"(?m)^      label: {label}$")
+        self.assertEqual(modernization.old_code(FORM), "legacy")
+
+    def test_every_label_exists(self):
+        labels = {line.split("|")[0] for line in self.read("tooling/repo/labels.txt").splitlines()}
+        gates = self.read("tooling/speckit/extensions/agentic/scripts/python/gates.py")
+        used = {modernization.LABEL, modernization.READY, modernization.NEEDS_INFO, *modernization.HOLDING,
+                *re.findall(r'"(modernize:[a-z]+)"', gates)}
+        self.assertGreaterEqual(len(used), 10)
+        self.assertEqual(used - labels, set())
+
+    def test_the_workflow_follows_the_workflows_that_a_step_waits_for(self):
+        workflow = self.read(".github/workflows/modernization.yml")
+        names = re.search(r"workflows: \[(.+)\]", workflow)[1].split(", ")
+        files = [*(ROOT / ".github/workflows").glob("*.yml"), *(ROOT / ".github/workflows").glob("*.md")]
+        existing = {match[1].strip('"') for file in files
+                    if (match := re.search(r"(?m)^name: (.+)$", file.read_text(encoding="utf-8")))}
+        self.assertEqual(set(names) - existing, set())
+        self.assertIn(f"github.event.label.name == '{modernization.READY}'", workflow)
+        ci = self.read(".github/workflows/ci.yml") + self.read(".github/workflows/sdd-gates.yml")
+        for check in modernization.CHECKS:
+            self.assertIn(f"\n    name: {check}\n", ci)
+        for name in ("SAME_REPO", "DEFAULT_BRANCH", "AGENTIC_WORKFLOWS"):
+            self.assertIn(f"          {name}: ${{{{", self.read(".github/workflows/sdd-gates.yml").split("- name: Evaluate gates")[1])
+
+    def test_the_installed_script_matches_its_source(self):
+        script = f"{EXTENSION}/scripts/python/modernize.py"
+        self.assertEqual(self.read(f".specify/{script}"), self.read(f"tooling/speckit/{script}"), "run Spec Kit sync")
 
 
 class GateTest(WithHub):
@@ -318,6 +359,21 @@ class GateTest(WithHub):
         # The last pull request always needs the reviews of GitHub.
         self.plan([module("tax")])
         self.refuses("Copilot code review required", base="main", head=BRANCH, **off)
+
+    def test_the_status_block_shows_the_modules(self):
+        ledger = Path(DIRECTORY)
+        self.plan([module("tax"), module("print", "blocked", question="Which paper size?")])
+        self.write(f"{DIRECTORY}/questions.md", "---\nstatus: open\ngate: modernize\n---\n## Q1: Paper\n\n**Question:** A4 or Letter?\n")
+        snapshot = json.loads(status_block.gate_status(ledger, "--format", "json"))
+        self.assertEqual((snapshot["phase"], snapshot["tasks_done"], snapshot["tasks_total"]), ("translate", 1, 2))
+        block = status_block.build_block(ledger, snapshot, REPO, "c" * 40, "b" * 40, offline=True)
+        for text in ("1/2 modules; blocked: print", f"[spec](https://github.com/{REPO}/blob/{'c' * 40}/{DIRECTORY}/spec.md)",
+                     "**Q1**: A4 or Letter?"):
+            self.assertIn(text, block)
+        self.assertNotIn("Approval", block)
+        for body, expected in (("Refs #12", True), ("x\n\nFixes #12\nRefs #12", True), ("Closes #12", True), ("Closes #13\nRefs #12", False),
+                               ("nothing", False)):
+            self.assertEqual(status_block.matches_issue(body, snapshot), expected, body)
 
     def test_an_unfinished_step_stays_a_draft(self):
         for keys, reason in ((["step_state=in-progress"], "step `tax` is `in-progress`"), (["step=print"], "names no module that is"),

@@ -59,6 +59,50 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(auto_continue.waiting_reason(assess), "not a feature ledger")
 
 
+class ModernizationTest(unittest.TestCase):
+    """A modernization goes on after a session without SDD_AUTO_CONTINUE and without an approval."""
+
+    STEP = {"base": {"ref": "modernization/012-billing"}}
+
+    def ledger(self, *history, state="in-progress", awaiting="agent", questions=""):
+        front = (f"---\nkind: modernize\nissue: 12\nawaiting: {awaiting}\nunderstand: done\nstep: tax\n"
+                 f"step_state: {state}\n---\n")
+        entries = "".join(f"- 2026-12-10 — {entry}\n" for entry in history)
+        return auto_continue.parse_ledger(f"{front}\n## History\n\n{entries}", "", questions)
+
+    def test_only_its_step_pull_requests_continue_without_the_variable(self):
+        for value, pr, expected in (("off", self.STEP, True), ("", self.STEP, True), ("off", {"base": {"ref": "main"}}, False),
+                                    ("off", None, False), ("on", {"base": {"ref": "main"}}, True)):
+            with self.subTest(value=value, pr=pr):
+                self.assertEqual(auto_continue.enabled(value, pr), expected)
+
+    def test_it_waits_for_a_person_or_the_review_of_a_finished_step(self):
+        self.assertEqual(auto_continue.waiting_reason(self.ledger()), "")
+        for how, reason in (({"state": "done"}, "the current step is done"), ({"awaiting": "human"}, "waits on `human`"),
+                            ({"questions": "---\nstatus: open\n---\n"}, "open questions")):
+            with self.subTest(how=how):
+                self.assertIn(reason, auto_continue.waiting_reason(self.ledger(**how)))
+
+    def test_it_goes_on_while_sessions_finish_work_and_stops_when_one_does_not(self):
+        runs = [run(7), run(8, at="2026-12-10T11:40:00Z")]
+        worked = self.ledger("cases for tax", "paused after the cases: session time budget")
+        self.assertTrue(auto_continue.paused_work(worked))
+        first = auto_continue.decide(worked, runs[:1], [], NOW)
+        self.assertEqual((first["action"], first["session"]), ("relay", 1))
+        body = auto_continue.relay_body(worked, first)
+        self.assertTrue(body.startswith("@copilot continue: run `/speckit-agentic-modernize 12` and resume step `tax`"), body)
+        self.assertIn("*Modernizing an application* rules in `.github/copilot-instructions.md`", body)
+        marker, = auto_continue.relays([{"body": body, "created_at": "2026-12-10T11:30:00Z"}], lambda comment: True)
+        # Pausing and resuming alone is no progress.
+        idle = self.ledger("cases for tax", "paused after the cases", "resumed: port", "paused after nothing")
+        stop = auto_continue.decide(idle, runs, [marker], NOW)
+        self.assertEqual((stop["action"], stop["reason"]), ("stop", "the last automatic session logged no finished work"))
+        ported = self.ledger("cases for tax", "paused", "resumed", "tax ported", "paused")
+        self.assertEqual(auto_continue.decide(ported, runs, [marker], NOW)["session"], 2)
+        note = auto_continue.status_note("off", ported, [marker], auto_continue.decide(ported, runs, [marker], NOW))
+        self.assertIn("(1 of up to 8 automatic sessions used for this pull request)", note)
+
+
 class DecideTest(unittest.TestCase):
     def decide(self, led=None, runs=(run(7),), earlier=(), now=NOW):
         return auto_continue.decide(led or ledger(), list(runs), list(earlier), now)
