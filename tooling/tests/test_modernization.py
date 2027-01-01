@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import chdir, redirect_stdout
+from contextlib import chdir, nullcontext, redirect_stdout
 from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
@@ -43,7 +43,7 @@ class Hub:
         self.comments = {"5": {"html_url": DECISION, "user": {"login": "owner", "type": "User"}}}
         self.pulls, self.checks, self.writes, self.branches, self.started = {}, {}, [], [BRANCH], []
         self.behind, self.files, self.copilot, self.variables = 0, {}, [], {}
-        self.folders, self.tip = {"legacy"}, "b" * 40
+        self.folders, self.tip, self.tokens = {"legacy"}, "b" * 40, {}
 
     def missing(self, path):
         return subprocess.CalledProcessError(1, ["gh", "api", path], stderr="HTTP 404")
@@ -52,6 +52,7 @@ class Hub:
         path = path.removeprefix(f"repos/{REPO}").lstrip("/")
         if method != "GET":
             self.writes.append((method, path, fields))
+            self.tokens[path] = token
             return {"assignees": self.copilot, "number": 99, "node_id": "PR99"}
         if path == "":
             return {"default_branch": "main"}
@@ -75,7 +76,7 @@ class Hub:
         if path in ("git/matching-refs/heads/modernization/012-", "git/matching-refs/heads/modernization/"):
             return [{"ref": f"refs/heads/{branch}", "object": {"sha": self.tip}} for branch in self.branches]
         if path.endswith("/pulls"):
-            return []
+            return [pr for pr in self.pulls.values() if pr["head"]["sha"] in path]
         if path == "issues/11":
             raise self.missing(path)
         if path == "git/ref/heads/main":
@@ -84,6 +85,8 @@ class Hub:
             if match[1] not in self.folders:
                 raise self.missing(path)
             return [{"name": "x"}]
+        if path.startswith("commits/"):
+            return {"commit": {"committer": {"date": "2026-12-10T10:00:00Z"}}}
         if path.startswith("compare/"):
             return {"behind_by": self.behind}
         raise AssertionError(path)
@@ -109,7 +112,8 @@ class Hub:
         return self.pulls[number]
 
     def said(self):
-        return [fields for _, path, fields in self.writes if path.endswith("/comments")]
+        return [{"id": 0, "created_at": "2026-12-10T20:00:00Z", "user": {"login": "github-actions[bot]", "type": "Bot"}, **fields}
+                for _, path, fields in self.writes if path.endswith("/comments")]
 
     def wrote(self, text):
         return [write for write in self.writes if text in write[1]]
@@ -179,6 +183,7 @@ class NamesTest(unittest.TestCase):
         ci = self.read(".github/workflows/ci.yml") + self.read(".github/workflows/sdd-gates.yml")
         for check in modernization.CHECKS:
             self.assertIn(f"\n    name: {check}\n", ci)
+        self.assertIn("startsWith(github.event.workflow_run.head_branch, 'modernization/')", workflow)
         for name in ("SAME_REPO", "DEFAULT_BRANCH", "AGENTIC_WORKFLOWS"):
             self.assertIn(f"          {name}: ${{{{", self.read(".github/workflows/sdd-gates.yml").split("- name: Evaluate gates")[1])
 
@@ -409,11 +414,33 @@ class GateTest(WithHub):
         self.gates("log", "rounding repaired")
         self.assertTrue(self.judge()[0])
 
+    def test_a_step_can_take_its_module_out_of_the_plan(self):
+        # A person decided that nobody needs it, or its code went into the module that uses it.
+        self.plan([module("tax"), module("print", "blocked", question="Does anybody print?")])
+        self.commit(BRANCH)
+        self.gates("log", "print isn't ported: nobody prints")
+        self.gates("set", "step=print", "step_state=done")
+        self.plan([module("tax")])
+        passed, text = self.judge()
+        self.assertTrue(passed, text)
+        self.assertTrue(self.judge(base="main", head=BRANCH)[0], "the last pull request has the same ledger")
+        for modules, step, text in (
+                # Under another name, the same module would start again after each merge.
+                ([module("tax"), module("paper", "pending")], "print", "This step changed nothing in the plan"),
+                ([module("tax")], "tax", "the module `tax` was already `done`"),
+                ([module("tax")], "gone", "the module `gone` isn't in the plan"),
+                ([module("tax"), module("print", "pending")], "print", "step `print` is still `pending` in modules.json"),
+                ([module("paper")], "print", "The module `tax` was done before this step")):
+            with self.subTest(modules=modules, step=step):
+                self.plan(modules)
+                self.gates("set", f"step={step}")
+                self.refuses(text)
+
     def test_a_step_that_ports_nothing_cannot_merge(self):
         # Otherwise the same module would start again after each merge, forever.
         self.git("checkout", "-q", "-f", "-b", "copilot/print", f"origin/{BRANCH}")
         for name, status, more, text in (
-                ("tax", "pending", {}, "names no module that is"), ("understand", "pending", {}, "This step changed nothing in the plan"),
+                ("tax", "pending", {}, "step `tax` is still `pending`"), ("understand", "pending", {}, "This step changed nothing in the plan"),
                 ("tax", "done", {}, ""), ("tax", "blocked", {"question": "Which rate?"}, "")):
             with self.subTest(name=name, status=status):
                 self.plan([module("tax", status, **more), module("print", "pending")])
@@ -467,7 +494,7 @@ class GateTest(WithHub):
             pr["head"]["sha"] = self.commit()
             found = modernization.judged(REPO, pr, run)
             self.assertIn("the module `tax` was already `pending`", found[0])
-            self.assertIn("step `tax` names no module that is `done` or `blocked`", found[1])
+            self.assertIn("step `tax` is still `pending` in modules.json", found[1])
         self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
 
     def test_the_status_block_shows_the_modules(self):
@@ -486,7 +513,7 @@ class GateTest(WithHub):
             self.assertEqual(status_block.matches_issue(body, snapshot), expected, body)
 
     def test_an_unfinished_step_stays_a_draft(self):
-        for keys, reason in ((["step_state=in-progress"], "step `tax` is `in-progress`"), (["step=print"], "names no module that is"),
+        for keys, reason in ((["step_state=in-progress"], "step `tax` is `in-progress`"), (["step=print"], "step `print` is still `pending`"),
                              (["understand=pending"], "stage `understand` is `pending`"), (["awaiting=human"], "awaiting human")):
             with self.subTest(keys=keys):
                 self.gates("set", "understand=done", "step=tax", "step_state=done", "awaiting=agent")
@@ -513,13 +540,13 @@ class MergeTest(WithHub):
     def setUp(self):
         super().setUp()
         self.hub.checks = {name: {"conclusion": "success"} for name in ("SDD gates", "Project checks", "Dependency review")}
-        self.running, self.blocker, self.wrong = [], "", []
+        self.running, self.blocker, self.wrong, self.comments = [], "", [], []
         for target, name, value in ((modernization, "review_blocker", lambda repo, pr: self.blocker),
                                     (modernization, "judged", lambda repo, pr, run: self.wrong),
                                     (modernization, "fetch", lambda *branches: None),
                                     (modernization, "SESSION_WAIT", 0),
                                     (auto_continue, "branch_runs", lambda repo, branch: self.running),
-                                    (auto_continue, "pr_comments", lambda repo, number: self.hub.said())):
+                                    (auto_continue, "pr_comments", lambda repo, number: [*self.comments, *self.hub.said()])):
             self.enterContext(patch.object(target, name, value))
         self.ledger(BRANCH, understand="done")
         self.plan(module("tax"), module("print", "pending"))
@@ -556,6 +583,41 @@ class MergeTest(WithHub):
         self.hub.pulls[7]["state"] = "closed"
         return PROCEED(repo, run)
 
+    def test_the_last_pull_request_always_has_the_current_list(self):
+        points = ["- First gap."]
+        with patch.object(modernization, "open_points", lambda tree, main: "\n".join(points)), \
+                patch.object(modernization, "checkout", lambda commit: nullcontext(Path("."))):
+            run = modernization.Run(NAME, False)
+            modernization.finish(REPO, run)
+            body = self.hub.wrote("pulls")[0][2]["body"]
+            final = self.hub.pull(number=9, base="main", head=BRANCH, body=body + "\n\nA person's note.")
+            edits = lambda: [fields["body"] for method, path, fields in self.hub.writes if (method, path) == ("PATCH", "pulls/9")]
+            modernization.finish(REPO, run)
+            self.assertEqual(edits(), [], "nothing changed")
+            # A step that repairs something merges, or somebody pushes to the branch.
+            points.append("- A new exception.")
+            self.assertIn("the list in it is current", self.run_command("advance", "--number", "9")[1])
+            final["body"], = edits()
+            self.assertEqual(final["body"], body.replace("- First gap.", "- First gap.\n- A new exception.") + "\n\nA person's note.")
+            # Somebody removed the list. It comes back, and everything else stays.
+            final["body"] = "Closes #12\n\nMy own text."
+            modernization.finish(REPO, run)
+            self.assertTrue(edits()[1].startswith("Closes #12\n\nMy own text."))
+            self.assertIn("- A new exception.", edits()[1])
+            self.assertIn("#9: #9 takes the result", self.run_command("advance", "--sha", "c" * 40)[1])
+
+    def test_a_merge_into_an_open_last_pull_request_starts_its_checks(self):
+        # GitHub holds the checks of what GITHUB_TOKEN pushes until somebody approves them.
+        for last_is_open, token in ((False, ""), (True, "t")):
+            with self.subTest(last_is_open=last_is_open):
+                self.hub.pulls.clear()
+                if last_is_open:
+                    self.hub.pull(number=9, base="main", head=BRANCH)
+                self.hub.pull()
+                self.hub.tokens.clear()
+                self.assertEqual(self.run_command("merge", "--number", "7")[0], 0)
+                self.assertEqual(self.hub.tokens["pulls/7/merge"], token)
+
     def test_nothing_merges_into_another_branch(self):
         for base, head in (("main", BRANCH), ("main", "copilot/x"), ("release", "copilot/x")):
             with self.subTest(base=base, head=head):
@@ -564,7 +626,9 @@ class MergeTest(WithHub):
                     code, text = self.run_command(*command)
                     self.assertEqual(code, 1)
                     self.assertIn(f"a person merges into `{base}`", text)
-                self.assertIn("nothing to do", self.run_command("advance", "--number", "7")[1].lower())
+                with patch.object(modernization, "finish", return_value="updated the list") as finish:
+                    self.run_command("advance", "--number", "7")
+                self.assertEqual(finish.called, (base, head) == ("main", BRANCH))
         self.hub.pull(head="copilot/x")["head"]["repo"]["full_name"] = "stranger/r"
         self.assertEqual(self.run_command("merge", "--number", "7")[0], 1)
         self.assertEqual(self.hub.writes, [])
@@ -638,6 +702,24 @@ class MergeTest(WithHub):
             self.run_command("watch")
             self.assertEqual(len(self.hub.said()), count, (labels, changed))
         self.assertIn("a question is open, but nobody was told", self.hub.said()[0]["body"])
+        self.hub.writes.clear()
+        # Somebody answered, and then the session ended before it recorded that.
+        def comment(number, login="owner", at="2026-12-10T12:00:00Z", body="@copilot Q1: B", kind="User"):
+            return {"id": number, "user": {"login": login, "type": kind}, "created_at": at, "body": body}
+
+        self.hub.pull(draft=True, labels=[{"name": "sdd:needs-input"}], updated_at="2026-12-10T12:00:00Z")
+        for comments, count in (([], 0), ([comment(1, at="2026-12-10T08:00:00Z")], 0), ([comment(1, login="stranger")], 0),
+                                ([comment(1, kind="Bot")], 0), ([comment(1, body="x <!-- sdd-auto-continue:relay after=1 -->")], 0),
+                                ([comment(1)], 1), ([comment(1)], 1), ([comment(1), comment(2)], 2)):
+            with patch.object(self, "comments", comments):
+                self.running = [{"path": auto_continue.AGENT_PATH, "id": 1, "created_at": "2026-12-10T10:00:00Z", "status": "in_progress"}]
+                before = len(self.hub.said())
+                self.run_command("watch")
+                self.assertEqual(len(self.hub.said()), before, "the session can still record the answer")
+                self.running = []
+                self.run_command("watch")
+            self.assertEqual(len(self.hub.said()), count, comments)
+        self.assertIn("somebody answered, but no session recorded it", self.hub.said()[0]["body"])
         self.hub.writes.clear()
         self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = ""
         self.ledger("c" * 40, "tax ported", step_state="done", awaiting="human")

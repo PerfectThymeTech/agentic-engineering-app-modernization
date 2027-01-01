@@ -119,7 +119,9 @@ application has rules that matter, such as money, add inputs that you know to be
 difficult to the issue.
 
 A gap never passes silently. The summary of `Project checks` and the last pull request
-list everything that was skipped, excused or not measured.
+list everything that was skipped, excused or not measured. That list stays current until you
+merge. One thing it can't know: which single lines the settings of a coverage tool leave out.
+It names the commands, and the reviewer checks those settings.
 
 ## After the merge
 
@@ -194,7 +196,9 @@ tests = ["app/test/**/*.ts"]
 - **Each side works in a temporary copy** with the files that Git knows or would add. So
   nothing in your checkout changes, and nothing that `.gitignore` names is there: `build` has
   to create it. What a command writes belongs in a folder that `.gitignore` names, never over
-  the old code, the measured new code or a driver.
+  the old code, the measured new code or a driver. If the old build writes into its own
+  folder, build in a copy: `mkdir -p build && cp -r legacy build/src && make -C build/src`.
+  The coverage of a file there counts for the original as long as both are equal.
 - **`setup`** installs tools on the machine, and only CI and Copilot's environment run it.
   What the project itself needs, such as `npm ci`, belongs in `build`. CI checks the new side
   before it runs the old side's `setup`, so each side lists everything that it needs itself.
@@ -299,7 +303,9 @@ or in several files in a folder of that name:
 ```
 
 `status` is `pending`, `blocked` (with the `question`), or `done`. Each step has to change the
-status of its module. Every `target` is below `[target] path`, and `not_reached` names exactly
+status of its module, or take it out of the plan: nobody needs it, or another module has its
+code now. Its old files then belong under `not_ported` with the reason, or to that module.
+Every `target` is below `[target] path`, and `not_reached` names exactly
 the lines that no case reaches.
 
 ### Apps that aren't command-line programs
@@ -387,7 +393,7 @@ below, for example as the data that the screen gets. For the rest, the agent ask
 | `SDD gates`: *#12 doesn't ask for a modernization* | The issue needs the label `modernize:app`, both answers of the form, and an author with write access. Open a new one with the form |
 | `SDD gates`: *a modernization's ledger, which has no approval* | The pull request goes into the wrong branch. Only `modernization/<NNN>-<slug>` is right, and only that branch may go into the default branch |
 | *Only the line endings differ* | The cases were recorded on another operating system. Add the `[[normalize]]` rule that the message names |
-| *isn't what was committed*, or *the commands or cases change …* | Something changes the old code, for example a `setup` or `build` that converts it in place. Let it write into another folder. Commit the old code to the default branch first |
+| *isn't what was committed*, or *the commands or cases change …* | Something changes the old code, for example a `build` that writes into its folder. Build in a copy of it ([example](#the-config-file)), and commit the old code to the default branch first. Never convert it, in no folder: it has to run as it was committed |
 | *The old code gives two results for the same input* | Something changes with every run, such as the time. Add a narrow `[[normalize]]` rule |
 | `record` says that results *ended with an error* | Check whether the program did that on purpose, or whether the driver or the command is broken |
 | A tool can't be installed in Copilot's session | Put it into `setup`. Copilot's environment runs that before its firewall starts, from the second session on. Or [allow its host](setup.md#manual-steps) |

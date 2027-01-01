@@ -1361,8 +1361,9 @@ def _modernize_problems(feature_dir: Path, data: dict[str, str], require: str) -
         problems.append(f"stage `understand` is `{data.get('understand')}` (needs `done`)")
     if data.get("step_state") != "done":
         problems.append(f"step `{data.get('step')}` is `{data.get('step_state')}` (needs `done`)")
-    if data.get("step") != "understand" and data.get("step") not in modules_in(plan, "done", "blocked"):
-        problems.append(f"step `{data.get('step')}` names no module that is `done` or `blocked` in modules.json")
+    # A step can also take its module out of the plan. Only a comparison with the base branch shows that (SDD gates).
+    if data.get("step") in modules_in(plan, "pending"):
+        problems.append(f"step `{data.get('step')}` is still `pending` in modules.json")
     if require == "merge" and (left := modules_in(plan, "pending", "blocked")):
         problems.append(f"{len(left)} module(s) aren't ported: {', '.join(left[:10])}")
     return problems

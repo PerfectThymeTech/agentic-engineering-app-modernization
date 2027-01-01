@@ -7,7 +7,7 @@
 #   ready for review, merge a reviewed one into the modernization branch, and
 #   start the next. If a check failed, let the step's session go on. After the
 #   last module, open the pull request into the default branch. Only a person
-#   merges that one.
+#   merges that one. Whenever its branch changes, update the list in it.
 # - The triage sweep or a follow-up review ends. They run on the default branch,
 #   so they start this workflow with the pull request's number.
 # - Every four hours: look after every open step, in case an event got lost or a
@@ -98,6 +98,7 @@ jobs:
       vars.AGENTIC_WORKFLOWS == 'on' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (
         github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && (
           startsWith(github.event.workflow_run.pull_requests[0].base.ref, 'modernization/') ||
+          startsWith(github.event.workflow_run.head_branch, 'modernization/') ||
           (!github.event.workflow_run.pull_requests[0] && startsWith(github.event.workflow_run.head_branch, 'copilot/')))))
     runs-on: ubuntu-latest
     # The script waits up to 20 minutes for a Copilot session to end.
