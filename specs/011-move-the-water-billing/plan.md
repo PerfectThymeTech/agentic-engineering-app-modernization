@@ -27,7 +27,7 @@ water-billing/
   Cargo.toml, Cargo.lock, rust-toolchain.toml, README.md
   src/lib.rs             what the three programs share at start and end
   src/files.rs           opens, reads and writes files, and knows the file statuses
-  src/system.rs          locks as the old programs have them, and the reaction to a closed pipe
+  src/system.rs          locks, closed pipes and errors at the end, as the old programs and operators need them
   src/fields.rs          numbers as they are stored in the files
   src/dates.rs           LWDATE
   src/date_utility.rs    LWDATX
@@ -73,8 +73,12 @@ own `File::try_lock` takes another kind of lock, which the old programs and scri
 **Closed pipes (FR-007).** Rust's runtime makes every program ignore the signal `SIGPIPE` before
 `main` starts. The old programs keep the reaction that they were started with, and normally end by
 the signal. So `system.rs` remembers that reaction before the runtime starts, and each program
-restores it with `signal`. Rust has an option for this only in nightly versions. These calls of
-`fcntl` and `signal` are the only `unsafe` code. `Cargo.toml` denies it everywhere else.
+restores it with `signal`. Rust has an option for this only in nightly versions.
+
+**Errors at the end (FR-008).** A `File` that is dropped ignores an error of `close`, and the
+standard library has no function that returns it. So `system.rs` also calls `close` itself. These
+calls of `fcntl`, `signal` and `close` are the only `unsafe` code. `Cargo.toml` denies it
+everywhere else.
 
 **Messages (FR-009).** `Stop::because` prints the message at once, while the files are still open.
 What is left of their text is written when they are dropped, after that.
@@ -83,8 +87,8 @@ What is left of their text is written when they are dropped, after that.
 
 The old code needs only GnuCOBOL's runtime. What the app uses from it has an equivalent in
 Rust's standard library or is small: packed decimals, edited pictures, and text files with a
-fixed record length. The exceptions are `fcntl` and `signal`, functions of the C library that every
-Rust program on Linux is linked with anyway. So nothing is added.
+fixed record length. The exceptions are `fcntl`, `signal` and `close`, functions of the C library
+that every Rust program on Linux is linked with anyway. So nothing is added.
 
 ## Modules
 
@@ -115,7 +119,7 @@ when a file has a `FILE STATUS`. All files here have one. Every other condition 
 | `f64` for amounts | It can't represent cents exactly |
 | `BigDecimal`-like types for intermediate results | The largest product has 20 digits and is calculated in `i128` |
 | `File::try_lock` for the locks | It takes another kind of lock than the old programs, so they and scripts with `fcntl` locks wouldn't notice it |
-| The crate `libc` or `rustix` for `fcntl` and `signal` | A dependency for two functions and one structure |
+| The crate `libc` or `rustix` for `fcntl`, `signal` and `close` | A dependency for three functions and one structure |
 | `clap`, `anyhow`, `csv` | There are no arguments, one kind of error, and no CSV |
 | Five or more modules, with a COBOL driver for LWEDIT, LWTARF and LWCALC | Each driver would be new COBOL code between the old code and the results. All three can be reached through `lwbill` |
 | `lcov` for the old code | It reads the same gcov data, but knows only the C lines |

@@ -73,8 +73,10 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
   - If the output is a pipe that nobody reads any more, the program ends by the signal
     `SIGPIPE`, like most programs in a pipeline. This also goes for messages. If whoever
     started the program ignores this signal, it's a file error with status 30.
-- **FR-008** An error while the last block is written at the end of a run is a file error
-  like any other, whatever its reason, with the same message, status and return code 16.
+- **FR-008** An error while the last block is written at the end of a run, or while the file is
+  closed, is a file error like any other, whatever its reason, with the same message, status
+  and return code 16. A network drive, for example, can report a failed write only when the file
+  is closed. This also goes for CUSTOUT.
   **This is an intended difference** ([question 3][decision] for a full disk,
   [question 8][decision-3] for every other reason). The old programs don't report it: the file
   is incomplete, and the return code is the same as with a complete file. (`CLOSE` in
@@ -82,9 +84,10 @@ differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
 - **FR-009** Messages go to the standard output, and nothing goes to the error output. Files
   that were open when a program stops keep what was written until then. A program says first why
   it stops, and then writes what is left of its text files. That shows if both go to the same
-  place, such as `/dev/stdout`. If a program is started with closed standard input and output,
-  its messages are lost. **That is an intended difference** ([question 9][decision-3]): in the
-  old programs, they end up in one of the files. **The empty error
+  place, such as `/dev/stdout`. If a program is started with closed standard streams, its
+  messages can be lost, but never get into a file. **That is an intended difference**
+  ([question 9][decision-3]): in the old programs, messages or warnings end up in one of the
+  files if two of the three streams are closed. **The empty error
   output is an intended difference** ([question 7][decision-2]): when `lwdatx` or `lwsumm`
   stops with a file error, GnuCOBOL adds a line for each file that is still open, such as
   `libcob: warning: implicit CLOSE of RESULT-FILE ('DATERES')`. (`DISPLAY`, `STOP RUN`;
@@ -400,8 +403,9 @@ These are all the situations that were found:
 | CUSTIN ends in the middle of a record (FR-052) | Complete it with the data of the member before it | Status 04 | Cases |
 | A pipe delivers a record of CUSTIN in parts (FR-052) | Take each part for a record | Wait for the rest | Test |
 | The last block of a text file can't be written (FR-008) | Say nothing | Report the status | Cases for a full disk, test for another reason |
+| An output file can't be closed, because an earlier write failed after all (FR-008) | Say nothing | Report the status | Tests for DATERES, CUSTOUT, BILLS and EXCEPT |
 | Two runs write the same file, and the first one is at its last block (FR-005) | Let the second run write into it | Status 61 for the second run | Test |
-| A program is started with closed standard input and output (FR-009) | Write their messages into one of the files | Lose the messages | Test |
+| A program is started with at least two closed standard streams (FR-009) | Write their messages or GnuCOBOL's warnings into one of the files | Lose the messages | Test |
 
 ## What the new programs no longer have
 

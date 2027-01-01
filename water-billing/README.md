@@ -55,5 +55,5 @@ COBOL programs, case by case ([how](../docs/modernization.md)).
 | `src/dates.rs` | Calendar, working days and holidays |
 | `src/fields.rs` | Numbers as they are stored in the files |
 | `src/files.rs` | Text files, file statuses and locks |
-| `src/system.rs` | Two functions of Linux that Rust's standard library doesn't offer |
+| `src/system.rs` | Three functions of Linux that Rust's standard library doesn't offer |
 | `src/bin/` | One small `main` for each program |

@@ -2,7 +2,7 @@
 //!
 //! The rules come from GnuCOBOL, which ran these programs before. Operators know its file statuses.
 
-use crate::system::lock;
+use crate::system::{close_file, lock};
 use std::env;
 use std::ffi::OsString;
 use std::fmt;
@@ -199,7 +199,8 @@ impl<const WIDTH: usize> TextReader<WIDTH> {
 /// A text file that is written in blocks, or line by line if it's a terminal.
 pub struct TextWriter {
     file: &'static str,
-    output: File,
+    /// Nothing after the file is closed.
+    output: Option<File>,
     is_terminal: bool,
     block: Vec<u8>,
 }
@@ -213,7 +214,7 @@ impl TextWriter {
         Ok(Self {
             file,
             is_terminal: output.is_terminal(),
-            output,
+            output: Some(output),
             block: Vec::new(),
         })
     }
@@ -244,17 +245,27 @@ impl TextWriter {
         Ok(())
     }
 
-    /// Writes the rest. An error here is as bad as an earlier one: the file isn't complete.
+    /// Writes the rest and closes the file. An error here is as bad as an earlier one: the file isn't complete.
     pub fn close(&mut self) -> Result<(), FileError> {
-        self.write_block()
+        self.write_block()?;
+        let closed = self.output.take().map_or(Ok(()), close_file);
+        closed.map_err(|error| self.error(&error))
     }
 
     fn write_block(&mut self) -> Result<(), FileError> {
         let block = std::mem::take(&mut self.block);
-        self.output.write_all(&block).map_err(|error| FileError {
+        let written = self
+            .output
+            .as_mut()
+            .map_or(Ok(()), |output| output.write_all(&block));
+        written.map_err(|error| self.error(&error))
+    }
+
+    fn error(&self, error: &io::Error) -> FileError {
+        FileError {
             file: self.file,
-            status: Status::of_write(&error),
-        })
+            status: Status::of_write(error),
+        }
     }
 }
 

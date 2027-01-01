@@ -53,3 +53,4 @@ anywhere else.
 - 2027-01-01 — asked 2 questions in round 3, from the review of 530f2da: other errors at the end of a file, and situations in which the old programs mix up data
 - 2027-01-01 — applied the answers Q8: A, Q9: A and the standing decision — https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/13#issuecomment-8289986421
 - 2027-01-01 — fixed after the review of 530f2da: a message comes before the rest of the files, and a program keeps the caller's reaction to a closed pipe
+- 2027-01-01 — fixed after the review of 89cb1b3: errors that only closing a file reports, the test of the lock, and more combinations of closed streams

@@ -49,6 +49,38 @@ impl Drop for Folder {
     }
 }
 
+/// A library that makes closing one file fail, as it can happen on a network drive. The system still closes the file.
+#[allow(dead_code)] // Not every test closes files.
+pub fn closing_fails(folder: &Folder, file: &str) -> String {
+    let code = format!(
+        r#"
+        #include <errno.h>
+        #include <stdio.h>
+        #include <string.h>
+        #include <sys/syscall.h>
+        #include <unistd.h>
+        int close(int file) {{
+            char link[40], path[4096] = "";
+            sprintf(link, "/proc/self/fd/%d", file);
+            ssize_t length = readlink(link, path, sizeof path - 1);
+            syscall(SYS_close, file);
+            if (length < 0 || strcmp(strrchr(path, '/') + 1, "{file}") != 0) return 0;
+            errno = EIO;
+            return -1;
+        }}"#
+    );
+    fs::write(folder.0.join("close.c"), code).expect("a file in the new folder");
+    let mut compiler = folder.command("cc", &[]);
+    compiler.args(["-shared", "-fPIC", "-o", "close.so", "close.c"]);
+    assert!(
+        compiler
+            .status()
+            .expect("a C compiler, which Rust needs, too")
+            .success()
+    );
+    folder.0.join("close.so").display().to_string()
+}
+
 /// What a program said, and how it ended.
 pub struct Run(pub Output);
 

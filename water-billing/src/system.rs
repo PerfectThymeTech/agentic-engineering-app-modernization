@@ -1,9 +1,9 @@
-//! Two functions of the operating system that Rust's standard library doesn't offer.
+//! Functions of the operating system that Rust's standard library doesn't offer.
 
 use std::ffi::{c_int, c_short};
 use std::fs::File;
 use std::io;
-use std::os::fd::AsRawFd;
+use std::os::fd::{AsRawFd, IntoRawFd};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[cfg(not(all(
@@ -32,6 +32,7 @@ struct Lock {
 unsafe extern "C" {
     fn fcntl(file: c_int, command: c_int, ...) -> c_int;
     fn signal(signal: c_int, reaction: usize) -> usize;
+    fn close(file: c_int) -> c_int;
 }
 
 /// Locks a file until this process closes it, or fails at once if another process has a lock that doesn't allow it.
@@ -48,7 +49,17 @@ pub fn lock(file: &File, for_writing: bool) -> io::Result<()> {
         ..Lock::default()
     };
     // SAFETY: the file is open, and this command only reads the structure, which lives until the call is over.
-    let result = unsafe { fcntl(file.as_raw_fd(), SET_LOCK, &raw const lock) };
+    succeeded(unsafe { fcntl(file.as_raw_fd(), SET_LOCK, &raw const lock) })
+}
+
+/// Closes a file. Some errors of earlier writes show up only here, for example on a network drive, and a `File` that is
+/// dropped ignores them.
+pub fn close_file(file: File) -> io::Result<()> {
+    // SAFETY: nobody else can use the file any more, because this function owns it. It's closed even after an error.
+    succeeded(unsafe { close(file.into_raw_fd()) })
+}
+
+fn succeeded(result: c_int) -> io::Result<()> {
     if result == -1 {
         return Err(io::Error::last_os_error());
     }
