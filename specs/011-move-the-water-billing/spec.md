@@ -100,8 +100,9 @@ Amounts are decimal numbers with a fixed size. Nothing is calculated in binary f
     power of its length, and with the byte 0 as the same number, but negative.
   - In sums of packed numbers, each pair of digits is added on its own. A pair whose first
     digit is above 9 counts as 0, whatever its second digit is. Any other pair whose second
-    digit is above 9 counts as 255. If a pair of the sum is above 99 after the carry, it
-    becomes two digits of 15, which count as 0 in the next sum.
+    digit is above 9 counts as 255. Up to 2 hundreds are carried to the next pair, or 1 if
+    the numbers have different signs. If more than 99 is left, the pair becomes two digits of
+    15, which count as 0 in the next sum.
   - In sums, a packed number whose last half byte is 0 instead of a sign counts ten times as
     much. A field of blanks is such a number: a balance of blanks and a payment of 0.01 give
     202,020.19. That's 20,202,020.20 minus 0.01, without the leading digits (FR-011).
