@@ -403,9 +403,9 @@ These are all the situations that were found:
 | CUSTIN ends in the middle of a record (FR-052) | Complete it with the data of the member before it | Status 04 | Cases |
 | A pipe delivers a record of CUSTIN in parts (FR-052) | Take each part for a record | Wait for the rest | Test |
 | The last block of a text file can't be written (FR-008) | Say nothing | Report the status | Cases for a full disk, test for another reason |
-| An output file can't be closed, because an earlier write failed after all (FR-008) | Say nothing | Report the status | Tests for DATERES, CUSTOUT, BILLS and EXCEPT |
+| An output file can't be closed, because an earlier write failed after all (FR-008) | Say nothing | Report the status | Tests for DATERES, REPORT, CUSTOUT, BILLS and EXCEPT |
 | Two runs write the same file, and the first one is at its last block (FR-005) | Let the second run write into it | Status 61 for the second run | Test |
-| A program is started with at least two closed standard streams (FR-009) | Write their messages or GnuCOBOL's warnings into one of the files | Lose the messages | Test |
+| A program is started with at least two closed standard streams (FR-009) | Write their messages or GnuCOBOL's warnings into one of the files | Discard what would go to a closed stream | Test |
 
 ## What the new programs no longer have
 
