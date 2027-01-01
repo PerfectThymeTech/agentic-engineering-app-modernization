@@ -332,8 +332,7 @@ class ComparisonTest(Repository):
         for side, key, text in (("source", "build", "the build of the old code failed"),
                                 ("source", "test", "the old tests failed"), ("target", "build", "`build` of the new code failed"),
                                 ("target", "lint", "`lint` of the new code failed"),
-                                ("target", "test", "`test` of the new code failed"),
-                                ("target", "setup", "`setup` of the new code failed")):
+                                ("target", "test", "`test` of the new code failed")):
             with self.subTest(side=side, key=key), patch.dict(self.config[side], {key: [f'{PYTHON} -c "exit(3)"']}):
                 passed, output = self.check()
                 self.assertFalse(passed)

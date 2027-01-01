@@ -1,0 +1,125 @@
+# Moves a modernization on without waiting for a person (docs/modernization.md).
+# No AI runs here: tooling/ci/modernization.py reads the live state and decides.
+#
+# - Somebody with write access adds `modernize:ready` to an issue: check the
+#   issue, create its branch, and start Copilot on the first step.
+# - A workflow run on one of its step pull requests ends: mark a finished step
+#   ready for review, merge a reviewed one into the modernization branch, and
+#   start the next. After the last module, open the pull request into the default
+#   branch. Only a person merges that one.
+#
+# It runs the default branch's scripts and never executes the pull request's
+# code. To go on by hand, run it with the number of a step's pull request, or
+# add `modernize:ready` to the issue again.
+name: Modernization
+
+on:
+  issues:
+    types: [labeled]
+  workflow_run:
+    # All that a step waits for.
+    workflows: [CI, SDD gates, SDD spec-conformance review, SDD review triage]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number of a step
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  start:
+    name: Start a modernization
+    if: >-
+      vars.AGENTIC_WORKFLOWS == 'on' && github.event_name == 'issues' &&
+      github.event.label.name == 'modernize:ready'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: modernization-issue-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AGENT_TOKEN: ${{ secrets.GH_AW_AGENT_TOKEN }}
+      BLOCKED_USERS: ${{ vars.GH_AW_GITHUB_BLOCKED_USERS }}
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Check that the person who added the label has write access
+        env:
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          role="$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${SENDER}/permission" --jq .permission)"
+          case "${role}" in admin | write) ;; *) echo "::error::@${SENDER} has no write access."; exit 1 ;; esac
+
+      - name: Check required secrets
+        run: |
+          case "${AGENT_TOKEN}" in
+            "" | PLACEHOLDER*)
+              echo "::error title=Secret not set up::GH_AW_AGENT_TOKEN is missing or still the placeholder. Store it as described in docs/setup.md#secrets-for-the-agentic-workflows, then add the label again."
+              exit 1 ;;
+          esac
+
+      - name: Check the issue's author and comments, and lock the conversation
+        # The same gate as for features: agents read the whole conversation.
+        id: author
+        env:
+          ASSIGN_TOKEN: ${{ secrets.GH_AW_AGENT_TOKEN }}
+          LABEL: modernize:ready
+        run: python3 tooling/ci/author_gate.py
+
+      - name: Create the branch and start Copilot
+        if: steps.author.outputs.allowed == 'true'
+        env:
+          ISSUE: ${{ github.event.issue.number }}
+        run: python3 tooling/ci/modernization.py start --issue "${ISSUE}"
+
+  advance:
+    name: Move a modernization on
+    # A dispatched run of SDD gates can come without its pull request.
+    if: >-
+      vars.AGENTIC_WORKFLOWS == 'on' && (github.event_name == 'workflow_dispatch' || (
+        github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && (
+          startsWith(github.event.workflow_run.pull_requests[0].base.ref, 'modernization/') ||
+          (!github.event.workflow_run.pull_requests[0] && startsWith(github.event.workflow_run.head_branch, 'copilot/')))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: modernization-${{ github.event.workflow_run.pull_requests[0].base.ref || inputs.pr || github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AGENT_TOKEN: ${{ secrets.GH_AW_AGENT_TOKEN }}
+      AGENTIC_WORKFLOWS: ${{ vars.AGENTIC_WORKFLOWS }}
+      BLOCKED_USERS: ${{ vars.GH_AW_GITHUB_BLOCKED_USERS }}
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          # The last step reads the finished modernization branch as data.
+          fetch-depth: 0
+
+      - name: Move it on
+        env:
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -n "${PR}" ]; then target=(--number "${PR}"); else target=(--sha "${HEAD_SHA}"); fi
+          python3 tooling/ci/modernization.py advance "${target[@]}"

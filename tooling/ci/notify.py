@@ -130,6 +130,8 @@ SAFE_VALUE_RE = re.compile(r"[^A-Za-z0-9:._|,=+-]")
 CLOSES_RE = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?:\s*:)?\s+#(\d+)\b", re.I)
 
 PROCESS = "docs/process.md"
+MODERNIZE_ANSWER = ("the modernization's questions", "@copilot Q1: B, Q2: recommended",
+                    "docs/modernization.md#when-it-asks-you")
 ANSWERS = {
     "sdd:specify": ("the clarify questions", "@copilot Q1: B, Q2: yes",
                     f"{PROCESS}#4-clarify-loop-human"),
@@ -340,8 +342,9 @@ def waiting_reasons(phase: str, awaiting_human: bool, escalated: int, needs_info
         reasons.append("The intake's questions in the comment above. Edit the issue to answer them, "
                        "then add the ready label again")
     if awaiting_human:
-        what, example, doc = ASSESS_ANSWER if phase.startswith("assess:") else ANSWERS.get(
-            phase, ("the agent's questions", "@copilot Q1: B", PROCESS))
+        what, example, doc = ASSESS_ANSWER if phase.startswith("assess:") else (
+            MODERNIZE_ANSWER if phase.startswith("modernize:") else ANSWERS.get(
+                phase, ("the agent's questions", "@copilot Q1: B", PROCESS)))
         if phase in ("sdd:specify", "sdd:clarify", "sdd:plan", "sdd:analyze"):
             reasons.append(f"{what[0].upper()}{what[1:]} in this pull request. Copy the presentation ID and "
                            f"reply example from the PR status block ([how to answer]({docs}{doc}))")
@@ -691,7 +694,9 @@ def cmd_ready(repo: str, args: argparse.Namespace) -> int:
         events = gh_list(f"repos/{repo}/issues/{args.number}/events?per_page=100")
         handled = handled_reviewers(events, gh_list(f"repos/{repo}/pulls/{args.number}/reviews?per_page=100"),
                                     ready_since(pr, events))
-        reviewers = [m for m in team if m.lower() != author.lower() and m.lower() not in handled]
+        # A step of a modernization merges without a person, so it asks nobody for a review.
+        step = ((pr.get("base") or {}).get("ref") or "").startswith("modernization/")
+        reviewers = [] if step else [m for m in team if m.lower() != author.lower() and m.lower() not in handled]
         if reviewers:
             try:
                 gh("pr", "edit", args.number, "--repo", repo, "--add-reviewer", ",".join(reviewers))

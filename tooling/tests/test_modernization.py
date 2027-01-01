@@ -1,0 +1,496 @@
+"""Who can use the exceptions for modernizations, and what merges without a person (modernization.py, sdd_gates.py)."""
+
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import chdir, redirect_stdout
+from io import StringIO
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tooling/ci"))
+import auto_continue  # noqa: E402
+import modernization  # noqa: E402
+import sdd_gates  # noqa: E402
+
+EXTENSION = "extensions/agentic"
+NAME = "012-billing"
+DIRECTORY, BRANCH = f"specs/{NAME}", f"modernization/{NAME}"
+REPO = "o/r"
+DECISION = f"https://github.com/{REPO}/pull/7#issuecomment-5"
+FORM = "### Old code\n\nlegacy\n\n### Target language\n\nJava 25\n\n### Constraints (optional)\n\n_No response_\n"
+
+
+def module(name, status="done", **more):
+    return {"name": name, "source": [f"legacy/{name}.cob"], "target": [f"app/{name}.java"], "status": status, **more}
+
+
+class Hub:
+    """The parts of GitHub that the script reads and writes."""
+
+    def __init__(self):
+        self.issue = {"number": 12, "state": "open", "title": "[Modernization]: Billing for stores in the north",
+                      "body": FORM, "user": {"login": "owner", "type": "User"}, "labels": [{"name": "modernize:app"}]}
+        self.comments = {"5": {"html_url": DECISION, "user": {"login": "owner", "type": "User"}}}
+        self.pulls, self.checks, self.writes, self.branches = {}, {}, [], [BRANCH]
+        self.behind, self.files, self.copilot = 0, {}, []
+        self.folders = {"legacy"}
+
+    def missing(self, path):
+        return subprocess.CalledProcessError(1, ["gh", "api", path], stderr="HTTP 404")
+
+    def api(self, path, method="GET", token="", **fields):
+        path = path.removeprefix(f"repos/{REPO}").lstrip("/")
+        if method != "GET":
+            self.writes.append((method, path, fields))
+            return {"assignees": self.copilot, "number": 99, "node_id": "PR99"}
+        if path == "":
+            return {"default_branch": "main"}
+        if path == "issues/12":
+            return self.issue
+        if match := re.fullmatch(r"(?:issues|pulls)/comments/(\d+)", path):
+            if match[1] not in self.comments:
+                raise self.missing(path)
+            return self.comments[match[1]]
+        if match := re.fullmatch(r"pulls/(\d+)", path):
+            return self.pulls[int(match[1])]
+        if path.startswith("pulls?"):
+            base = re.search(r"base=([^&]+)", path)[1].replace("%2F", "/")
+            return [pr for pr in self.pulls.values() if pr["base"]["ref"] == base and pr["state"] == "open"]
+        if path.startswith("git/matching-refs/heads/modernization/012-"):
+            return [{"ref": f"refs/heads/{branch}"} for branch in self.branches]
+        if path == "git/ref/heads/main":
+            return {"object": {"sha": "a" * 40}}
+        if match := re.fullmatch(r"contents/(.+)\?ref=main", path):
+            if match[1] not in self.folders:
+                raise self.missing(path)
+            return [{"name": "x"}]
+        if path.startswith("compare/"):
+            return {"behind_by": self.behind}
+        raise AssertionError(path)
+
+    def gh_text(self, args, token=None, **_):
+        if "check-runs" in args[-1]:
+            runs = [{"id": number, "name": name, "app": {"slug": "github-actions"}, "status": "completed", **check}
+                    for number, (name, check) in enumerate(self.checks.items())]
+            return json.dumps([{"check_runs": runs}])
+        raise AssertionError(args)
+
+    def read_file(self, repo, path, ref, **_):
+        return self.files.get((path, ref), "")
+
+    def pull(self, number=7, base=BRANCH, head="copilot/port-tax", **more):
+        self.pulls[number] = {
+            "number": number, "state": "open", "draft": False, "title": "feat(billing): Port tax", "body": "Refs #12",
+            "labels": [], "node_id": f"PR{number}", "base": {"ref": base, "sha": "b" * 40, "repo": {"default_branch": "main"}},
+            "head": {"ref": head, "sha": "c" * 40, "repo": {"full_name": REPO}}, **more}
+        return self.pulls[number]
+
+    def wrote(self, text):
+        return [write for write in self.writes if text in write[1]]
+
+
+class WithHub(unittest.TestCase):
+    def setUp(self):
+        self.hub = Hub()
+        for target, name, value in (
+                (modernization, "api", self.hub.api), (auto_continue, "gh_text", self.hub.gh_text),
+                (auto_continue, "read_file", self.hub.read_file),
+                (auto_continue, "write_checker", lambda *args, **more: lambda login: login == "owner")):
+            self.enterContext(patch.object(target, name, value))
+        self.enterContext(patch.dict(os.environ, {"GITHUB_REPOSITORY": REPO, "AGENTIC_WORKFLOWS": "on", "AGENT_TOKEN": "t",
+                                                  "DRY_RUN": "", "GITHUB_STEP_SUMMARY": "", "GITHUB_OUTPUT": ""}))
+
+
+class RecognitionTest(unittest.TestCase):
+    def test_only_the_branches_of_this_repository_make_a_modernization(self):
+        for base, head, same, expected in (
+                (BRANCH, "copilot/x", True, (NAME, False)), ("main", BRANCH, True, (NAME, True)),
+                (BRANCH, "copilot/x", False, None), ("main", BRANCH, False, None), ("main", "copilot/x", True, None),
+                ("release", BRANCH, True, None), ("main", "modernization/billing", True, None),
+                ("main", "x/modernization/012-billing", True, None), ("modernization/12-x", "copilot/x", True, None)):
+            with self.subTest(base=base, head=head, same=same):
+                self.assertEqual(modernization.recognize(base, head, "main", same), expected)
+        # An older copy of the workflow doesn't pass the branches.
+        self.assertIsNone(modernization.recognize("", "", "", False))
+
+    def test_the_folder_of_the_old_code_is_read_as_people_write_it(self):
+        for text, expected in (("legacy", "legacy"), ("`legacy/`", "legacy"), ("./apps/old\n", "apps/old"), ("apps\\old", "apps/old"),
+                               ("../other", ""), ("/etc", ""), ("_No response_", ""), ("", ""), (".", "")):
+            with self.subTest(text=text):
+                self.assertEqual(modernization.old_code(f"### Old code\n\n{text}\n\n### Target language\n\nGo\n"), expected)
+
+
+class GateTest(WithHub):
+    """SDD gates on a real repository: `main`, the modernization branch, and one step on top of it."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.enterContext(chdir(self.root))
+        self.git("init", "-q", "-b", "main")
+        shutil.copytree(ROOT / "tooling/speckit" / EXTENSION, self.root / ".specify" / EXTENSION,
+                        ignore=shutil.ignore_patterns("__pycache__", ".runtime"))
+        for name in ("tax", "print"):
+            self.write(f"legacy/{name}.cob", "old")
+        self.write(".github/workflows/ci.yml", "x")
+        self.commit("main")
+        self.git("checkout", "-q", "-b", BRANCH)
+        self.gates("init", "--kind", "modernize")
+        self.write(f"{DIRECTORY}/spec.md", "# What billing does\n")
+        self.plan([module("tax", "pending"), module("print", "pending")])
+        self.config = {"spec": DIRECTORY, "source": {"path": "legacy"}}
+        self.write_config()
+        self.gates("set", "understand=done", "step_state=done")
+        self.commit(BRANCH)
+        self.git("checkout", "-q", "-b", "copilot/port-tax")
+        self.write("app/tax.java", "new")
+        self.plan([module("tax"), module("print", "pending")])
+        self.gates("set", "step=tax", "step_state=done", "awaiting=agent")
+        self.review = lambda: (False, "")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], check=True,
+                              capture_output=True, text=True, encoding="utf-8").stdout.strip()
+
+    def gates(self, command, *args):
+        subprocess.run([sys.executable, f".specify/{EXTENSION}/scripts/python/gates.py", command, "--feature-dir", DIRECTORY,
+                        *args], check=True, capture_output=True)
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text if isinstance(text, str) else json.dumps(text), encoding="utf-8", newline="\n")
+
+    def write_config(self):
+        lines = [f'spec = "{self.config["spec"]}"']
+        if "source" in self.config:
+            lines += ["[source]", f'path = "{self.config["source"]["path"]}"']
+        for rule in self.config.get("exception", []):
+            lines += ["[[exception]]", *(f"{key} = {json.dumps(value)}" for key, value in rule.items())]
+        self.write("modernization.toml", "\n".join(lines) + "\n")
+
+    def plan(self, modules):
+        self.write(f"{DIRECTORY}/modules.json", {"modules": modules})
+
+    def commit(self, branch=""):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "change")
+        if branch:
+            self.git("update-ref", f"refs/remotes/origin/{branch}", "HEAD")
+        return self.git("rev-parse", "HEAD")
+
+    def judge(self, base=BRANCH, head="copilot/port-tax", **environ):
+        """(whether SDD gates passes, what it says) for what is in the working tree."""
+        sha = self.commit()
+        env = {"BASE_SHA": "0" * 40, "HEAD_SHA": sha, "BASE_REF": base, "HEAD_REF": head, "SAME_REPO": "true",
+               "DEFAULT_BRANCH": "main", "IS_DRAFT": "false", "EXEMPT": "false", "PR_BODY": "Refs #12", "CHANGED_FILES": "",
+               **environ}
+        with patch.dict(os.environ, env), redirect_stdout(StringIO()) as out, \
+                patch.object(sdd_gates, "review_required", lambda *args: self.review()):
+            code = sdd_gates.main()
+        return code == 0, out.getvalue()
+
+    def refuses(self, reason, **how):
+        passed, text = self.judge(**how)
+        self.assertFalse(passed, text)
+        self.assertIn(reason, text)
+
+    def test_a_finished_step_and_the_finished_modernization_pass_without_an_approval(self):
+        passed, text = self.judge()
+        self.assertTrue(passed, text)
+        self.assertIn("1/2 modules", text)
+        self.assertNotIn("Approval", text)
+        self.refuses("1 module(s) aren't ported: print", base="main", head=BRANCH)
+        self.write("app/print.java", "new")
+        self.plan([module("tax"), module("print")])
+        passed, text = self.judge(base="main", head=BRANCH, PR_BODY="Closes #12")
+        self.assertTrue(passed, text)
+
+    def test_a_feature_cannot_claim_the_exceptions(self):
+        # The same content from any other branch, whatever its ledger, labels and text say.
+        for how in ({"base": "main", "head": "copilot/x"}, {"base": "main", "head": BRANCH, "SAME_REPO": "false"},
+                    {"base": "main", "head": BRANCH, "HEAD_REF": ""}, {"base": "main", "head": BRANCH, "DEFAULT_BRANCH": ""}):
+            with self.subTest(how=how):
+                self.refuses("has a modernization's ledger, which has no approval", PR_BODY="Closes #12", **how)
+        # The right branch, but nobody with write access asked for a modernization with the form.
+        for change, reason in (
+                ({"labels": [{"name": "sdd:feature"}]}, "doesn't have the label `modernize:app`"),
+                ({"user": {"login": "stranger", "type": "User"}}, "no person with write access wrote it"),
+                ({"user": {"login": "owner", "type": "Bot"}}, "no person with write access wrote it"),
+                ({"body": "### Problem and desired outcome\n\nx"}, "the field *Old code* doesn't name a folder"),
+                ({"body": "### Old code\n\nlegacy\n"}, "the field *Target language* is empty"),
+                ({"state": "closed"}, "it isn't an open issue"), ({"pull_request": {}}, "it isn't an open issue")):
+            with self.subTest(change=change), patch.dict(self.hub.issue, change):
+                self.refuses(reason)
+                self.refuses(reason, IS_DRAFT="true")
+        self.refuses("`sdd:exempt` doesn't apply to a modernization", EXEMPT="true")
+
+    def test_a_modernization_branch_accepts_no_other_ledger(self):
+        self.write(f"{DIRECTORY}/gates.md", "---\nkind: sdd\nissue: 12\napproval: approved\napproved_by: owner\n---\n## History\n")
+        self.refuses("isn't a modernization. Only a modernization can use the branch")
+        shutil.rmtree(self.root / DIRECTORY)
+        self.refuses(f"needs the ledger `{DIRECTORY}/gates.md`")
+
+    def test_the_old_code_and_the_harness_stay_as_they_are(self):
+        for path, reason in (("legacy/tax.cob", "the old code stays as it is"), (".github/workflows/ci.yml", "the harness changes only"),
+                             ("tooling/ci/sdd_gates.py", "the harness changes only"), ("REVIEW.md", "the harness changes only"),
+                             (f".specify/{EXTENSION}/scripts/python/extra.py", "the harness changes only"),
+                             ("specs/013-other/spec.md", f"a modernization owns only `{DIRECTORY}/`")):
+            with self.subTest(path=path):
+                before = (self.root / path).read_bytes() if (self.root / path).exists() else None
+                self.write(path, "changed")
+                self.refuses(reason)
+                self.refuses(reason, IS_DRAFT="true")
+                (self.root / path).unlink() if before is None else (self.root / path).write_bytes(before)
+        self.assertTrue(self.judge()[0])
+        # Taking over such a change from the default branch is fine.
+        self.git("checkout", "-q", "main")
+        self.write("legacy/tax.cob", "fixed")
+        self.write(".github/workflows/ci.yml", "y")
+        self.commit("main")
+        self.git("checkout", "-q", "copilot/port-tax")
+        self.git("merge", "-q", "--no-edit", "main")
+        passed, text = self.judge()
+        self.assertTrue(passed, text)
+
+    def test_the_comparison_stays_switched_on(self):
+        for change, reason in (({"source": {"path": "app"}}, "is `app` instead of `legacy`"), ({"spec": "specs/001-x"}, "`spec` in"),
+                               ({}, "is missing instead of `legacy`")):
+            with self.subTest(change=change):
+                config = {"spec": DIRECTORY, **change} if not change else self.config | change
+                with patch.object(self, "config", config):
+                    self.write_config()
+                    self.refuses(reason)
+                    self.refuses(reason, base="main", head=BRANCH)
+        (self.root / "modernization.toml").unlink()
+        self.refuses("Can't read `modernization.toml`")
+
+    def test_only_a_person_with_write_access_accepts_a_gap(self):
+        self.config["exception"] = [{"rule": "old-tests-fail", "reason": "x", "decision": DECISION}]
+        self.write_config()
+        self.assertTrue(self.judge()[0])
+        for comment in ({"user": {"login": "stranger", "type": "User"}}, {"user": {"login": "owner", "type": "Bot"}},
+                        {"html_url": DECISION.replace("/7#", "/8#")}):
+            with self.subTest(comment=comment), patch.dict(self.hub.comments["5"], comment):
+                self.refuses("isn't a decision by a person with write access")
+        # The same for a case whose new result differs on purpose, and for a link that leads elsewhere.
+        for link in (DECISION.replace("-5", "-6"), DECISION.replace("o/r", "o/other"), "https://example.com"):
+            with self.subTest(link=link):
+                self.write("modernization/cases/tax.json", [{"name": "a", "decision": {"reason": "x", "decision": link}}])
+                self.refuses(f"{link} isn't a decision")
+
+    def test_a_step_is_reviewed_by_the_automation_or_brings_a_review(self):
+        self.review = lambda: (True, "Copilot code review required")
+        self.refuses("Copilot code review required")
+        self.assertTrue(self.judge(IS_DRAFT="true")[0])
+        off = {"AGENTIC_WORKFLOWS": "off"}
+        review = f"{DIRECTORY}/reviews/tax.md"
+        self.refuses(f"Nobody has reviewed this step yet: `{review}` is missing", **off)
+
+        def bring(**change):
+            fields = {"step": "tax", "commit": self.reviewed, "reviewer": "spec-reviewer", "verdict": "pass"} | change
+            self.write(review, "---\n" + "".join(f"{key}: {value}\n" for key, value in fields.items()) + "---\n\nFine.\n")
+
+        self.reviewed = self.commit()
+        bring()
+        self.gates("log", "reviewed")
+        passed, text = self.judge(**off)
+        self.assertTrue(passed, text)
+        for change, reason in (({"verdict": "changes"}, "asks for changes"), ({"step": "print"}, "must name the `step`"),
+                               ({"commit": "HEAD"}, "must name the `step`"), ({"reviewer": ""}, "must name the `step`"),
+                               ({"commit": "d" * 40}, "the code changed since")):
+            with self.subTest(change=change):
+                bring(**change)
+                self.refuses(reason, **off)
+        bring()
+        self.write("app/tax.java", "newer")
+        self.refuses("but the code changed since. Review it again", **off)
+        # The last pull request always needs the reviews of GitHub.
+        self.plan([module("tax")])
+        self.refuses("Copilot code review required", base="main", head=BRANCH, **off)
+
+    def test_an_unfinished_step_stays_a_draft(self):
+        for keys, reason in ((["step_state=in-progress"], "step `tax` is `in-progress`"), (["step=print"], "names no module that is"),
+                             (["understand=pending"], "stage `understand` is `pending`"), (["awaiting=human"], "awaiting human")):
+            with self.subTest(keys=keys):
+                self.gates("set", "understand=done", "step=tax", "step_state=done", "awaiting=agent")
+                self.gates("set", *keys)
+                self.refuses(reason)
+                self.assertTrue(self.judge(IS_DRAFT="true")[0])
+        self.gates("set", "awaiting=agent")
+        self.write(f"{DIRECTORY}/modules.json", "{}")
+        self.refuses("can't read modules.json", IS_DRAFT="true")
+        # A module that waits for an answer doesn't hold back the others.
+        self.plan([module("tax", "blocked", question="Which rate?"), module("print", "pending")])
+        self.assertTrue(self.judge()[0])
+        self.write(f"{DIRECTORY}/questions.md", "---\nstatus: open\n---\n## Q1: Rate\n")
+        self.refuses("questions.md still has open questions")
+
+
+class MergeTest(WithHub):
+    def setUp(self):
+        super().setUp()
+        self.hub.checks = {name: {"conclusion": "success"} for name in ("SDD gates", "Project checks", "Dependency review")}
+        self.enterContext(patch.object(modernization, "reviewed", lambda repo, pr: True))
+        self.ledger(BRANCH, understand="done")
+        self.plan(module("tax"), module("print", "pending"))
+
+    def ledger(self, ref, **data):
+        text = "".join(f"{key}: {value}\n" for key, value in {"kind": "modernize", "awaiting": "agent", **data}.items())
+        self.hub.files[f"{DIRECTORY}/gates.md", ref] = f"---\n{text}---\n\n## History\n\n"
+
+    def plan(self, *modules):
+        self.hub.files[f"{DIRECTORY}/modules.json", BRANCH] = json.dumps({"modules": list(modules)})
+
+    def run_command(self, *args):
+        with redirect_stdout(StringIO()) as out:
+            code = modernization.main(list(args))
+        return code, out.getvalue()
+
+    def merged(self):
+        return [fields for method, path, fields in self.hub.writes if path.endswith("/merge")]
+
+    def test_a_reviewed_step_merges_and_the_next_one_starts(self):
+        self.hub.pull()
+        with patch.object(modernization, "proceed", wraps=lambda repo, run: self.after(repo, run)):
+            code, text = self.run_command("advance", "--number", "7")
+        self.assertEqual(code, 0, text)
+        self.assertIn(f"merged #7 into {BRANCH}; started Copilot for the step `print`", text)
+        fields, = self.merged()
+        self.assertEqual((fields["sha"], fields["merge_method"]), ("c" * 40, "squash"))
+        *_, (_, _, assigned) = self.hub.wrote("assignees")
+        self.assertEqual(assigned["agent_assignment"]["base_branch"], BRANCH)
+        self.assertIn("/speckit-agentic-modernize #12. The next module is `print`", assigned["agent_assignment"]["custom_instructions"])
+
+    def after(self, repo, run):
+        self.hub.pulls[7]["state"] = "closed"
+        return PROCEED(repo, run)
+
+    def test_nothing_merges_into_another_branch(self):
+        for base, head in (("main", BRANCH), ("main", "copilot/x"), ("release", "copilot/x")):
+            with self.subTest(base=base, head=head):
+                self.hub.pull(base=base, head=head)
+                for command in (("merge", "--number", "7"), ("merge", "--number", "7", "--local")):
+                    code, text = self.run_command(*command)
+                    self.assertEqual(code, 1)
+                    self.assertIn(f"a person merges into `{base}`", text)
+                self.assertIn("nothing to do", self.run_command("advance", "--number", "7")[1].lower())
+        self.hub.pull(head="copilot/x")["head"]["repo"]["full_name"] = "stranger/r"
+        self.assertEqual(self.run_command("merge", "--number", "7")[0], 1)
+        self.assertEqual(self.hub.writes, [])
+
+    def test_a_step_waits_for_everything_that_is_open(self):
+        for change, reason in (({"draft": True}, "isn't ready for review"), ({"state": "closed"}, "isn't ready for review"),
+                               *(({"labels": [{"name": name}]}, f"has the label `{name}`") for name in modernization.HOLDING)):
+            with self.subTest(change=change):
+                self.hub.pull(**change)
+                self.assertIn(reason, self.run_command("merge", "--number", "7")[1])
+        self.hub.pull()
+        for name, check, reason in (
+                ("SDD gates", {"conclusion": "failure"}, "`SDD gates` ended with failure"),
+                ("Project checks", {"conclusion": "skipped"}, "`Project checks` didn't pass yet"),
+                ("Project checks", {"conclusion": "success", "app": {"slug": "other"}}, "`Project checks` didn't pass yet"),
+                ("My lint", {"conclusion": "timed_out"}, "`My lint` ended with timed_out"),
+                ("My lint", {"status": "in_progress", "conclusion": None}, "`My lint` is still running")):
+            with self.subTest(name=name, check=check), patch.dict(self.hub.checks, {name: check}):
+                self.assertIn(reason, self.run_command("merge", "--number", "7")[1])
+        with patch.object(self.hub, "checks", {}):
+            self.assertIn("no check ran for it", self.run_command("merge", "--number", "7")[1])
+        with patch.object(modernization, "reviewed", lambda repo, pr: False):
+            self.assertIn("the spec-conformance review isn't there yet", self.run_command("merge", "--number", "7")[1])
+        with patch.object(self.hub, "behind", 2):
+            self.assertIn("it lacks commits of", self.run_command("merge", "--number", "7")[1])
+        with patch.dict(self.hub.issue, {"labels": []}):
+            self.assertIn("doesn't ask for a modernization", self.run_command("merge", "--number", "7")[1])
+        self.assertEqual(self.merged(), [])
+
+    def test_a_local_merge_runs_the_checks_and_never_overrules_github(self):
+        self.hub.pull()
+        self.hub.checks = {}
+        with patch.object(modernization, "check_here", side_effect=modernization.Stop("the comparison failed")):
+            self.assertIn("the comparison failed", self.run_command("merge", "--number", "7", "--local")[1])
+        self.assertEqual(self.merged(), [])
+        with patch.object(modernization, "check_here") as checked:
+            self.assertEqual(self.run_command("merge", "--number", "7", "--local")[0], 0)
+            checked.assert_called_once()
+            self.assertEqual(len(self.merged()), 1)
+            self.hub.checks = {"Project checks": {"conclusion": "failure"}}
+            self.assertIn("ended with failure", self.run_command("merge", "--number", "7", "--local")[1])
+        self.assertEqual(len(self.merged()), 1)
+
+    def test_a_finished_draft_becomes_ready(self):
+        self.hub.pull(draft=True)
+        ready = lambda: self.hub.wrote("graphql")
+        for data, questions, reason in (({"step_state": "in-progress"}, "", "the step isn't finished"),
+                                        ({"step_state": "done", "awaiting": "human"}, "", "the step isn't finished"),
+                                        ({"step_state": "done"}, "---\nstatus: open\n---\n", "the step isn't finished")):
+            self.ledger("c" * 40, **data)
+            self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = questions
+            self.assertIn(reason, self.run_command("advance", "--number", "7")[1])
+        self.hub.files[f"{DIRECTORY}/questions.md", "c" * 40] = ""
+        with patch.dict(self.hub.checks, {"Project checks": {"conclusion": "failure"}}):
+            self.assertIn("`Project checks` ended with failure", self.run_command("advance", "--number", "7")[1])
+        self.assertEqual(ready(), [])
+        self.assertIn("marked it ready for review", self.run_command("advance", "--number", "7")[1].lower())
+        self.assertEqual(ready()[0][2]["variables"], {"id": "PR7"})
+
+    def test_what_comes_next(self):
+        run = modernization.Run(NAME, False)
+        blocked = module("tax", "blocked", question="Which rate?")
+        for modules, step, instruction in (
+                ([module("tax"), module("print", "pending")], "print", "The next module is `print`"),
+                ([blocked, module("print", "pending")], "print", "The next module is `print`"),
+                ([blocked, module("print")], "tax", "Only blocked modules are left (tax). Ask all their questions in one round")):
+            with self.subTest(step=step):
+                self.plan(*modules)
+                self.assertEqual(modernization.proceed(REPO, run), f"started Copilot for the step `{step}`")
+                self.assertIn(instruction, self.hub.writes[-1][2]["agent_assignment"]["custom_instructions"])
+        self.ledger(BRANCH, understand="in-progress")
+        self.assertEqual(modernization.proceed(REPO, run), "started Copilot for the step `understand`")
+        self.ledger(BRANCH, understand="done")
+        self.plan(module("tax"))
+        with patch.object(modernization, "finish", return_value="opened"):
+            self.assertEqual(modernization.proceed(REPO, run), "opened")
+        count = len(self.hub.writes)
+        self.hub.pull(number=8)
+        self.assertIn("#8 is open", modernization.proceed(REPO, run), "one step at a time")
+        self.assertEqual(len(self.hub.writes), count)
+        self.hub.pulls.clear()
+        self.plan(module("tax", "pending"))
+        with patch.dict(os.environ, {"AGENT_TOKEN": ""}), self.assertRaisesRegex(modernization.Stop, "local session"):
+            modernization.proceed(REPO, run)
+        self.hub.copilot = [{"login": "Copilot"}]
+        with self.assertRaisesRegex(modernization.Stop, "still assigned"):
+            modernization.proceed(REPO, run)
+
+    def test_the_start_creates_one_branch_for_an_issue(self):
+        self.hub.branches, self.hub.files = [], {}
+        code, text = self.run_command("start", "--issue", "12", "--local")
+        self.assertEqual((code, text), (0, "The modernization branch is modernization/012-billing-for-stores-in.\n"))
+        self.assertEqual(self.hub.wrote("git/refs")[0][2], {"ref": "refs/heads/modernization/012-billing-for-stores-in", "sha": "a" * 40})
+        self.hub.branches, self.hub.writes = [BRANCH], []
+        self.assertIn(f"is {BRANCH}.", self.run_command("start", "--issue", "12", "--local")[1])
+        self.assertEqual(self.hub.writes, [])
+        self.hub.branches.append("modernization/012-other")
+        self.assertIn("has several branches", self.run_command("start", "--issue", "12", "--local")[1])
+        self.hub.folders = set()
+        with patch.object(modernization, "answer") as answer:
+            code, text = self.run_command("start", "--issue", "12")
+        self.assertEqual(code, 1)
+        self.assertIn("there's no folder `legacy` on `main`", answer.call_args[0][2])
+
+
+PROCEED = modernization.proceed
+
+if __name__ == "__main__":
+    unittest.main()

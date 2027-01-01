@@ -258,6 +258,11 @@ jobs:
           QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}
           HARNESS: ${{ steps.harness.outputs.dir }}
           APPROVAL_HISTORY: ${{ steps.pr.outputs.approval_history }}
+          # Only these branches make a pull request a modernization (tooling/ci/modernization.py).
+          SAME_REPO: ${{ steps.pr.outputs.same_repo }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          AGENTIC_WORKFLOWS: ${{ vars.AGENTIC_WORKFLOWS }}
+          BLOCKED_USERS: ${{ vars.GH_AW_GITHUB_BLOCKED_USERS }}
         run: |
           set -euo pipefail
           pr="${RUNNER_TEMP}/pr.json"
@@ -267,10 +272,11 @@ jobs:
           TRIAGE_RUNNING="$(jq -r '[.labels[].name] | index("sdd:review-triage") != null' "${pr}")"
           PR_BODY="$(jq -r '.body // ""' "${pr}")"
           BASE_REF="$(jq -r .base.ref "${pr}")"
+          HEAD_REF="$(jq -r .head.ref "${pr}")"
           QUEUE_BASE_REF="${QUEUE_BASE_REF#refs/heads/}"
           COPILOT_REVIEWS="${RUNNER_TEMP}/reviews.jsonl"
           PR_EVENTS="${RUNNER_TEMP}/events.jsonl"
-          export BASE_SHA BASE_REF IS_DRAFT EXEMPT TRIAGE_RUNNING PR_BODY QUEUE_BASE_REF COPILOT_REVIEWS PR_EVENTS
+          export BASE_SHA BASE_REF HEAD_REF IS_DRAFT EXEMPT TRIAGE_RUNNING PR_BODY QUEUE_BASE_REF COPILOT_REVIEWS PR_EVENTS
           echo "triage_running=${TRIAGE_RUNNING}" >> "${GITHUB_OUTPUT}"
           python3 "${HARNESS}/sdd_gates.py"
 

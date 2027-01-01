@@ -1,0 +1,613 @@
+#!/usr/bin/env python3
+"""Recognize a modernization, and move it on without waiting for a person (docs/modernization.md).
+
+A modernization has one branch, `modernization/<NNN>-<slug>`. Each step, which is the understanding of the old code or
+one module, is a pull request into that branch. One last pull request takes the branch to the default branch.
+
+SDD gates (sdd_gates.py) asks `recognize` and `problems` before it accepts a modernization's ledger, which has no
+approval. They run from the default branch and believe neither a label nor the ledger: the branch names a real issue
+that a person with write access wrote with the Modernization form, and the pull request changes neither the old code
+nor the harness.
+
+Commands:
+  start --issue N [--local]     Check the issue and create the branch. Then start a Copilot session for the next step,
+                                or with --local only name the branch.
+  advance (--number N | --sha SHA)
+                                Mark a finished step ready, merge a reviewed one, and start what comes next.
+  merge --number N [--local]    Merge one reviewed step. With --local, where no workflows run: run the same checks
+                                here, on a clean checkout of the pull request's head.
+  finish --issue N              Open the last pull request, into the default branch. A person merges it.
+
+Nothing here merges into another branch than `modernization/*`.
+
+Environment: GH_TOKEN, GITHUB_REPOSITORY, optional AGENT_TOKEN (GH_AW_AGENT_TOKEN: it starts Copilot, and its events
+start workflows), AGENTIC_WORKFLOWS, BLOCKED_USERS, DRY_RUN=1.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path, PurePosixPath
+from typing import NamedTuple
+from urllib.parse import quote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import auto_continue  # noqa: E402  (tooling/ci, next to this script)
+
+NAME = r"\d{3,7}-[a-z0-9]+(?:-[a-z0-9]+)*"
+BRANCH = re.compile(rf"modernization/({NAME})")
+LABEL, READY, NEEDS_INFO = "modernize:app", "modernize:ready", "sdd:needs-info"
+OLD_CODE, TARGET = "Old code", "Target language"
+CONFIG = "modernization.toml"
+CASES = "modernization/cases"
+# What no modernization changes: the harness, which checks it, and the rules that its agents and reviewers follow.
+PROTECTED = (".github", ".specify", "tooling", "REVIEW.md", "AGENTS.md", "CLAUDE.md", ".gitattributes")
+COMMENT = re.compile(r"https://[\w.-]+/([\w.-]+/[\w.-]+)/(?:issues|pull)/[1-9]\d*#(issuecomment-|discussion_r)(\d+)")
+# The two checks that a step needs, and the labels that hold it back.
+CHECKS = ("SDD gates", "Project checks")
+HOLDING = ("sdd:needs-input", "sdd:review-triage", "sdd:re-triage", "sdd:re-review", "sdd:spec-changes-requested",
+           "sdd:exempt")
+AGENT, MODEL = "sdd-developer", "claude-opus-5.6"
+COPILOT = "copilot-swe-agent[bot]"
+REVIEW_FIELDS = re.compile(r"^(step|commit|verdict|reviewer):[ \t]*(\S.*?)[ \t]*$", re.M)
+READY_MUTATION = ("mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) "
+                  "{ pullRequest { isDraft } } }")
+
+
+class Run(NamedTuple):
+    """The modernization that a pull request belongs to."""
+    name: str
+    final: bool  # into the default branch, not one step into the modernization branch
+
+    @property
+    def issue(self) -> int:
+        return int(self.name.partition("-")[0])
+
+    @property
+    def branch(self) -> str:
+        return f"modernization/{self.name}"
+
+    @property
+    def directory(self) -> str:
+        return f"specs/{self.name}"
+
+
+class Stop(Exception):
+    """Why nothing was done, in words for the person who reads it."""
+
+
+# --- Recognition ------------------------------------------------------------------
+
+def recognize(base: str, head: str, default: str, same_repo: bool) -> Run | None:
+    """By the branches alone. `problems` then checks everything else. Another repository's branch never counts."""
+    if not same_repo or not default:
+        return None
+    if into := BRANCH.fullmatch(base):
+        return Run(into[1], False)
+    out_of = BRANCH.fullmatch(head)
+    return Run(out_of[1], True) if out_of and base == default else None
+
+
+def form_fields(body: str) -> dict[str, str]:
+    """The answers of an issue form, by label."""
+    parts = re.split(r"(?m)^### +(.+?)[ \t]*\r?$", body or "")
+    answers = {label: text.strip() for label, text in zip(parts[1::2], parts[2::2])}
+    return {label: text for label, text in answers.items() if text and text != "_No response_"}
+
+
+def old_code(body: str) -> str:
+    """The folder of the old code, as the requester wrote it, or '' if that isn't one."""
+    text = form_fields(body).get(OLD_CODE, "").strip("`").replace("\\", "/").strip()
+    path = PurePosixPath(text.removeprefix("./"))
+    return path.as_posix() if text and not path.is_absolute() and ".." not in path.parts and path.parts else ""
+
+
+def issue_problems(issue: dict, has_write: Callable[[str], bool]) -> list[str]:
+    """Why an issue doesn't ask for a modernization."""
+    user, found = issue.get("user") or {}, []
+    if "pull_request" in issue or issue.get("state") != "open":
+        found.append("it isn't an open issue")
+    if LABEL not in {label["name"] for label in issue.get("labels") or []}:
+        found.append(f"it doesn't have the label `{LABEL}`")
+    if user.get("type") != "User" or not has_write(user.get("login") or ""):
+        found.append("no person with write access wrote it")
+    if not old_code(issue.get("body") or ""):
+        found.append(f"the field *{OLD_CODE}* doesn't name a folder of the repository")
+    if not form_fields(issue.get("body") or "").get(TARGET):
+        found.append(f"the field *{TARGET}* is empty")
+    return found
+
+
+def _inside(path: str, folder: str) -> bool:
+    return path == folder or path.startswith(folder + "/")
+
+
+def scope_problems(run: Run, old: str, changed: list[str]) -> list[str]:
+    """What the pull request changes but must not. `changed` leaves out what came from the default branch."""
+    found = []
+    for folders, why in (([old], "the old code stays as it is, because the new code is compared with it"),
+                         (PROTECTED, "the harness changes only in its own pull requests")):
+        paths = [path for path in changed if any(_inside(path, folder) for folder in folders)]
+        if paths:
+            found.append(f"It changes {shown(paths)}: {why}.")
+    others = [path for path in changed if path.startswith("specs/") and path.count("/") > 1
+              and not _inside(path, run.directory)]
+    if others:
+        found.append(f"It changes {shown(others)}: a modernization owns only `{run.directory}/`.")
+    return found
+
+
+def shown(paths: list[str]) -> str:
+    more = f" and {len(paths) - 5} more" if len(paths) > 5 else ""
+    return ", ".join(f"`{path}`" for path in paths[:5]) + more
+
+
+def config_problems(run: Run, old: str, root: Path) -> list[str]:
+    """Whether the comparison with the requested old code is still switched on."""
+    import tomllib
+
+    try:
+        config = tomllib.loads((root / CONFIG).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"Can't read `{CONFIG}`: {error}."]
+    source = config.get("source") if isinstance(config.get("source"), dict) else {}
+    path = source.get("path")
+    found = []
+    if not isinstance(path, str) or PurePosixPath(path).as_posix() != old:
+        found.append(f"`{CONFIG}` must compare the new code with the old code that the issue names: `[source] path` is "
+                     f"{f'`{path}`' if path else 'missing'} instead of `{old}`.")
+    if config.get("spec") != run.directory:
+        found.append(f"`spec` in `{CONFIG}` must be `{run.directory}`.")
+    return found
+
+
+def decisions(root: Path) -> set[str]:
+    """The link of every decision that lets a gap or a difference pass."""
+    import tomllib
+
+    def links(value: object) -> Iterator[str]:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key == "decision" and not isinstance(item, dict):
+                    yield str(item)
+                else:
+                    yield from links(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from links(item)
+
+    found = set(links(tomllib.loads((root / CONFIG).read_text(encoding="utf-8"))))
+    for path in sorted((root / CASES).rglob("*.json")):
+        found |= set(links(json.loads(path.read_text(encoding="utf-8"))))
+    return found
+
+
+def decision_problems(repo: str, links: set[str], has_write: Callable[[str], bool]) -> list[str]:
+    """Each link has to lead to a comment in this repository by a person with write access."""
+    found = []
+    for link in sorted(links):
+        match = COMMENT.fullmatch(link)
+        comment = {}
+        if match and match[1].lower() == repo.lower():
+            kind = "issues" if match[2] == "issuecomment-" else "pulls"
+            try:
+                comment = api(f"repos/{repo}/{kind}/comments/{match[3]}")
+            except subprocess.CalledProcessError as error:
+                if "HTTP 404" not in (error.stderr or ""):
+                    raise
+        user = comment.get("user") or {}
+        if comment.get("html_url", "").lower() != link.lower() or user.get("type") != "User" or not has_write(user["login"]):
+            found.append(f"{link} isn't a decision by a person with write access.")
+    return found
+
+
+def review_problems(run: Run, root: Path, head: str) -> list[str]:
+    """Where no review automation runs, another agent's review is in the modernization's directory. It names the
+    commit that it covers. After that, only the modernization's own records may change."""
+    def git(*args: str) -> int:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True).returncode
+
+    ledger = auto_continue.parse_ledger((root / run.directory / "gates.md").read_text(encoding="utf-8"))["data"]
+    path = f"{run.directory}/reviews/{ledger.get('step', '')}.md"
+    try:
+        text = (root / path).read_text(encoding="utf-8")
+    except OSError:
+        return [f"Nobody has reviewed this step yet: `{path}` is missing."]
+    front = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)
+    fields = dict(REVIEW_FIELDS.findall(front[1])) if front else {}
+    commit = fields.get("commit", "")
+    if fields.get("step") != ledger.get("step") or not fields.get("reviewer") or not re.fullmatch("[0-9a-f]{40}", commit):
+        return [f"`{path}` must name the `step`, the `commit`, the `reviewer` and the `verdict`."]
+    if fields.get("verdict") != "pass":
+        return [f"The review in `{path}` asks for changes."]
+    if git("merge-base", "--is-ancestor", commit, head) or git("diff", "--quiet", commit, head, "--", ".",
+                                                              f":(exclude){run.directory}"):
+        return [f"The review in `{path}` covers `{commit[:7]}`, but the code changed since. Review it again."]
+    return []
+
+
+def problems(repo: str, run: Run, changed: list[str], draft: bool, root: Path, head: str) -> list[str]:
+    """Why this pull request can't use what the constitution allows for modernizations."""
+    has_write = auto_continue.write_checker(repo, os.environ.get("BLOCKED_USERS", ""), strict=True)
+    issue = api(f"repos/{repo}/issues/{run.issue}")
+    if wrong := issue_problems(issue, has_write):
+        return [f"#{run.issue} doesn't ask for a modernization: {'; '.join(wrong)}."]
+    old = old_code(issue["body"])
+    found = scope_problems(run, old, changed)
+    if draft:
+        return found
+    found += config_problems(run, old, root)
+    if not found:
+        found += decision_problems(repo, decisions(root), has_write)
+    if not run.final and not automation():
+        found += review_problems(run, root, head)
+    return found
+
+
+def automation() -> bool:
+    """Whether this repository's workflows review pull requests. If not, a step brings its own review."""
+    return os.environ.get("AGENTIC_WORKFLOWS", "").lower() == "on"
+
+
+# --- GitHub -------------------------------------------------------------------------
+
+def api(path: str, method: str = "GET", token: str = "", **fields: object) -> dict:
+    args = ["gh", "api", "--method", method, path] + (["--input", "-"] if fields else [])
+    if method != "GET" and os.environ.get("DRY_RUN") in ("1", "true"):
+        print(f"DRY RUN: {' '.join(args)} {json.dumps(fields)}")
+        return {}
+    env = {**os.environ, "GH_TOKEN": token} if token else None
+    out = subprocess.run(args, check=True, capture_output=True, text=True, encoding="utf-8", env=env,
+                         input=json.dumps(fields) if fields else None).stdout
+    return json.loads(out) if out.strip() else {}
+
+
+def agent_token() -> str:
+    """The token of a person, so that what it does starts Copilot and workflows. Locally, gh has one anyway."""
+    return os.environ.get("AGENT_TOKEN", "")
+
+
+def pull(repo: str, number: int) -> tuple[dict, Run | None]:
+    pr = api(f"repos/{repo}/pulls/{number}")
+    default = pr["base"]["repo"]["default_branch"]
+    same = ((pr["head"].get("repo") or {}).get("full_name") or "").lower() == repo.lower()
+    return pr, recognize(pr["base"]["ref"], pr["head"]["ref"], default, same)
+
+
+def request_of(repo: str, number: int) -> dict:
+    """The issue, if it asks for a modernization."""
+    issue = api(f"repos/{repo}/issues/{number}")
+    has_write = auto_continue.write_checker(repo, os.environ.get("BLOCKED_USERS", ""), strict=True)
+    if wrong := issue_problems(issue, has_write):
+        raise Stop(f"#{number} doesn't ask for a modernization: {'; '.join(wrong)}")
+    return issue
+
+
+def branch_of(repo: str, number: int) -> str:
+    found = [ref["ref"].removeprefix("refs/heads/")
+             for ref in api(f"repos/{repo}/git/matching-refs/heads/modernization/{number:03d}-")]
+    if len(found) > 1:
+        raise Stop(f"#{number} has several branches: {', '.join(found)}. Delete all but one")
+    return found[0] if found else ""
+
+
+def open_pulls(repo: str, **where: str) -> list[dict]:
+    query = "&".join(f"{key}={quote(value, safe=':')}" for key, value in where.items())
+    return api(f"repos/{repo}/pulls?state=open&per_page=100&{query}")
+
+
+# --- Moving on --------------------------------------------------------------------------
+
+def slug(title: str) -> str:
+    words = re.findall(r"[a-z0-9]+", re.sub(r"^\[[^\]]*\]:?", "", title).lower())
+    return "-".join(words[:4])[:40].strip("-") or "app"
+
+
+def start(repo: str, number: int, local: bool) -> str:
+    issue = request_of(repo, number)
+    default, old = api(f"repos/{repo}")["default_branch"], old_code(issue["body"])
+    try:
+        listed = api(f"repos/{repo}/contents/{quote(old)}?ref={quote(default, safe='')}")
+    except subprocess.CalledProcessError as error:
+        if "HTTP 404" not in (error.stderr or ""):
+            raise
+        listed = {}
+    if not isinstance(listed, list):
+        raise Stop(f"there's no folder `{old}` on `{default}`. Add the old code there first")
+    branch = branch_of(repo, number)
+    if not branch:
+        branch = f"modernization/{number:03d}-{slug(issue['title'])}"
+        tip = api(f"repos/{repo}/git/ref/heads/{quote(default, safe='/')}")["object"]["sha"]
+        api(f"repos/{repo}/git/refs", "POST", ref=f"refs/heads/{branch}", sha=tip)
+    if local:
+        return f"the modernization branch is {branch}"
+    return f"{branch}: {proceed(repo, Run(branch.partition('/')[2], False))}"
+
+
+def proceed(repo: str, run: Run) -> str:
+    """Start the next step of a modernization, unless one is open."""
+    if step := next(iter(open_pulls(repo, base=run.branch)), None):
+        return f"#{step['number']} is open. Comment `@copilot continue` there to go on"
+    gates = auto_continue.read_file(repo, f"{run.directory}/gates.md", run.branch)
+    if auto_continue.parse_ledger(gates)["data"].get("understand") != "done":
+        return session(repo, run, "understand", "Start with the step `understand`.")
+    step, modules = next_module(auto_continue.read_file(repo, f"{run.directory}/modules.json", run.branch))
+    if step == "verify":
+        return finish(repo, run)
+    if step == "ask":
+        first = modules.split(",")[0]
+        return session(repo, run, first, f"Only blocked modules are left ({modules}). Ask all their questions in one round.")
+    return session(repo, run, modules, f"The next module is `{modules}`.")
+
+
+def next_module(text: str) -> tuple[str, str]:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "speckit/extensions/agentic/scripts/python"))
+    import modernize
+
+    try:
+        return modernize.next_step(modernize.parse_modules(text))
+    except modernize.Invalid as error:
+        raise Stop(f"modules.json on the modernization branch is broken: {error}") from None
+
+
+def session(repo: str, run: Run, step: str, what: str) -> str:
+    """Assign Copilot with the modernization branch as its base. It starts only if it isn't assigned yet."""
+    token = agent_token()
+    if not token:
+        raise Stop("GH_AW_AGENT_TOKEN isn't set, so Copilot can't be started. Run "
+                   f"`/speckit-agentic-modernize {run.issue}` in a local session instead")
+    path = f"repos/{repo}/issues/{run.issue}/assignees"
+    left = api(path, "DELETE", token, assignees=[COPILOT])
+    if any(user["login"] in ("Copilot", "copilot-swe-agent", COPILOT) for user in left.get("assignees") or []):
+        raise Stop("Copilot is still assigned to the issue, so assigning it again starts nothing. Remove it there")
+    api(path, "POST", token, assignees=[COPILOT], agent_assignment={
+        "target_repo": repo, "base_branch": run.branch, "custom_agent": AGENT, "model": MODEL,
+        "custom_instructions": f"Run /speckit-agentic-modernize #{run.issue}. {what} Your pull request goes into "
+                               f"`{run.branch}`, never into the default branch. Follow *Modernizing an application* in "
+                               ".github/copilot-instructions.md."})
+    return f"started Copilot for the step `{step}`"
+
+
+def checks(repo: str, sha: str) -> dict[str, dict]:
+    """The newest check run of each name on a commit."""
+    pages = json.loads(auto_continue.gh_text(
+        ["api", "--paginate", "--slurp", f"repos/{repo}/commits/{sha}/check-runs?per_page=100"]))
+    newest: dict[str, dict] = {}
+    for check in sorted((run for page in pages for run in page["check_runs"]), key=lambda run: run["id"]):
+        newest[check["name"]] = check
+    return newest
+
+
+def check_blocker(found: dict[str, dict], needed: tuple[str, ...] = CHECKS) -> str:
+    for name, check in found.items():
+        if check["status"] != "completed":
+            return f"`{name}` is still running"
+        if check["conclusion"] not in ("success", "neutral", "skipped"):
+            return f"`{name}` ended with {check['conclusion']}"
+    # A skipped check proved nothing, and one from another app is only a name.
+    passed = {name for name, check in found.items()
+              if check["conclusion"] == "success" and (check.get("app") or {}).get("slug") == "github-actions"}
+    left = [name for name in needed if name not in passed]
+    return f"{' and '.join(f'`{name}`' for name in left)} didn't pass yet" if left else ""
+
+
+def reviewed(repo: str, pr: dict) -> bool:
+    """Whether the spec-conformance review of this repository's automation is there. SDD gates checks Copilot's."""
+    import code_review
+
+    hub = code_review.GitHub(repo, code_review.sweep.gh_text)
+    since = code_review.ready_at(hub.pages(f"issues/{pr['number']}/timeline"))
+    return bool(code_review.spec_reviews(hub.pages(f"pulls/{pr['number']}/reviews"), since))
+
+
+def merge_blocker(repo: str, pr: dict, run: Run | None, local: bool) -> str:
+    """Why this pull request can't be merged now. Only a step can: a person merges into every other branch."""
+    if run is None or run.final:
+        return f"a person merges into `{pr['base']['ref']}`"
+    if pr["state"] != "open" or pr["draft"]:
+        return "it isn't ready for review"
+    if held := [name for name in HOLDING if name in {label["name"] for label in pr["labels"]}]:
+        return f"it has the label `{held[0]}`"
+    found = checks(repo, pr["head"]["sha"])
+    if local:
+        # Local checks add to what ran on GitHub. They never replace a failure there.
+        if blocker := check_blocker(found, ()):
+            return blocker
+    elif not found:
+        return "no check ran for it. If this repository runs no workflows, use --local"
+    elif blocker := check_blocker(found):
+        return blocker
+    elif automation() and not reviewed(repo, pr):
+        return "the spec-conformance review isn't there yet"
+    compared = api(f"repos/{repo}/compare/{quote(run.branch, safe='')}...{pr['head']['sha']}?per_page=1")
+    return f"it lacks commits of `{run.branch}`. Merge that branch into it" if compared["behind_by"] else ""
+
+
+def merge(repo: str, number: int, local: bool) -> str:
+    pr, run = pull(repo, number)
+    if blocker := merge_blocker(repo, pr, run, local):
+        raise Stop(f"#{number} can't be merged: {blocker}")
+    request_of(repo, run.issue)
+    if local:
+        check_here(repo, pr, run)
+    title = f"{pr['title']} (#{number})"
+    # `sha` makes GitHub refuse the merge if somebody pushed in the meantime.
+    api(f"repos/{repo}/pulls/{number}/merge", "PUT", sha=pr["head"]["sha"], merge_method="squash", commit_title=title,
+        commit_message=f"Refs #{run.issue}")
+    return f"merged #{number} into {run.branch}"
+
+
+@contextmanager
+def checkout(commit: str) -> Iterator[Path]:
+    """A clean checkout of a commit, apart from the one that somebody works in."""
+    with tempfile.TemporaryDirectory(prefix="modernize-", ignore_cleanup_errors=True) as name:
+        tree = Path(name).resolve() / "head"
+        subprocess.run(["git", "worktree", "add", "--quiet", "--detach", str(tree), commit], check=True)
+        try:
+            yield tree
+        finally:
+            subprocess.run(["git", "worktree", "remove", "--force", str(tree)], check=True)
+
+
+def check_here(repo: str, pr: dict, run: Run) -> None:
+    """What `SDD gates` and `Project checks` do, for a repository where no workflow runs."""
+    import triage_sweep
+
+    default, head = pr["base"]["repo"]["default_branch"], pr["head"]["sha"]
+    subprocess.run(["git", "fetch", "--quiet", "origin", *(f"+refs/heads/{name}:refs/remotes/origin/{name}"
+                                                           for name in (default, run.branch, pr["head"]["ref"]))], check=True)
+    decides = triage_sweep.decision_checker(repo)
+    unresolved, escalated = triage_sweep.review_thread_counts(triage_sweep.fetch_threads(repo, pr["number"]), decides)
+    environment = {**os.environ, "GITHUB_REPOSITORY": repo, "BASE_SHA": pr["base"]["sha"], "HEAD_SHA": head,
+                   "BASE_REF": run.branch, "HEAD_REF": pr["head"]["ref"], "SAME_REPO": "true", "DEFAULT_BRANCH": default,
+                   "IS_DRAFT": "false", "EXEMPT": "false", "TRIAGE_RUNNING": "false", "PR_BODY": pr["body"] or "",
+                   "UNRESOLVED_THREADS": str(unresolved), "ESCALATED_THREADS": str(len(escalated)),
+                   "AGENTIC_WORKFLOWS": "off"}
+    with checkout(head) as tree:
+        here = Path(__file__).resolve().parent
+        for name, command in (
+                ("SDD gates", [str(here / "sdd_gates.py")]),
+                ("The comparison of old and new code",
+                 [".specify/extensions/agentic/scripts/python/modernize.py", "check", "--main", f"origin/{default}"])):
+            if subprocess.run([sys.executable, *command], cwd=tree, env=environment).returncode:
+                raise Stop(f"#{pr['number']} can't be merged: {name} failed (see above)")
+
+
+def advance(repo: str, number: int) -> str:
+    """Whatever this pull request needs next. Every run reads the live state, so an extra one does no harm."""
+    pr, run = pull(repo, number)
+    if run is None or run.final or pr["state"] != "open":
+        return "nothing to do: it isn't an open step of a modernization"
+    if not pr["draft"]:
+        if blocker := merge_blocker(repo, pr, run, False):
+            return f"waiting: {blocker}"
+        return f"{merge(repo, number, False)}; {proceed(repo, run)}"
+    ledger = auto_continue.read_ledger(repo, run.directory, pr["head"]["sha"])
+    if ledger["data"].get("step_state") != "done" or ledger["data"].get("awaiting") == "human" or ledger["questions_open"]:
+        return "waiting: the step isn't finished"
+    if blocker := check_blocker({name: check for name, check in checks(repo, pr["head"]["sha"]).items() if name in CHECKS}):
+        return f"waiting: {blocker}"
+    request_of(repo, run.issue)
+    # With the person's token, so that the reviews start.
+    api("graphql", "POST", agent_token(), query=READY_MUTATION, variables={"id": pr["node_id"]})
+    return "marked it ready for review"
+
+
+def finish_issue(repo: str, number: int) -> str:
+    branch = branch_of(repo, number)
+    if not branch:
+        raise Stop(f"#{number} has no modernization branch")
+    run = Run(branch.partition("/")[2], False)
+    if step := next(iter(open_pulls(repo, base=branch)), None):
+        raise Stop(f"#{step['number']} is still open")
+    waiting, modules = next_module(auto_continue.read_file(repo, f"{run.directory}/modules.json", branch))
+    if waiting != "verify":
+        raise Stop(f"not every module is ported: {modules}")
+    return finish(repo, run)
+
+
+def finish(repo: str, run: Run) -> str:
+    """Open the last pull request. It lists everything that no check can judge, for the person who merges."""
+    default = api(f"repos/{repo}")["default_branch"]
+    if found := open_pulls(repo, head=f"{repo.partition('/')[0]}:{run.branch}", base=default):
+        return f"#{found[0]['number']} takes the result to `{default}`"
+    issue = request_of(repo, run.issue)
+    subprocess.run(["git", "fetch", "--quiet", "origin", f"+refs/heads/{run.branch}:refs/remotes/origin/{run.branch}"],
+                   check=True)
+    with checkout(f"origin/{run.branch}") as tree:
+        points = open_points(tree)
+    subject = re.sub(r"^\[[^\]]*\]:?\s*", "", issue["title"]).strip()
+    body = f"""Closes #{run.issue}
+
+## Summary
+
+{subject}: every module is ported. For the same input, the new code gives the same results as the old code.
+
+### What no check can judge
+
+{points}
+
+Merging ends the modernization. Later changes to the new code are ordinary features
+([what to do next](../blob/{default}/docs/modernization.md#after-the-merge)).
+
+<!-- sdd-status:start -->
+<!-- SDD gates keeps this block current from the ledger ({run.directory}/gates.md). -->
+<!-- sdd-status:end -->
+
+Refs #{run.issue}"""
+    scope = run.name.partition("-")[2]
+    pr = api(f"repos/{repo}/pulls", "POST", agent_token(), title=f"feat({scope}): {subject}"[:256], body=body, base=default,
+             head=run.branch, draft=True)
+    # As a draft first: only the change to ready starts the reviews.
+    api("graphql", "POST", agent_token(), query=READY_MUTATION, variables={"id": pr.get("node_id", "")})
+    return f"opened #{pr.get('number', '?')} into `{default}`. A person reviews and merges it"
+
+
+def open_points(tree: Path) -> str:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "speckit/extensions/agentic/scripts/python"))
+    import modernize
+
+    try:
+        config = modernize.load_config(tree)
+        found = modernize.open_points(config, modernize.load_modules(tree / config["spec"]), modernize.load_cases(tree),
+                                      modernize.known_files(tree))
+    except modernize.Invalid as error:
+        raise Stop(f"the modernization branch is broken: {error}") from None
+    return "\n".join(f"- {point}" for point in found) or "Nothing."
+
+
+def answer(repo: str, number: int, message: str) -> None:
+    """Take the label off and tell the person who added it what happened."""
+    subprocess.run(["gh", "issue", "edit", str(number), "--repo", repo, "--remove-label", READY], check=True)
+    api(f"repos/{repo}/issues/{number}/comments", "POST", body=message)
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("start", "finish"):
+        command = commands.add_parser(name)
+        command.add_argument("--issue", type=int, required=True)
+    commands.choices["start"].add_argument("--local", action="store_true")
+    step = commands.add_parser("merge")
+    step.add_argument("--number", type=int, required=True)
+    step.add_argument("--local", action="store_true")
+    target = commands.add_parser("advance").add_mutually_exclusive_group(required=True)
+    target.add_argument("--number", type=int)
+    target.add_argument("--sha")
+    args = parser.parse_args(argv)
+    repo = os.environ["GITHUB_REPOSITORY"]
+    try:
+        if args.command == "start":
+            said = start(repo, args.issue, args.local)
+            if not args.local:
+                answer(repo, args.issue, f"{said[0].upper()}{said[1:]}. From here on, it works without you and opens a pull "
+                       "request for each step. If it finds something that only a person can decide, it asks there.")
+        elif args.command == "finish":
+            said = finish_issue(repo, args.issue)
+        elif args.command == "merge":
+            said = merge(repo, args.number, args.local)
+        else:
+            numbers = [args.number] if args.number else [pr["number"] for pr in api(f"repos/{repo}/commits/{args.sha}/pulls")]
+            said = "; ".join(f"#{number}: {advance(repo, number)}" for number in numbers) or "no pull request has this commit"
+    except Stop as stop:
+        print(f"Stopped: {stop}.")
+        if args.command == "start" and not args.local:
+            answer(repo, args.issue, f"The modernization didn't start: {stop}. Add `{READY}` again once that's fixed.")
+        return 1
+    print(f"{said[0].upper()}{said[1:]}.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

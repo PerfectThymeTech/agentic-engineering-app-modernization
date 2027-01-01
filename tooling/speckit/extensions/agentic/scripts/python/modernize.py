@@ -2,7 +2,7 @@
 """Check that new code does what the old code does, for any pair of languages (stdlib only, Python 3.11+).
 
 Usage:
-  modernize.py setup                       Install the tools that modernization.toml names
+  modernize.py setup                       Install both sides' tools on this machine, as CI does
   modernize.py record [--only PREFIX]      Run the old code and store what it does as the expected result
   modernize.py check [--setup] [--main REF]
                                            Compare old and new code, and measure what the cases and tests reach
@@ -299,15 +299,23 @@ def below(known: set[str], folder: str) -> set[str]:
 # --- Modules ------------------------------------------------------------------------
 
 def load_modules(spec: Path) -> dict:
-    """modules.json with its problems that need no other file."""
     path = spec / MODULES
     try:
-        plan = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        raise Invalid([f"can't read {path.as_posix()}: {error}"]) from None
+    return parse_modules(text)
+
+
+def parse_modules(text: str) -> dict:
+    """modules.json, or its problems that need no other file."""
+    try:
+        plan = json.loads(text)
         modules = plan["modules"]
         if set(plan) - {"modules", "not_ported", "not_reached"} or not isinstance(modules, list) or not modules:
             raise ValueError("expected `modules`, and only if needed `not_ported` and `not_reached`")
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        raise Invalid([f"can't read {path.as_posix()}: {error}"]) from None
+    except (ValueError, KeyError, TypeError) as error:
+        raise Invalid([f"can't read {MODULES}: {error}"]) from None
     problems, done, seen = [], set(), set()
     for index, module in enumerate(modules, 1):
         name = module.get("name") if isinstance(module, dict) else None
@@ -895,11 +903,11 @@ def check_old(root: Path, config: dict, plan: dict, cases: list[dict], known: se
 
 
 def check_new(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str]) -> tuple[list[str], list[str]]:
-    """`root` is the copy without the old code, so nothing is installed or built there yet."""
+    """`root` is the copy without the old code. Nothing is built there yet, so `build` also fetches dependencies."""
     target, done = config["target"], {module["name"] for module in plan["modules"] if module["status"] == "done"}
     if not done:
         return [], ["No module is ported yet, so there's no new code to check."]
-    for key in ("setup", "build", "lint", "test"):
+    for key in ("build", "lint", "test"):
         if problems := execute(target.get(key, []), root, f"`{key}` of the new code"):
             return problems, []
     ported = [case for case in cases if case["module"] in done]
@@ -957,7 +965,7 @@ def check(root: Path, config: dict, with_setup: bool, main: str) -> int:
     plan, cases, known = load_modules(root / config["spec"]), load_cases(root), known_files(root)
     problems += module_gaps(root, config, plan, cases, known) + swallowed(cases, config.get("normalize", []))
     points = open_points(config, plan, cases, known) + elsewhere(root, config, known, main)
-    failed = execute(config.get("source", {}).get("setup", []), root, "the setup of [source]") if with_setup else []
+    failed = setup(root, config) if with_setup else []
     problems += failed
 
     def add(result: tuple[list[str], list[str]]) -> None:
