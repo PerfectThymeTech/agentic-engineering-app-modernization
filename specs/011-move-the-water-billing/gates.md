@@ -5,7 +5,7 @@ issue: 11
 awaiting: agent
 understand: done
 step: understand
-step_state: in-progress
+step_state: done
 updated: 2027-01-01
 ---
 
@@ -46,3 +46,4 @@ anywhere else.
 - 2027-01-01 — agent decision: fcntl locks, declared in locks.rs, instead of File::try_lock — old programs and scripts see them, so nothing differs (replaces the earlier decision)
 - 2027-01-01 — corrected the description after the review: locks, limits of counters, days of DIFF and DUED, tariff dates, and six references to lines
 - 2027-01-01 — narrowed the undefined sums to the exact condition after the second review (spec.md, Where the old result is undefined)
+- 2027-01-01 — finished understand: the old code is described, 7 questions are answered, 11 cases from the old tests are recorded, and the review passed
