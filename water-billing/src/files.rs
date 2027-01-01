@@ -322,19 +322,24 @@ impl RecordWriter {
         Ok(Self { file, output })
     }
 
+    /// Writes a record. If only a part of it fits, that's an error. The rest isn't tried again.
     pub fn write(&mut self, record: &[u8]) -> Result<(), FileError> {
-        let written = self.output.write_all(record);
-        written.map_err(|error| Self::error(self.file, &error))
+        let status = match self.output.write(record) {
+            Ok(length) if length == record.len() => return Ok(()),
+            Ok(_) => Status::OTHER_ERROR,
+            Err(error) => Status::of_write(&error),
+        };
+        let file = self.file;
+        Err(FileError { file, status })
     }
 
     /// Closes the file. An error here means that some records aren't there.
     pub fn close(self) -> Result<(), FileError> {
-        close_file(self.output).map_err(|error| Self::error(self.file, &error))
-    }
-
-    fn error(file: &'static str, error: &io::Error) -> FileError {
-        let status = Status::of_write(error);
-        FileError { file, status }
+        let file = self.file;
+        close_file(self.output).map_err(|error| FileError {
+            file,
+            status: Status::of_write(&error),
+        })
     }
 }
 

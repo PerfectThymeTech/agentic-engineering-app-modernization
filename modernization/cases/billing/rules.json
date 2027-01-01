@@ -1584,6 +1584,52 @@
     }
   },
   {
+    "name": "largest-negative-bill",
+    "why": "FR-062, FR-065: a negative average from a damaged file. 0.01 - 20,000 x 5.00 = -99,999.99 fits",
+    "args": [
+      "lwbill"
+    ],
+    "files": {
+      "PARMIN": "202403280042\n",
+      "TARIFF": "H202301010000109999950000000000000\n",
+      "CUSTIN": "1000004MEMBER 0                HA 12061420240316050000\u0002\u0000\u0000\r\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          ",
+      "TRANIN": "1000004R20240326E\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "LWBILL  RUN 0042 OF 20240328\nCUSTOMERS READ               1\nTRANSACTIONS READ            1\nBILLS WRITTEN                1\nEXCEPTIONS WRITTEN           0\nPAYMENTS                 0.00 \nBILLED              99,999.99-\n",
+      "files": {
+        "BILLS": "1000004004200001HE2024032820240418010020000000000101000000p00000000000000000000000999999y000000000000000000\n",
+        "CUSTOUT": {
+          "base64": "MTAwMDAwNE1FTUJFUiAwICAgICAgICAgICAgICAgIEhBIDEyMDYxNDIwMjQwMzI2MDMwMDAwAgAADQCZmZmdAJmZmZ0AAiAgICAgICAgICA="
+        },
+        "EXCEPT": ""
+      }
+    }
+  },
+  {
+    "name": "negative-bill-one-cent-too-large",
+    "why": "FR-062, FR-065: E31 for -100,000.00",
+    "args": [
+      "lwbill"
+    ],
+    "files": {
+      "PARMIN": "202403280042\n",
+      "TARIFF": "H202301010000009999950000000000000\n",
+      "CUSTIN": "1000004MEMBER 0                HA 12061420240316050000\u0002\u0000\u0000\r\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          ",
+      "TRANIN": "1000004R20240326E\n"
+    },
+    "expect": {
+      "exit": 4,
+      "stdout": "LWBILL  RUN 0042 OF 20240328\nCUSTOMERS READ               1\nTRANSACTIONS READ            1\nBILLS WRITTEN                0\nEXCEPTIONS WRITTEN           1\nPAYMENTS                 0.00 \nBILLED                   0.00 \n",
+      "files": {
+        "BILLS": "",
+        "CUSTOUT": "1000004MEMBER 0                HA 12061420240316050000\u0002\u0000\u0000\r\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          ",
+        "EXCEPT": "1000004 E31 BILL TOO LARGE, BILL BY HAND\n"
+      }
+    }
+  },
+  {
     "name": "bill-too-large-with-a-payment",
     "why": "FR-058, FR-065: E31",
     "args": [
@@ -2841,6 +2887,34 @@
       "stdout": "LWBILL  FILE EXCEPT   STATUS 34\n",
       "files": {
         "BILLS": "1000004004200001HA20240328202404180880000310017468000009350000000000000187700000000028695000000000000028695\n",
+        "CUSTOUT": "1000004MEMBER 0                HA 12061420240326001031\u0000\u0000\u0003\u001c\u0000\u0000(i\\\u0000\u0000(i\\\u0000\u0002          1000373MEMBER 1                HA 12061420231229001000\u0000\u0000\u0003\f\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          "
+      }
+    }
+  },
+  {
+    "name": "disk-full-at-the-end-for-bills-and-exceptions-on-the-screen",
+    "why": "FR-008, FR-009: the message comes first, and then what is left of the exceptions",
+    "args": [
+      "lwbill"
+    ],
+    "env": {
+      "DD_BILLS": "/dev/full",
+      "DD_EXCEPT": "/dev/stdout"
+    },
+    "files": {
+      "PARMIN": "202403280042\n",
+      "TARIFF": "H202301010198500003129750425000700\nB202301010452000025141001625000700\nP202301010315099999911800118000700\n",
+      "CUSTIN": "1000004MEMBER 0                HA 12061420231229001000\u0000\u0000\u0003\f\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          1000373MEMBER 1                HA 12061420231229001000\u0000\u0000\u0003\f\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          ",
+      "TRANIN": "1000004R20240326A001031\n"
+    },
+    "decision": {
+      "reason": "A disk that is full at the end of a run is a file error. The old program doesn't report it (question 3)",
+      "decision": "https://github.com/PerfectThymeTech/agentic-engineering-app-modernization/pull/12#issuecomment-8289168642"
+    },
+    "expect": {
+      "exit": 16,
+      "stdout": "LWBILL  FILE BILLS    STATUS 34\n1000373 W43 NO READING, ACCOUNT NOT BILLED\n",
+      "files": {
         "CUSTOUT": "1000004MEMBER 0                HA 12061420240326001031\u0000\u0000\u0003\u001c\u0000\u0000(i\\\u0000\u0000(i\\\u0000\u0002          1000373MEMBER 1                HA 12061420231229001000\u0000\u0000\u0003\f\u0000\u0000\u0000\u0000\f\u0000\u0000\u0000\u0000\f\u0000\u0001          "
       }
     }

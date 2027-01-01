@@ -29,9 +29,9 @@ enum Position {
 pub fn run() -> Result<u8, Stop> {
     let parameters = Parameters::read().map_err(Failure::stop)?;
     let tariffs = Tariffs::read().map_err(Failure::stop)?;
-    let mut run = Run::open(parameters, tariffs).map_err(Failure::stop)?;
+    let mut run = Run::open(parameters, tariffs)?;
     run.bill_all_accounts().map_err(Failure::stop)?;
-    run.finish().map_err(Failure::stop)
+    run.finish()
 }
 
 /// Why a run ends before all accounts are done.
@@ -65,6 +65,10 @@ impl Failure {
             }
         }
     }
+}
+
+fn file_error(error: FileError) -> Stop {
+    Failure::File(error).stop()
 }
 
 /// The record of PARMIN.
@@ -137,19 +141,20 @@ struct Run {
 }
 
 impl Run {
-    fn open(parameters: Parameters, tariffs: Tariffs) -> Result<Self, Failure> {
+    /// If a file can't be opened, the others stay open until the message is out.
+    fn open(parameters: Parameters, tariffs: Tariffs) -> Result<Self, Stop> {
         Ok(Self {
             parameters,
             tariffs,
-            customers: RecordReader::open("CUSTIN")?,
+            customers: RecordReader::open("CUSTIN").map_err(file_error)?,
             customer: [0; 80],
             customer_position: Position::Account([0; 7]),
-            transactions: TextReader::open("TRANIN")?,
+            transactions: TextReader::open("TRANIN").map_err(file_error)?,
             transaction: [0; 30],
             transaction_position: Position::Account([0; 7]),
-            new_customers: RecordWriter::create("CUSTOUT")?,
-            bills: TextWriter::create("BILLS")?,
-            exceptions: TextWriter::create("EXCEPT")?,
+            new_customers: RecordWriter::create("CUSTOUT").map_err(file_error)?,
+            bills: TextWriter::create("BILLS").map_err(file_error)?,
+            exceptions: TextWriter::create("EXCEPT").map_err(file_error)?,
             counts: Counts::default(),
         })
     }
@@ -311,12 +316,13 @@ impl Run {
         Ok(self.exceptions.write(&reason.line(&account))?)
     }
 
-    fn finish(mut self) -> Result<u8, Failure> {
+    /// Closes all files, and says what the run has done.
+    fn finish(mut self) -> Result<u8, Stop> {
         // Others can use the input files while the last lines are written.
         drop((self.customers, self.transactions));
-        self.new_customers.close()?;
-        self.bills.close()?;
-        self.exceptions.close()?;
+        self.new_customers.close().map_err(file_error)?;
+        self.bills.close().map_err(file_error)?;
+        self.exceptions.close().map_err(file_error)?;
         let counts = self.counts;
         let print = |text: &str, number: Vec<u8>| say(&[text.as_bytes(), &number].concat());
         print("LWBILL  RUN ", {

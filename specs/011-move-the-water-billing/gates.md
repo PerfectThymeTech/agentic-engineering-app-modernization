@@ -59,3 +59,4 @@ anywhere else.
 - 2027-01-01 — fixed after the review of 10c8311: input files are closed before the last block of the output is written, in lwsumm and lwdatx
 - 2027-01-01 — finished summary: the billing summary gives the same results as the old program in 348 cases and differs on purpose in 1, all new code is tested, and the review passed
 - 2027-01-01 — ported the billing run: 527 cases give the same results as the old program, and 11 differ on purpose (questions 2, 3 and 5)
+- 2027-01-01 — fixed after the review of 9ff778b: a customer record of which only a part fits, and messages that come before other files are closed

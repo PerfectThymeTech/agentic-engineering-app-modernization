@@ -370,6 +370,45 @@ fn an_error_when_a_file_is_closed_is_reported() {
 }
 
 #[test]
+fn a_message_about_a_file_comes_before_the_rest_of_the_others() {
+    let customers = [Account::default(), Account::default().numbered(1)];
+    let folder = files(
+        &free(),
+        &customers,
+        NUMBERS[0].to_string() + &reading("001000"),
+    );
+    let outputs = [("DD_BILLS", "/dev/full"), ("DD_EXCEPT", "/dev/stdout")];
+    let run = folder.run_with(LWBILL, &outputs);
+    let exception = format!("{} W43 NO READING, ACCOUNT NOT BILLED\n", NUMBERS[1]);
+    assert_eq!(
+        (run.code(), run.said()),
+        (16, format!("LWBILL  FILE BILLS    STATUS 34\n{exception}"))
+    );
+}
+
+#[test]
+fn a_customer_that_does_not_fit_is_an_error() {
+    let customers: Vec<_> = (0..25_001)
+        .map(|number| Account {
+            number: format!("{number:07}").into(),
+            ..Account::default()
+        })
+        .collect();
+    let folder = files(&free(), &customers, "");
+    // The limit leaves room for the other files, and for a part of the last customer. Another attempt to write the rest
+    // of it would end the program by a signal.
+    let limit = 25_000 * 80 + 60;
+    let mut command = folder.command("prlimit", &[]);
+    command.args([&format!("--fsize={limit}"), LWBILL]);
+    let run = Run(command.output().expect("the program starts"));
+    assert_eq!(
+        (run.code(), run.said().as_str()),
+        (16, "LWBILL  FILE CUSTOUT  STATUS 30\n")
+    );
+    assert_eq!(folder.read_bytes("CUSTOUT").len(), limit);
+}
+
+#[test]
 fn input_files_are_free_while_the_last_lines_are_written() {
     let folder = files(&free(), &[Account::default()], "");
     let mut run = WaitingRun::start(&folder, LWBILL, "DD_EXCEPT");
@@ -989,6 +1028,40 @@ fn numbers_that_are_too_large_lose_their_first_digits() {
         ]
     );
     assert_eq!(outcome.customers[3].bills(), 0);
+}
+
+#[test]
+fn bills_are_numbered_from_zero_again_after_99_999() {
+    let check_digit = |number: u32| {
+        let sum: u32 = (2..=7)
+            .map(|weight| number / 10_u32.pow(weight - 2) % 10 * weight)
+            .sum();
+        (11 - sum % 11) % 11
+    };
+    let numbers = (100_000..).map(|number| (number, check_digit(number)));
+    let (mut customers, mut transactions) = (Vec::new(), String::new());
+    for (number, digit) in numbers.filter(|(_, digit)| *digit < 10).take(100_001) {
+        let number = format!("{number}{digit}");
+        transactions += &format!("{number}{}\n", reading("001000"));
+        let number = number.into_bytes();
+        customers.push(Account {
+            number,
+            ..Account::default()
+        });
+    }
+    let folder = files(&free(), &customers, transactions);
+    let run = folder.run(LWBILL);
+    assert!(run.said().contains("BILLS WRITTEN                1\n"));
+    let bills = folder.read("BILLS");
+    let numbers: Vec<_> = bills
+        .lines()
+        .skip(99_997)
+        .map(|bill| &bill[7..16])
+        .collect();
+    assert_eq!(
+        numbers,
+        ["004299998", "004299999", "004200000", "004200001"]
+    );
 }
 
 #[test]
