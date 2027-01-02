@@ -1,0 +1,140 @@
+#!/usr/bin/perl
+
+# Wexcombe Row Press: settles the royalties of a half-year.
+#
+#   royalties PERIOD CONTRACTS BALANCES SALES FOLDER
+#
+# 2006-02  dk  written
+# 2013-09  dk  e-books
+# 2017-06  ms  agents, payments for the bank as a file
+
+use strict;
+use warnings;
+
+use FindBin;
+use lib "$FindBin::Bin/../lib";
+use Contracts qw(read_lines read_contracts sale_error net_price royalty money);
+
+my $MINIMUM   = 5000;    # cents. A smaller balance waits for the next half-year
+my $AGENT_FEE = 15;      # per cent
+
+my $exit = eval { main(@ARGV) };
+if ($@) {
+    print STDERR "royalties: $@";
+    exit 2;
+}
+exit $exit;
+
+sub main {
+    die "usage: royalties PERIOD CONTRACTS BALANCES SALES FOLDER\n" unless @_ == 5;
+    my ($period, $contract_file, $balance_file, $sales_file, $folder) = @_;
+    die "period '$period' not valid\n" unless $period =~ /^\d{4}-[12]$/;
+
+    my $contracts = read_contracts($contract_file);
+    my $balances  = read_balances($balance_file);
+    my ($sales, $errors, $unknown) = read_sales($sales_file, $period, $contracts);
+    my ($statement, $payments, $paid) = settle($period, $contracts, $balances, $sales);
+
+    write_file("$folder/statement.txt", $statement);
+    write_file("$folder/payments.csv",  $payments);
+    write_file("$folder/balances.csv",
+        join '', "code;balance\n", map { "$_;$balances->{$_}\n" } sort keys %$balances);
+
+    print "Royalties $period: ", money($paid), " to pay\n";
+    print "$_\n" foreach @$errors;
+    print "No contract for $_, lines: $unknown->{$_}\n" foreach keys %$unknown;
+    return @$errors || %$unknown ? 1 : 0;
+}
+
+sub read_balances {
+    my ($file) = @_;
+    my %balances;
+    foreach my $line (read_lines($file)) {
+        my ($no, $code, $amount) = @$line;
+        die "$file line $no: balance not valid\n"
+            unless defined $amount && $amount =~ /^-?\d{1,9}(\.\d{1,2})?$/;
+        die "$file line $no: $code is there twice\n" if exists $balances{$code};
+        $balances{$code} = $amount;
+    }
+    return \%balances;
+}
+
+sub read_sales {
+    my ($file, $period, $contracts) = @_;
+    my (%sales, %sold, %unknown, @errors);
+    foreach my $line (read_lines($file)) {
+        my ($no, $date, $code, $edition, $channel, $copies) = @$line;
+        my $error;
+        if (!defined $copies) {
+            $error = 'too few fields';
+        }
+        elsif ($date !~ /^(\d{4})-(\d\d)-\d\d$/) {
+            $error = "date '$date' not valid";
+        }
+        else {
+            next if $period ne $1 . '-' . ($2 <= 6 ? 1 : 2);
+            if (!$contracts->{$code}) {
+                $unknown{$code}++;
+                next;
+            }
+            $error = sale_error($contracts->{$code}, $edition, $channel, $copies);
+        }
+        if ($error) {
+            push @errors, "$file line $no: $error";
+            next;
+        }
+
+        # Copies of both editions move a title up its steps.
+        my $net    = net_price($contracts->{$code}, $edition, $channel);
+        my $amount = royalty($contracts->{$code}, $edition, $net, $sold{$code} || 0, $copies);
+        $sold{$code} += $copies;
+        $sales{$code}{$edition} += $copies;
+        $sales{$code}{royalty}  += $amount;
+    }
+    return (\%sales, \@errors, \%unknown);
+}
+
+# Changes the balances, and returns the statement, the payments and their sum.
+# Calculates in cents.
+sub settle {
+    my ($period, $contracts, $balances, $sales) = @_;
+    my $statement = "WEXCOMBE ROW PRESS, ROYALTIES $period\n";
+    my $payments  = "payee;code;amount\n";
+    my ($total, %titles) = (0);
+    push @{ $titles{ $contracts->{$_}{author} } }, $_ foreach sort keys %$contracts;
+
+    foreach my $author (sort { lc $a cmp lc $b || $a cmp $b } keys %titles) {
+        $statement .= "\n" . uc($author) . "\n" . sprintf("%-33s%8s%8s%12s%12s%12s%12s\n",
+            'Title', 'Print', 'E-book', 'Royalty', 'Before', 'To pay', 'Balance');
+        foreach my $code (@{ $titles{$author} }) {
+            my $contract = $contracts->{$code};
+            my $sale     = $sales->{$code} || {};
+            my $royalty  = $sale->{royalty} || 0;
+            my $before   = sprintf('%.0f', ($balances->{$code} || 0) * 100);
+            my $balance  = $before + $royalty;
+            my $paid     = 0;
+            if ($balance >= $MINIMUM) {
+                ($paid, $balance) = ($balance, 0);
+                $total += $paid;
+                my $fee = 0;
+                if ($contract->{agent}) {
+                    $fee = int($paid * $AGENT_FEE / 100);
+                    $payments .= sprintf("%s;%s;%.2f\n", $contract->{agent}, $code, $fee / 100);
+                }
+                $payments .= sprintf("%s;%s;%.2f\n", $author, $code, ($paid - $fee) / 100);
+            }
+            $balances->{$code} = $balance / 100;
+            $statement .= sprintf("%-5s%-28.28s%8d%8d%12s%12s%12s%12s\n",
+                $code, $contract->{title}, $sale->{print} || 0, $sale->{ebook} || 0,
+                map { money($_) } $royalty, $before, $paid, $balance);
+        }
+    }
+    return ($statement, $payments, $total);
+}
+
+sub write_file {
+    my ($file, $text) = @_;
+    open(my $out, ">$file") or die "$file: $!\n";
+    print $out $text;
+    close($out);
+}

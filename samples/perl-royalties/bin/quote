@@ -1,0 +1,38 @@
+#!/usr/bin/perl
+
+# Wexcombe Row Press: what does an author get for a number of copies?
+#
+#   quote CONTRACTS CODE EDITION CHANNEL COPIES [SOLD]
+#
+# 2009-11  dk  written
+
+use strict;
+use warnings;
+
+use FindBin;
+use lib "$FindBin::Bin/../lib";
+use Contracts qw(read_contracts sale_error net_price royalty money);
+
+eval {
+    die "usage: quote CONTRACTS CODE EDITION CHANNEL COPIES [SOLD]\n"
+        unless @ARGV == 5 || @ARGV == 6;
+    my ($file, $code, $edition, $channel, $copies, $sold) = @ARGV;
+    $sold = 0 unless defined $sold;
+
+    my $contract = read_contracts($file)->{$code} or die "no contract for $code\n";
+    my $error = sale_error($contract, $edition, $channel, $copies);
+    die "$error\n" if $error;
+    die "copies '$copies' not valid\n" unless $copies > 0;
+    die "sold '$sold' not valid\n"     unless $sold =~ /^-?\d{1,6}$/;
+
+    my $net     = net_price($contract, $edition, $channel);
+    my $royalty = royalty($contract, $edition, $net, $sold, $copies);
+    print "$code $contract->{title}, $edition, $channel\n";
+    printf "%-18s%12s\n", 'Net price',      money($net);
+    printf "%-18s%12s\n", "$copies copies", money($royalty);
+    print 'Average for a copy: ', $royalty / 100 / $copies, "\n";
+    1;
+} or do {
+    print STDERR "quote: $@";
+    exit 2;
+};
