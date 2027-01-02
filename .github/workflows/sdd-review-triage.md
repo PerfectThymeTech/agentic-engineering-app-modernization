@@ -1311,6 +1311,31 @@ jobs:
             echo "::error::This attempt reused the thread snapshot of attempt ${SNAPSHOT_ATTEMPT}, so it published nothing. Add the sdd:re-triage label to the pull request (or re-run all jobs) instead of re-running only the failed jobs."
             exit 1
           fi
+  modernization:
+    # Nobody waits for a round that failed, and the end of a dispatched round
+    # starts nothing. So a modernization has to hear it from here, and not from
+    # the finish job, which doesn't always run. It then tells a person
+    # (docs/modernization.md).
+    needs: [pre_activation, lock, activation, agent, safe_outputs]
+    detection-gate: status-only
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number || inputs.item_number }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Tell a modernization that its round failed
+        run: |
+          set -euo pipefail
+          base="$(gh pr view "${PR}" --repo "${GITHUB_REPOSITORY}" --json baseRefName --jq .baseRefName)"
+          case "${base}" in
+            modernization/*) gh workflow run modernization.yml --repo "${GITHUB_REPOSITORY}" --ref "${DEFAULT_BRANCH}" -f pr="${PR}" ;;
+          esac
 ---
 
 # SDD review triage

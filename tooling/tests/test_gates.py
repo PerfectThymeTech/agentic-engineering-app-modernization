@@ -1508,11 +1508,27 @@ class AuthorGateTest(unittest.TestCase):
                     gh.chmod(0o755)
                     subprocess.run(["bash", "-c", textwrap.dedent(step)], check=True, timeout=60, stdout=subprocess.DEVNULL, env={
                         **os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "ISSUE": "7", "ASSIGNED": assigned,
-                        "GITHUB_REPOSITORY": "octo/repo", "REQUESTER": "someone", "SDD_INTAKE_ASSIGN": "auto"})
+                        "GITHUB_REPOSITORY": "octo/repo", "REQUESTER": "someone", "SDD_INTAKE_ASSIGN": "auto", "FORK": "false"})
                     comment = Path(tmp, "comment")
                     self.assertEqual(comment.exists(), bool(assigned))
                     if assigned:
                         self.assertTrue(comment.read_text(encoding="utf-8").startswith("Copilot is starting"))
+
+    def test_the_intake_says_what_a_fork_cannot_do(self):
+        source = (ROOT / ".github/workflows/sdd-intake.md").read_text(encoding="utf-8")
+        self.assertIn("      FORK: ${{ github.event.repository.fork }}\n", source)
+        step = source.split("      - name: Say what happens next\n        run: |\n", 1)[1].split("\nsafe-outputs:", 1)[0]
+        for fork in ("true", "false"):
+            with self.subTest(fork=fork), tempfile.TemporaryDirectory() as tmp:
+                gh = Path(tmp, "gh")
+                gh.write_text(f'#!/bin/bash\n[ "$2" = view ] && exit 0\n[ "$6" = --body ] && echo "$7" >> "{tmp}/said" || cat > /dev/null\n',
+                              encoding="utf-8")
+                gh.chmod(0o755)
+                subprocess.run(["bash", "-c", textwrap.dedent(step)], check=True, timeout=60, stdout=subprocess.DEVNULL, env={
+                    **os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "ISSUE": "7", "ASSIGNED": "issue:7:copilot", "FORK": fork,
+                    "GITHUB_REPOSITORY": "octo/repo", "REQUESTER": "someone", "SDD_INTAKE_ASSIGN": "auto"})
+                said = Path(tmp, "said")
+                self.assertEqual(said.exists() and "ask `@copilot` to" in said.read_text(encoding="utf-8"), fork == "true")
 
 
 class TriageSweepTest(unittest.TestCase):
