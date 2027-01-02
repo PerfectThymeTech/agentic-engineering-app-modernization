@@ -130,8 +130,8 @@ four hours looks for steps that nothing moves, so none gets lost.
 for every input. In our own trial, a rounding mistake passed with 100% coverage on both
 sides, because no case hit an exact half cent. That's why the agent also compares a few
 hundred generated inputs per module, [tests its own cases](#tools-that-test-the-cases), and
-why reviewers look for missing values. If your application has rules that matter, such as money, add inputs that you know to be
-difficult to the issue.
+why reviewers look for missing values. If your application has rules that matter, such as
+money, add inputs that you know to be difficult to the issue.
 
 A gap never passes silently. The summary of `Project checks` and the last pull request
 list everything that was skipped, excused or not measured. That list stays current until you

@@ -144,7 +144,7 @@ In this command:
      if the language has one (*Tools that test the cases* in `docs/modernization.md`), and
      a small script for what it leaves out.
    - each place that cuts or rounds a value: swap the two, change the number of places, or
-     leave the step out. No tool knows where that happens, and most gaps hide there.
+     leave the step out. Tools normally don't try that, and the first port had its gap there.
 
    The cases have to notice it, not only the unit tests: those repeat what you understood.
    A change that no case notices needs one if it alters a result for valid input. Look for
@@ -222,7 +222,8 @@ run the failed check again with `gh run rerun <run ID>`.
 reviews cover it.
 
 Then stop. **Only a person merges it.** Tell them what to look at: known differences, what
-you settled by rule, the accepted gaps, the intended differences, what wasn't ported, and the drivers.
+you settled by rule, the accepted gaps, the intended differences, what wasn't ported, and
+the drivers.
 
 ## Ask a person
 
