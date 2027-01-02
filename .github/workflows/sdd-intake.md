@@ -121,6 +121,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       ISSUE: ${{ github.event.issue.number }}
       ASSIGNED: ${{ needs.safe_outputs.outputs.assign_to_agent_assigned }}
+      FORK: ${{ github.event.repository.fork }}
       REQUESTER: ${{ github.event.issue.user.login }}
       SDD_MAINTAINERS: ${{ vars.SDD_MAINTAINERS }}
       SDD_INTAKE_ASSIGN: ${{ vars.SDD_INTAKE_ASSIGN == 'manual' && 'manual' || 'auto' }}
@@ -143,6 +144,9 @@ jobs:
 
           The issue's `sdd:*` labels show the current phase. `sdd:needs-input` means that the agent is waiting for you.
           EOF
+            if [ "${FORK}" = true ]; then
+              gh issue comment "${ISSUE}" --repo "${GITHUB_REPOSITORY}" --body "This repository is a fork, where review triage can't run. So nobody fixes what the reviews find until you do it, or ask \`@copilot\` to on the pull request."
+            fi
           elif grep -qx 'sdd:needs-info' <<<"${labels}"; then
             python3 tooling/ci/notify.py waiting --number "${ISSUE}" --label sdd:needs-info \
               --requester "${REQUESTER}" --needs-info

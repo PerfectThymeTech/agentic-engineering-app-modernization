@@ -104,7 +104,7 @@ class DoctorTest(unittest.TestCase):
             "rules": [check_rule(checks)],
         })
         self.api = {
-            "": json.dumps({"owner": "Organization", "default_branch": "main"}),
+            "": json.dumps({"owner": "Organization", "default_branch": "main", "fork": False}),
             "/actions/secrets": "COPILOT_GITHUB_TOKEN",
             "/actions/organization-secrets": "GH_AW_AGENT_TOKEN",
             "/contents/.github/workflows": "\n".join(n + ".lock.yml" for n in doctor.WORKFLOWS),
@@ -382,8 +382,8 @@ class DoctorTest(unittest.TestCase):
         self.api[endpoint] = self.api.pop("/rules/branches/main?per_page=100")
         instance = doctor.Doctor(self.root, self.root)
         with patch.object(doctor.Doctor, "run", autospec=True, side_effect=self.probe):
-            owner, branch = instance.github_metadata(REPO)
-            self.assertEqual((owner, branch), ("User", "release/current"))
+            owner, branch, fork = instance.github_metadata(REPO)
+            self.assertEqual((owner, branch, fork), ("User", "release/current", None))
             self.assertEqual(instance.effective_checks(REPO, branch), {"Build": {7}, "Review": set()})
         self.assertEqual(len(self.calls), 2)
         self.assertEqual(self.calls[-1][7:], ("--slurp", "repos/" + REPO + endpoint))
@@ -422,19 +422,23 @@ class DoctorTest(unittest.TestCase):
         with patch.object(doctor.Doctor, "run", autospec=True, side_effect=self.probe):
             for response in (None, "", "[]", "not JSON"):
                 self.api[""] = response
-                self.assertEqual(instance.github_metadata(REPO), (None, None))
+                self.assertEqual(instance.github_metadata(REPO), (None, None, None))
             self.api[""] = json.dumps({"owner": [], "default_branch": "main"})
-            self.assertEqual(instance.github_metadata(REPO), (None, "main"))
+            self.assertEqual(instance.github_metadata(REPO), (None, "main", None))
             for branch in (None, 1, "", "@", "/main", "a//b", "a/../b", ".hidden", "a.lock/b",
                            "bad branch", "topic*", "topic?", "bad\nname", "bad\ud800", "bad\ufffd"):
                 with self.subTest(branch=branch):
                     self.api[""] = json.dumps({"owner": "Organization", "default_branch": branch})
-                    self.assertEqual(instance.github_metadata(REPO), ("Organization", None))
+                    self.assertEqual(instance.github_metadata(REPO), ("Organization", None, None))
                     self.assertRaises(doctor.PolicyError, instance.effective_checks, REPO, branch)
         self.api[""] = json.dumps({"owner": "Organization"})
         _, output = self.diagnose("--github", "--repo", REPO)
         self.assertIn("VERIFIED GH_AW_AGENT_TOKEN name only", output)
         self.assertFalse(any("--slurp" in call for call in self.calls))
+        for fork, line in ((True, "FAILED   repository isn't a fork - review triage can't run in a fork"),
+                           (False, "VERIFIED repository isn't a fork\n"), (None, "UNKNOWN  repository isn't a fork - ")):
+            self.api[""] = json.dumps({"owner": "Organization", "fork": fork})
+            self.assertIn(line, self.diagnose("--github", "--repo", REPO)[1])
 
     def test_github_compares_the_required_checks_of_the_actual_branch(self):
         def checks(*items):

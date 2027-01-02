@@ -44,6 +44,11 @@ apply() {
 
 echo "Configuring $repo"
 
+if [ "$(gh api "repos/$repo" --jq .fork 2>/dev/null)" = true ]; then
+    warn "$repo is a fork, where review triage can't run"
+    manual+=("This repository is a fork. Review triage can't run in a fork, and a modernization starts only in a local session. To use the agentic workflows, make a new repository with 'Use this template' (docs/setup.md#use-this-baseline-in-a-new-repository).")
+fi
+
 echo "== Labels"
 while IFS='|' read -r name color description; do
     case "$name" in ''|'#'*) continue ;; esac

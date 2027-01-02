@@ -9,8 +9,9 @@
 #   start the next. If a check failed, let the step's session go on. After the
 #   last module, open the pull request into the default branch. Only a person
 #   merges that one. Whenever its branch changes, update the list in it.
-# - The triage sweep or a follow-up review ends. They run on the default branch,
-#   so they start this workflow with the pull request's number.
+# - The triage sweep or a follow-up review ends, or a round of review triage
+#   failed. They run on the default branch, so they start this workflow with the
+#   pull request's number.
 # - Every four hours: look after every open step, in case an event got lost or a
 #   session died, and tell a person about a step that nothing moves.
 #

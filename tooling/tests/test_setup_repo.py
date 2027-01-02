@@ -17,6 +17,7 @@ gh() {
             if [[ "${MOCK_OWNER_TYPE:-}" == 'read error' ]]; then return 1; fi
             echo "${MOCK_OWNER_TYPE:-Organization}"
             ;;
+        'api repos/example/project --jq .fork') if [[ -z "${MOCK_FORK:-}" ]]; then return 1; fi; echo "$MOCK_FORK" ;;
         'api repos/example/project --jq '*) echo 'enabled enabled' ;;
         'api --paginate repos/example/project/actions/variables?per_page=100 --jq .variables[] | select(.name == "SDD_INTAKE_ASSIGN") | .value')
             if [[ "${MOCK_INTAKE_READ_FAIL:-}" == 1 ]]; then return 1; fi
@@ -261,6 +262,14 @@ class SetupRepoTest(unittest.TestCase):
             self.assertNotIn("001-own-feature", manual)
             output, _ = self.run_setup()
             self.assertIn("not created from a template", output)
+    def test_a_fork_is_named_first(self):
+        for fork, expected in (("true", True), ("false", False), ("", False)):
+            with self.subTest(fork=fork):
+                output, stderr = self.run_setup(MOCK_FORK=fork)
+                self.assertEqual("is a fork, where review triage can't run" in stderr, expected)
+                first = output.split("== Manual steps (not performed by this script)\n", 1)[1].splitlines()[0]
+                self.assertEqual(first.startswith("  - This repository is a fork."), expected)
+
     def test_template_history_distinguishes_absent_from_unreadable(self):
         with tempfile.TemporaryDirectory() as root:
             Path(root, ".specify/assessments/003-template-idea").mkdir(parents=True)
