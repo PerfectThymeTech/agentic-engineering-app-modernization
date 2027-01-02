@@ -129,9 +129,9 @@ four hours looks for steps that nothing moves, so none gets lost.
 **What it can't prove.** Equal results for the recorded inputs don't prove equal results
 for every input. In our own trial, a rounding mistake passed with 100% coverage on both
 sides, because no case hit an exact half cent. That's why the agent also compares a few
-hundred generated inputs per module, and why reviewers look for missing values. If your
-application has rules that matter, such as money, add inputs that you know to be
-difficult to the issue.
+hundred generated inputs per module, [tests its own cases](#tools-that-test-the-cases), and
+why reviewers look for missing values. If your application has rules that matter, such as
+money, add inputs that you know to be difficult to the issue.
 
 A gap never passes silently. The summary of `Project checks` and the last pull request
 list everything that was skipped, excused or not measured. That list stays current until you
@@ -303,6 +303,25 @@ The report has to be in the LCOV, Cobertura or JaCoCo format, and it needs branc
 
 We have run those for C, Python, Java, COBOL and Rust. The others should work the same way, but
 nobody has tried them here.
+
+### Tools that test the cases
+
+Full coverage doesn't show whether a case would notice a mistake. So once per module, the agent
+puts mistakes into the new code, one at a time, and runs the cases (*mutation testing*). Its log
+in `gates.md` says how many they missed, and why the rest doesn't matter. CI doesn't repeat it,
+because it takes long.
+
+| Language | Tool | Notes |
+| --- | --- | --- |
+| Rust | [cargo-mutants](https://mutants.rs) | **We have run it.** It changes neither numbers nor `>=` into `>` |
+| JavaScript, TypeScript | [StrykerJS](https://stryker-mutator.io) | Nobody has tried it here. Its [command runner](https://stryker-mutator.io/docs/stryker-js/configuration/) can start any command |
+
+These tools run the project's own tests. So that the cases count, the agent adds a test for the
+time of the run that runs them.
+
+**A tool isn't enough.** In our first port, no case noticed when a value was rounded instead of
+cut before the next rounding. cargo-mutants tried 102 changes in that file, and the cases noticed
+all that it could build. The gap showed only when cutting and rounding were swapped on purpose.
 
 ### Cases
 

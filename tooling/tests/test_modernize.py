@@ -726,6 +726,20 @@ class ComparisonTest(Repository):
         self.cases = self.cases[:1]
         self.assertIn("module `calc` is done without a single case", self.check()[1])
 
+    def test_a_known_difference_in_the_ledger_is_listed(self):
+        self.write(f"{DIRECTORY}/gates.md", "---\nkind: modernize\nissue: 12\n---\n\n## History\n")
+        for entry in ("finished calc: no known difference: none", "known difference: two runs in the same second: `5` / `6`"):
+            subprocess.run([sys.executable, str(ROOT / "tooling/speckit/extensions/agentic/scripts/python/gates.py"), "log",
+                            "--feature-dir", DIRECTORY, entry], cwd=self.root, check=True, capture_output=True)
+        passed, text = self.check()
+        self.assertTrue(passed, text)
+        _, _, listed = text.partition("- **Different from the old code, and nobody decided it.**")
+        self.assertEqual(listed.splitlines()[1], "  - two runs in the same second: `5` / `6`")
+        self.assertNotIn("no known difference", text)
+        after = {"spec": DIRECTORY, "target": self.config["target"]}
+        points = modernize.open_points(self.root, after, {"modules": []}, self.cases, modernize.known_files(self.root), "main")
+        self.assertNotIn("two runs in the same second", "\n".join(points), "the migration is over")
+
     def test_a_rule_fits_only_the_kind_of_case_that_it_describes(self):
         for decision, problem in (
                 ({"rule": "undefined-result", "reason": "x"}, "only `kept-data` can settle a case"),
