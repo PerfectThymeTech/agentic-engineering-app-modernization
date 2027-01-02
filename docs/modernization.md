@@ -21,7 +21,7 @@ same input goes into the old and the new code, and the results must be equal.
 
    | Where | How | What you need |
    | --- | --- | --- |
-   | **On GitHub**, without your computer | Add the label `modernize:ready` | The [two secrets](setup.md#secrets-for-the-agentic-workflows) and the [agentic workflows](setup.md#turn-on-the-agentic-workflows) |
+   | **On GitHub**, without your computer | Add the label `modernize:ready` | The [two secrets](setup.md#secrets-for-the-agentic-workflows) and the [agentic workflows](setup.md#turn-on-the-agentic-workflows). Also turn off [*Require approval for workflow runs*](setup.md#manual-steps): otherwise, GitHub holds all checks of Copilot's work, and the first step never ends |
    | **In a local session**: the Copilot CLI, the Copilot app, or an IDE | Run `/speckit-agentic-modernize <issue>` in a checkout. See [what to know](#in-a-local-session) | Python 3.11, Git 2.38 and the GitHub CLI 2.48, or later versions, and the tools for both languages |
 
 That's all. The agent opens pull requests as it goes. You don't have to approve a plan,
@@ -457,6 +457,7 @@ below, for example as the data that the screen gets. For the rest, the agent ask
 | --- | --- |
 | *The modernization didn't start* | The comment says why. Fix it, and add `modernize:ready` again |
 | Nothing happens any more | Open the newest pull request into `modernization/<NNN>-<slug>`. If it waits for nothing, run **Actions → Modernization → Run workflow** with its number. If none is open, add `modernize:ready` to the issue |
+| *GitHub holds the checks of …*, or **Approve and run workflows** in the merge box | Turn off [*Require approval for workflow runs*](setup.md#manual-steps). Then select **Approve and run workflows** once for what is already held |
 | A session stopped and no new one starts | Comment `@copilot continue` on the pull request. After 8 sessions for one pull request, or one without progress, it waits for you |
 | *This needs the GitHub CLI 2.48 or later* | The package of your system can be older. Install it from [cli.github.com](https://cli.github.com) |
 | A module is done but doesn't merge | The run of **Modernization** says what it waits for. After three reviews of a kind, add `sdd:re-review`, or re-request the one from Copilot |

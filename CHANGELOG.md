@@ -29,6 +29,8 @@ as before. See the [upgrade notes](docs/versioning.md#2120-to-the-modernization-
   - Before the review of a module, the agent puts mistakes into the new code to see whether its
     cases notice them. The last pull request lists differences that were too rare to hold a
     module (#24).
+  - If GitHub holds Copilot's checks for approval, a comment says so right after the start, and
+    how to turn that off (#31).
 - The constitution (5.0.0) allows these exceptions on the branch of a modernization that a
   person asked for. `SDD gates` checks that with the default branch's scripts (#6, #21).
 

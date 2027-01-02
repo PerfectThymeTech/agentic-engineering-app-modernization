@@ -12,7 +12,8 @@ same questions again.
 
 Commands:
   start --issue N [--local]     Check the issue and create the branch. Then start a Copilot session for the next step,
-                                or with --local only name the branch.
+                                or with --local only name the branch. If GitHub holds the session's checks for
+                                approval, tell a person.
   advance (--number N | --sha SHA)
                                 Mark a finished step ready, merge a reviewed one, and start what comes next. If a check
                                 failed, let the step's session go on. Whatever stops this is said to a person.
@@ -65,9 +66,11 @@ REPAIRABLE = ("Project checks", "Dependency review")
 HOLDING = ("sdd:needs-input", "sdd:review-triage", "sdd:re-triage", "sdd:re-review", "sdd:spec-changes-requested",
            "sdd:exempt")
 SESSION_WAIT, SESSION_POLL = 1200, 30  # seconds: a session can run for minutes after its last push
+FIRST_LOOKS, FIRST_POLL = 12, 10  # Copilot's first commit and its checks normally appear within seconds
 QUIET = timedelta(hours=4)  # without any change, `watch` tells a person
 REVIEW_DUE = "the next review is due"
 WAITS = "nothing to do: it waits for an answer"
+HELD = "nothing to do: GitHub holds its checks until someone approves them"
 POINTS = ("<!-- modernization-points:start -->", "<!-- modernization-points:end -->")
 BODY_LIMIT = 60000  # GitHub allows 65536 characters
 AGENT, MODEL = "sdd-developer", "claude-opus-5.6"
@@ -444,7 +447,44 @@ def session(repo: str, run: Run, step: str, what: str) -> str:
         "custom_instructions": f"Run /speckit-agentic-modernize #{run.issue}. {what} Your pull request goes into "
                                f"`{run.branch}`, never into the default branch. Follow *Modernizing an application* in "
                                ".github/copilot-instructions.md."})
+    try:
+        first_checks(repo, run)
+    except Exception as error:  # Copilot has started. `advance` and `watch` look again.
+        print(f"::warning::Can't tell whether GitHub holds its checks: {told(error)}")
     return f"started Copilot for the step `{step}`"
+
+
+def first_checks(repo: str, run: Run) -> None:
+    """Look whether GitHub holds the checks of Copilot's first commit. If it holds all of a commit, no run ends that could
+    start this script, and the schedule would notice it only hours later."""
+    for _ in range(FIRST_LOOKS):
+        time.sleep(FIRST_POLL)
+        step = next(iter(open_pulls(repo, run.branch)), None)
+        if step and newest_runs(repo, step["head"]["sha"]):
+            tell_held(repo, step, run)
+            return
+
+
+def newest_runs(repo: str, sha: str) -> list[dict]:
+    """The newest run of each workflow on a commit of a pull request. A held one stays in the list after somebody started
+    another. Copilot's reviews have another event: GitHub holds the runs that they start whatever the setting says."""
+    runs = api(f"repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=100")["workflow_runs"]
+    return list({run["path"]: run for run in sorted(runs, key=lambda run: run["id"])}.values())
+
+
+def tell_held(repo: str, pr: dict, run: Run) -> bool:
+    """Whether GitHub holds checks of the last commit for approval. A person hears it once for each commit."""
+    import notify
+
+    sha = pr["head"]["sha"]
+    held = [f"[{one['name']}]({one['html_url']})" for one in newest_runs(repo, sha) if one["conclusion"] == "action_required"]
+    if held and sha not in {asked.get("head") for asked in notify.earlier(auto_continue.pr_comments(repo, pr["number"]), "held")}:
+        alarm(repo, pr["number"], run, f"GitHub holds the checks of {sha[:7]} until someone approves them: {', '.join(held)}", sha,
+              "1. Turn off **Require approval for workflow runs** under *Settings → Copilot → Cloud agent* "
+              f"([setup]({notify.docs_base(repo)}docs/setup.md#manual-steps)). Otherwise, GitHub holds the checks of every push by "
+              "Copilot.\n2. Select **Approve and run workflows** in the merge box of this pull request. Then it goes on by "
+              f"itself.\n\n{notify.marker('held', head=sha)}")
+    return bool(held)
 
 
 def checks(repo: str, sha: str) -> dict[str, dict]:
@@ -653,6 +693,7 @@ def advance(repo: str, number: int, idle: bool = False) -> str:
         return finish(repo, run)
     if run is None or run.final or pr["state"] != "open":
         return "nothing to do: it isn't an open step of a modernization"
+    tell_held(repo, pr, run)
     if pr["draft"] and (state := progress(repo, pr, run)) != "done":
         if state == "waits":
             return WAITS
@@ -670,6 +711,7 @@ def advance(repo: str, number: int, idle: bool = False) -> str:
     pr, run = pull(repo, number)  # The session may have pushed until now.
     if run is None or pr["state"] != "open" or pr["draft"] and progress(repo, pr, run) != "done":
         return "waiting: it changed in the meantime"
+    held = tell_held(repo, pr, run)
     request_of(repo, run.issue)
     found = checks(repo, pr["head"]["sha"])
     if failed := failed_check(found, pr["draft"]):
@@ -686,10 +728,10 @@ def advance(repo: str, number: int, idle: bool = False) -> str:
                 # It starts the reviews and the triage, and clears what a cancelled round left behind.
                 auto_continue.gh_text(["workflow", "run", "sdd-triage-sweep.yml", "--repo", repo, "--ref",
                                        os.environ["DEFAULT_BRANCH"], "-f", f"pr={number}"])
-            return f"waiting: {stop}"
+            return HELD if held else f"waiting: {stop}"
         return go_on(repo, run, pr, said)
     if blocker := check_blocker({name: check for name, check in found.items() if name in CHECKS}):
-        return f"waiting: {blocker}"
+        return HELD if held else f"waiting: {blocker}"
     # With the person's token, so that the reviews start.
     api("graphql", "POST", agent_token(), query=READY_MUTATION, variables={"id": pr["node_id"]})
     return "marked it ready for review"
@@ -894,12 +936,13 @@ def told(error: Exception) -> str:
     return notify.one_line((getattr(error, "stderr", "") or "").strip() or str(error)).rstrip(".")
 
 
-def alarm(repo: str, number: int, run: Run | None, reason: str, commit: str) -> None:
+def alarm(repo: str, number: int, run: Run | None, reason: str, commit: str, how: str = "") -> None:
     """Say it where people look: nobody reads the log of a run that started by itself. Once for each commit is enough."""
     who = api(f"repos/{repo}/issues/{run.issue if run else number}")["user"]["login"]
-    body = (f"🔔 @{who}: this modernization doesn't go on by itself: {reason.rstrip('.')}.\n\nOnce that's settled, run "
-            f"**Actions → Modernization → Run workflow** with the number of the step's pull request, or comment "
-            f"`@copilot continue` there.\n\n<!-- modernization-stopped {commit} -->")
+    how = how or ("Once that's settled, run **Actions → Modernization → Run workflow** with the number of the step's pull request, "
+                  "or comment `@copilot continue` there.")
+    body = (f"🔔 @{who}: this modernization doesn't go on by itself: {reason.rstrip('.')}.\n\n{how}\n\n"
+            f"<!-- modernization-stopped {commit} -->")
     if body not in {comment["body"] for comment in auto_continue.pr_comments(repo, number)}:
         api(f"repos/{repo}/issues/{number}/comments", "POST", body=body)
 
@@ -914,6 +957,11 @@ def stopped(repo: str, args: argparse.Namespace, error: Exception) -> None:
         # If somebody else merged or closed it meanwhile, a failed call means nothing.
         if pr["state"] == "open" or isinstance(error, Stop):
             alarm(repo, args.number, run, reason, pr["head"]["sha"])
+
+
+def sentence(said: str) -> str:
+    """With a capital letter, except for the name of a branch."""
+    return said if BRANCH.match(said) else f"{said[0].upper()}{said[1:]}"
 
 
 def cli_version() -> str:
@@ -946,7 +994,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "start":
             said = start(repo, args.issue, args.local)
             if not args.local:
-                answer(repo, args.issue, f"{said[0].upper()}{said[1:]}. From here on, it works without you and opens a pull "
+                answer(repo, args.issue, f"{sentence(said)}. From here on, it works without you and opens a pull "
                        "request for each step. If it finds something that only a person can decide, it asks there.")
         elif args.command == "finish":
             said = finish_issue(repo, args.issue)
@@ -971,7 +1019,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:
         stopped(repo, args, error)
         raise
-    print(f"{said[0].upper()}{said[1:]}.")
+    print(f"{sentence(said)}.")
     return 0
 
 

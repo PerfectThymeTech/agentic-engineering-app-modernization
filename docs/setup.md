@@ -66,7 +66,8 @@ every project; the others depend on your needs.
 
 1. **Let checks run on Copilot's pull requests.** Settings → Copilot → Cloud
    agent → turn off *Require approval for workflow runs*. Otherwise someone
-   must select **Approve and run** after every agent push. Keep it on if
+   must select **Approve and run workflows** after every agent push, and a
+   [modernization](modernization.md) stops at its first step. Keep it on if
    people you don't trust can start the agent.
 2. **Secrets.** Create [both tokens](#secrets-for-the-agentic-workflows).
 3. **Firewall.** Settings → Copilot → Cloud agent → *Internet access*: allow
