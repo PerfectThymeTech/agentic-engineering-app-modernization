@@ -1,0 +1,90 @@
+[
+  {
+    "name": "old-test-06-quote-print",
+    "why": "The old test of a quote for printed books",
+    "args": [
+      "quote",
+      "contracts.csv",
+      "SL01",
+      "print",
+      "shop",
+      "1200"
+    ],
+    "stderr": true,
+    "files": {
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nSL01;Calloway, Ines;The Salt Ledger;20.00;10.00;7.5:3000/10\nHB07;Calloway, Ines;Harbour Lights;16.00;;8;\nWG02;Böhme, Jürgen;Winter Gardens;24.00;12.00;10:5000/12.5;Pell & Marsh\nNR03;abbott, Maud;Night Roads;12.00;8.00;6\nTC04;Zeller, Oskar;Tide Charts for Beginners;30.00;;7.5:3000/10:8000/12.5\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "SL01 The Salt Ledger, print, shop\nNet price                11.00\n1200 copies             990.00\nAverage for a copy: 0.825\n",
+      "stderr": "",
+      "files": {}
+    }
+  },
+  {
+    "name": "old-test-07-quote-steps",
+    "why": "The old test of a quote that goes past a step",
+    "args": [
+      "quote",
+      "contracts.csv",
+      "TC04",
+      "print",
+      "shop",
+      "10000"
+    ],
+    "stderr": true,
+    "files": {
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nSL01;Calloway, Ines;The Salt Ledger;20.00;10.00;7.5:3000/10\nHB07;Calloway, Ines;Harbour Lights;16.00;;8;\nWG02;Böhme, Jürgen;Winter Gardens;24.00;12.00;10:5000/12.5;Pell & Marsh\nNR03;abbott, Maud;Night Roads;12.00;8.00;6\nTC04;Zeller, Oskar;Tide Charts for Beginners;30.00;;7.5:3000/10:8000/12.5\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "TC04 Tide Charts for Beginners, print, shop\nNet price                16.50\n10000 copies         16,087.50\nAverage for a copy: 1.60875\n",
+      "stderr": "",
+      "files": {}
+    }
+  },
+  {
+    "name": "old-test-08-quote-ebook",
+    "why": "The old test of a quote for e-books",
+    "args": [
+      "quote",
+      "contracts.csv",
+      "WG02",
+      "ebook",
+      "direct",
+      "200"
+    ],
+    "stderr": true,
+    "files": {
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nSL01;Calloway, Ines;The Salt Ledger;20.00;10.00;7.5:3000/10\nHB07;Calloway, Ines;Harbour Lights;16.00;;8;\nWG02;Böhme, Jürgen;Winter Gardens;24.00;12.00;10:5000/12.5;Pell & Marsh\nNR03;abbott, Maud;Night Roads;12.00;8.00;6\nTC04;Zeller, Oskar;Tide Charts for Beginners;30.00;;7.5:3000/10:8000/12.5\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "WG02 Winter Gardens, ebook, direct\nNet price                12.00\n200 copies              600.00\nAverage for a copy: 3\n",
+      "stderr": "",
+      "files": {}
+    }
+  },
+  {
+    "name": "old-test-09-quote-no-contract",
+    "why": "The old test of a quote without a contract",
+    "args": [
+      "quote",
+      "contracts.csv",
+      "XX99",
+      "print",
+      "shop",
+      "100"
+    ],
+    "stderr": true,
+    "files": {
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nSL01;Calloway, Ines;The Salt Ledger;20.00;10.00;7.5:3000/10\nHB07;Calloway, Ines;Harbour Lights;16.00;;8;\nWG02;Böhme, Jürgen;Winter Gardens;24.00;12.00;10:5000/12.5;Pell & Marsh\nNR03;abbott, Maud;Night Roads;12.00;8.00;6\nTC04;Zeller, Oskar;Tide Charts for Beginners;30.00;;7.5:3000/10:8000/12.5\n"
+    },
+    "expect": {
+      "exit": 2,
+      "stdout": "",
+      "stderr": "quote: no contract for XX99\n",
+      "files": {}
+    }
+  }
+]

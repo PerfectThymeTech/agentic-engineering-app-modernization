@@ -3,9 +3,9 @@ kind: modernize
 modernization: 029-move-the-royalty-settlement
 issue: 29
 awaiting: agent
-understand: pending
+understand: done
 step: understand
-step_state: in-progress
+step_state: done
 updated: 2027-01-02
 ---
 
@@ -29,3 +29,8 @@ anywhere else.
 
 ## History
 
+- 2027-01-02 — agent decision: two modules, quote with lib/Contracts.pm first and royalties last — only a program can reach the library, and only royalties waits for Q1
+- 2027-01-02 — agent decision: Devel::Cover with an own LCOV report (modernization/perl) — it has no report in a format that the check reads
+- 2027-01-02 — agent decision: kept-data for failed reads and writes, undefined-result for the order of titles without a contract, unused-feature for special file names and Perl settings — see [[settled]] and spec.md
+- 2027-01-02 — asked Q1: e-books count toward the steps in the code, but not in rule 4.2. Only the module royalties waits
+- 2027-01-02 — finished understand: 37 requirements, 2 modules, 10 cases recorded with Perl 5.40.1, all 36 old checks pass. modernize.py check passes. Old code that the cases reach so far: 99.4% of the lines, 75.4% of the branches

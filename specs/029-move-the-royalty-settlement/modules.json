@@ -1,0 +1,33 @@
+{
+  "modules": [
+    {
+      "name": "quote",
+      "source": ["samples/perl-royalties/lib/Contracts.pm", "samples/perl-royalties/bin/quote"],
+      "target": [
+        "samples/typescript-royalties/src/numbers.ts",
+        "samples/typescript-royalties/src/files.ts",
+        "samples/typescript-royalties/src/contracts.ts",
+        "samples/typescript-royalties/src/quote.ts",
+        "samples/typescript-royalties/src/bin/quote.ts"
+      ],
+      "status": "pending"
+    },
+    {
+      "name": "royalties",
+      "source": ["samples/perl-royalties/bin/royalties"],
+      "target": [
+        "samples/typescript-royalties/src/royalties.ts",
+        "samples/typescript-royalties/src/bin/royalties.ts"
+      ],
+      "depends_on": ["quote"],
+      "status": "blocked",
+      "question": "Q1: do e-books move the printed book up its steps, as the code does, or not, as rule 4.2 says?"
+    }
+  ],
+  "not_ported": [
+    {"path": "samples/perl-royalties/README.md", "reason": "Documentation. The new code gets its own"},
+    {"path": "samples/perl-royalties/docs/**/*", "reason": "Documentation of the rules and files. It stays valid for both sides"},
+    {"path": "samples/perl-royalties/.gitattributes", "reason": "A setting for Git, not code"},
+    {"path": "samples/perl-royalties/t/**/*", "reason": "The old tests. Their inputs are the cases old-test-*"}
+  ]
+}

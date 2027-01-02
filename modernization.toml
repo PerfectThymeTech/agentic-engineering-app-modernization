@@ -1,0 +1,65 @@
+# Compares the Perl code in samples/perl-royalties with its port to TypeScript.
+# The format is explained in docs/modernization.md.
+#
+# The application has two programs, so the first argument of a case is the name of
+# the program: `royalties` or `quote`.
+spec = "specs/029-move-the-royalty-settlement"
+
+[source]
+path = "samples/perl-royalties"
+language = "Perl 5.40.1 (package `perl` of Ubuntu 26.04)"
+# Devel::Cover only measures. The programs need nothing but `perl`.
+setup = [
+  "sudo apt-get update -q",
+  "sudo apt-get install -y -q perl libdevel-cover-perl",
+]
+# Another version can give other results, so it may not record or compare anything.
+build = ["""/usr/bin/perl -e 'die "Perl 5.40.1 is needed, this is $^V\\n" if $^V ne "v5.40.1"'"""]
+test = ["cd samples/perl-royalties && /usr/bin/prove t"]
+run = """sh -c 'program=$1; shift; exec /usr/bin/perl "$0/samples/perl-royalties/bin/$program" "$@"' {root}"""
+
+[source.coverage]
+before = ["rm -rf build/old && mkdir -p build/old"]
+run = """sh -c 'program=$1; shift; exec /usr/bin/perl "-MDevel::Cover=-silent,1,-db,$0/build/old/db,-coverage,statement,branch,condition" "$0/samples/perl-royalties/bin/$program" "$@"' {root}"""
+after = ["PERL5LIB=modernization/perl /usr/bin/cover -silent -nosummary -report lcov -outputdir build/old build/old/db"]
+report = "build/old/lcov.info"
+format = "lcov"
+
+[target]
+path = "samples/typescript-royalties"
+language = "TypeScript on Node.js 24"
+setup = ["""node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) throw new Error("Node.js 24 is needed, this is " + process.version)'"""]
+build = [
+  "npm --prefix samples/typescript-royalties ci",
+  "npm --prefix samples/typescript-royalties run build",
+]
+lint = ["npm --prefix samples/typescript-royalties run lint"]
+test = ["npm --prefix samples/typescript-royalties test"]
+run = """sh -c 'program=$1; shift; exec node "$0/samples/typescript-royalties/dist/bin/$program.js" "$@"' {root}"""
+
+[target.coverage]
+command = ["npm --prefix samples/typescript-royalties run coverage"]
+report = "samples/typescript-royalties/coverage/lcov.info"
+format = "lcov"
+files = ["samples/typescript-royalties/src/**/*.ts"]
+tests = ["samples/typescript-royalties/test/**/*.ts"]
+
+[[settled]]
+rule = "undefined-result"
+where = "`bin/royalties` line 45: the order of several titles without a contract"
+reason = "Perl lists them in the random order of a hash, another one with every run. The new code lists them in the order of their codes."
+
+[[settled]]
+rule = "unused-feature"
+where = "`lib/Contracts.pm` line 24 and `bin/royalties` line 137: characters with a meaning for Perl's `open` in a file name"
+reason = "A name such as `cat x |`, `<x`, `-` or ` x ` runs a command, reads the standard input or loses its spaces. No document, script or test uses that. The new code takes each name as it is."
+
+[[settled]]
+rule = "unused-feature"
+where = "`PERL5OPT`, `PERL5LIB`, `PERL5DB`, `PERL_UNICODE` and `PERLIO`"
+reason = "Settings of the Perl runtime that nothing in the repository sets or mentions."
+
+[[settled]]
+rule = "kept-data"
+where = "`bin/royalties` lines 43-45 and 135-140, `bin/quote` lines 30-33: a failed write"
+reason = "On a full disk, `royalties` loses a statement, payments or balances and still ends with 0. The new code reports it and ends with 2, as docs/files.md says for a file that can't be written. A case can't fill a disk."

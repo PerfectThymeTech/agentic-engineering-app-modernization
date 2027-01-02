@@ -1,0 +1,165 @@
+[
+  {
+    "name": "old-test-01-half-year",
+    "why": "The old test of a half-year: both editions, channels, steps, an agent",
+    "args": [
+      "royalties",
+      "2024-1",
+      "contracts.csv",
+      "balances.csv",
+      "sales.csv",
+      "out"
+    ],
+    "stderr": true,
+    "files": {
+      "balances.csv": "code;balance\nHB07;-250\nNR03;12.5\nSL01;-1000\nWG02;0\n",
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nSL01;Calloway, Ines;The Salt Ledger;20.00;10.00;7.5:3000/10\nHB07;Calloway, Ines;Harbour Lights;16.00;;8;\nWG02;Böhme, Jürgen;Winter Gardens;24.00;12.00;10:5000/12.5;Pell & Marsh\nNR03;abbott, Maud;Night Roads;12.00;8.00;6\nTC04;Zeller, Oskar;Tide Charts for Beginners;30.00;;7.5:3000/10:8000/12.5\n",
+      "sales.csv": "date;code;edition;channel;copies\n2024-01-15;SL01;print;shop;2400\n2024-02-12;SL01;ebook;direct;80\n2024-02-20;WG02;print;shop;1000\n2024-03-04;HB07;print;shop;150\n2024-04-18;SL01;print;shop;400\n2024-05-02;NR03;print;shop;50\n2024-05-30;WG02;ebook;direct;40\n2024-06-28;TC04;print;shop;3500\n# July\n2024-07-02;SL01;print;shop;900\n",
+      "out/.keep": ""
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "Royalties 2024-1: 7,487.50 to pay\n",
+      "stderr": "",
+      "files": {
+        "out/balances.csv": "code;balance\nHB07;-144.4\nNR03;32.3\nSL01;0\nTC04;0\nWG02;0\n",
+        "out/payments.csv": "payee;code;amount\nPell & Marsh;WG02;216.00\nBöhme, Jürgen;WG02;1224.00\nCalloway, Ines;SL01;1510.00\nZeller, Oskar;TC04;4537.50\n",
+        "out/statement.txt": "WEXCOMBE ROW PRESS, ROYALTIES 2024-1\n\nABBOTT, MAUD\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nNR03 Night Roads                       50       0       19.80       12.50        0.00       32.30\n\nBöHME, JüRGEN\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nWG02 Winter Gardens                  1000      40    1,440.00        0.00    1,440.00        0.00\n\nCALLOWAY, INES\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nHB07 Harbour Lights                   150       0      105.60     -250.00        0.00     -144.40\nSL01 The Salt Ledger                 2800      80    2,510.00   -1,000.00    1,510.00        0.00\n\nZELLER, OSKAR\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nTC04 Tide Charts for Beginners       3500       0    4,537.50        0.00    4,537.50        0.00\n"
+      }
+    }
+  },
+  {
+    "name": "old-test-02-left-out",
+    "why": "The old test of sales that are left out: wrong lines and a title without a contract",
+    "args": [
+      "royalties",
+      "2024-1",
+      "contracts.csv",
+      "balances.csv",
+      "sales.csv",
+      "out"
+    ],
+    "stderr": true,
+    "files": {
+      "balances.csv": "code;balance\nSL01;-1000\n",
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nSL01;Calloway, Ines;The Salt Ledger;20.00;10.00;7.5:3000/10\nHB07;Calloway, Ines;Harbour Lights;16.00;;8;\nWG02;Böhme, Jürgen;Winter Gardens;24.00;12.00;10:5000/12.5;Pell & Marsh\nNR03;abbott, Maud;Night Roads;12.00;8.00;6\nTC04;Zeller, Oskar;Tide Charts for Beginners;30.00;;7.5:3000/10:8000/12.5\n",
+      "sales.csv": "date;code;edition;channel;copies\n2024-01-15;SL01;print;shop;1000\n15.01.2024;SL01;print;shop;10\n2024-01-16;SL01;audio;shop;10\n2024-01-17;HB07;ebook;shop;10\n2024-01-18;SL01;print;kiosk;10\n2024-01-19;SL01;print;shop;ten\n2024-01-20;XX99;print;shop;10\n\n2024-02-20;XX99;print;shop;12\n2024-02-21;NR03;print;shop;100\n",
+      "out/.keep": ""
+    },
+    "expect": {
+      "exit": 1,
+      "stdout": "Royalties 2024-1: 0.00 to pay\nsales.csv line 3: date '15.01.2024' not valid\nsales.csv line 4: edition 'audio' not valid\nsales.csv line 5: there is no e-book\nsales.csv line 6: channel 'kiosk' not valid\nsales.csv line 7: copies 'ten' not valid\nNo contract for XX99, lines: 2\n",
+      "stderr": "",
+      "files": {
+        "out/balances.csv": "code;balance\nHB07;0\nNR03;39.6\nSL01;-175\nTC04;0\nWG02;0\n",
+        "out/payments.csv": "payee;code;amount\n",
+        "out/statement.txt": "WEXCOMBE ROW PRESS, ROYALTIES 2024-1\n\nABBOTT, MAUD\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nNR03 Night Roads                      100       0       39.60        0.00        0.00       39.60\n\nBöHME, JüRGEN\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nWG02 Winter Gardens                     0       0        0.00        0.00        0.00        0.00\n\nCALLOWAY, INES\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nHB07 Harbour Lights                     0       0        0.00        0.00        0.00        0.00\nSL01 The Salt Ledger                 1000       0      825.00   -1,000.00        0.00     -175.00\n\nZELLER, OSKAR\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nTC04 Tide Charts for Beginners          0       0        0.00        0.00        0.00        0.00\n"
+      }
+    }
+  },
+  {
+    "name": "old-test-03-returns",
+    "why": "The old test of returned copies",
+    "args": [
+      "royalties",
+      "2024-2",
+      "contracts.csv",
+      "balances.csv",
+      "sales.csv",
+      "out"
+    ],
+    "stderr": true,
+    "files": {
+      "balances.csv": "code;balance\nHB07;-145.6\nNR03;32.3\nSL01;30\n",
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nSL01;Calloway, Ines;The Salt Ledger;20.00;10.00;7.5:3000/10\nHB07;Calloway, Ines;Harbour Lights;16.00;;8;\nWG02;Böhme, Jürgen;Winter Gardens;24.00;12.00;10:5000/12.5;Pell & Marsh\nNR03;abbott, Maud;Night Roads;12.00;8.00;6\nTC04;Zeller, Oskar;Tide Charts for Beginners;30.00;;7.5:3000/10:8000/12.5\n",
+      "sales.csv": "date;code;edition;channel;copies\n2024-06-30;NR03;print;shop;500\n2024-07-01;NR03;print;shop;200\n2024-08-09;NR03;print;shop;-50\n2024-09-10;HB07;print;shop;300\n2024-10-11;HB07;print;shop;-100\n2024-12-31;SL01;print;direct;20\n",
+      "out/.keep": ""
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "Royalties 2024-2: 151.70 to pay\n",
+      "stderr": "",
+      "files": {
+        "out/balances.csv": "code;balance\nHB07;-4.8\nNR03;0\nSL01;0\nTC04;0\nWG02;0\n",
+        "out/payments.csv": "payee;code;amount\nabbott, Maud;NR03;91.70\nCalloway, Ines;SL01;60.00\n",
+        "out/statement.txt": "WEXCOMBE ROW PRESS, ROYALTIES 2024-2\n\nABBOTT, MAUD\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nNR03 Night Roads                      150       0       59.40       32.30       91.70        0.00\n\nBöHME, JüRGEN\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nWG02 Winter Gardens                     0       0        0.00        0.00        0.00        0.00\n\nCALLOWAY, INES\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nHB07 Harbour Lights                   200       0      140.80     -145.60        0.00       -4.80\nSL01 The Salt Ledger                   20       0       30.00       30.00       60.00        0.00\n\nZELLER, OSKAR\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nTC04 Tide Charts for Beginners          0       0        0.00        0.00        0.00        0.00\n"
+      }
+    }
+  },
+  {
+    "name": "old-test-04-contract-not-valid",
+    "why": "The old test of a contract that is not valid",
+    "args": [
+      "royalties",
+      "2024-1",
+      "contracts.csv",
+      "balances.csv",
+      "sales.csv",
+      "out"
+    ],
+    "stderr": true,
+    "files": {
+      "balances.csv": "code;balance\n",
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nSL01;Calloway, Ines;The Salt Ledger;20.00;10.00;7.5:3000/10\nHB07;Calloway, Ines;Harbour Lights;16.00;;8;\nW2;Nobody, Ann;Untitled;10.00;;8\n",
+      "sales.csv": "date;code;edition;channel;copies\n",
+      "out/.keep": ""
+    },
+    "expect": {
+      "exit": 2,
+      "stdout": "",
+      "stderr": "royalties: contracts.csv line 4: code 'W2' not valid\n",
+      "files": {}
+    }
+  },
+  {
+    "name": "old-test-05-sales-missing",
+    "why": "The old test of a missing sales file. The message of the system is not compared",
+    "args": [
+      "royalties",
+      "2024-1",
+      "contracts.csv",
+      "balances.csv",
+      "sales.csv",
+      "out"
+    ],
+    "files": {
+      "balances.csv": "code;balance\n",
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nSL01;Calloway, Ines;The Salt Ledger;20.00;10.00;7.5:3000/10\nHB07;Calloway, Ines;Harbour Lights;16.00;;8;\nWG02;Böhme, Jürgen;Winter Gardens;24.00;12.00;10:5000/12.5;Pell & Marsh\nNR03;abbott, Maud;Night Roads;12.00;8.00;6\nTC04;Zeller, Oskar;Tide Charts for Beginners;30.00;;7.5:3000/10:8000/12.5\n",
+      "out/.keep": ""
+    },
+    "expect": {
+      "exit": 2,
+      "stdout": "",
+      "files": {}
+    }
+  },
+  {
+    "name": "e-books-and-steps",
+    "why": "Question 1: 100 e-books are sold before 100 printed copies, and the first step ends at 100 copies",
+    "args": [
+      "royalties",
+      "2024-1",
+      "contracts.csv",
+      "balances.csv",
+      "sales.csv",
+      "out"
+    ],
+    "stderr": true,
+    "files": {
+      "contracts.csv": "code;author;title;price;ebook;steps;agent\nAB01;Calloway, Ines;Salt Roads;10.00;5.00;7.5:100/10\n",
+      "balances.csv": "code;balance\n",
+      "sales.csv": "date;code;edition;channel;copies\n2024-01-10;AB01;ebook;direct;100\n2024-02-10;AB01;print;direct;100\n",
+      "out/.keep": ""
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "Royalties 2024-1: 225.00 to pay\n",
+      "stderr": "",
+      "files": {
+        "out/balances.csv": "code;balance\nAB01;0\n",
+        "out/payments.csv": "payee;code;amount\nCalloway, Ines;AB01;225.00\n",
+        "out/statement.txt": "WEXCOMBE ROW PRESS, ROYALTIES 2024-1\n\nCALLOWAY, INES\nTitle                               Print  E-book     Royalty      Before      To pay     Balance\nAB01 Salt Roads                       100     100      225.00        0.00      225.00        0.00\n"
+      }
+    }
+  }
+]
