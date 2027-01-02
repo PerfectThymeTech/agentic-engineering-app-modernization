@@ -814,7 +814,8 @@ class MergeTest(WithHub):
         self.hub.run(4, "Dependency review")
         for change in ({"draft": True}, {"draft": False}):
             self.hub.pull(**change, **long_ago)
-            self.run_command("watch")
+            with patch.object(modernization, "escalated", return_value=False):
+                self.assertIn("GitHub holds its checks", self.run_command("watch")[1])
             self.run_command("advance", "--number", "7")
         self.assertEqual(len(self.hub.said()), 1)
         self.hub.pull(draft=True, updated_at=datetime.now(timezone.utc).isoformat())["head"]["sha"] = "d" * 40

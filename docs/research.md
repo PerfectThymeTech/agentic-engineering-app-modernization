@@ -181,8 +181,8 @@ inline; check them for changes before you rely on details.
   repository on its current plan, so merge enforcement is documented and the
   ruleset is ready to apply ([setup](setup.md)).
 - **Workflow runs on Copilot's pull requests** need approval by default. This
-  can only be changed in the web UI. A held run starts no `workflow_run`
-  event, and GitHub also holds what the end of Copilot's own run starts. So
+  can only be changed in the web UI. A held run triggers no `workflow_run`,
+  and GitHub also holds a `workflow_run` whose actor is Copilot. So
   *Modernization* looks at Copilot's first commit itself. Seen on #30 on
   2027-01-02: GitHub held its checks 4 seconds after the assignment.
 - **Copilot code review's events don't run workflows.** Runs that its
