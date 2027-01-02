@@ -107,6 +107,8 @@ SETTLED = {
     "undefined-result": "Undefined result: the old one depends on chance, so the new code has its own",
     "unused-feature": "Unused feature of the old runtime or platform: the new code doesn't have it",
 }
+# In the ledger and not in the config, because a review stays valid when only the ledger gets a new entry.
+KNOWN_DIFFERENCE = re.compile(r"^- \d{4}-\d{2}-\d{2} — known difference: (.+)$", re.M)
 # A condition in most languages: a keyword at the start of a statement or of a value, or an operator. A keyword elsewhere
 # in a line is usually a word in a comment or a text.
 CONDITION = re.compile(
@@ -1254,6 +1256,11 @@ def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: 
             f"\n  - {SETTLED[rule]}." + "".join(f"\n    - {', '.join(where)}: {reason}" for reason, where in settled[rule].items())
             for rule in SETTLED if rule in settled))
     source, target = config.get("source", {}), config["target"]
+    ledger = root / config["spec"] / "gates.md"
+    known_differences = KNOWN_DIFFERENCE.findall(ledger.read_text(encoding="utf-8")) if source and ledger.is_file() else []
+    if known_differences:
+        lines.insert(0, "**Different from the old code, and nobody decided it.** A review found these too rare to hold a step:"
+                     + "".join(f"\n  - {text}" for text in known_differences))
     if source.get("run"):
         lines.append(f"The old code ran with `{source['language']}`. If another version runs in production, it can behave "
                      "differently.")

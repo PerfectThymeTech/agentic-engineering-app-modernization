@@ -147,7 +147,20 @@ In this command:
    - A difference is a mistake in the new code until you've proved otherwise.
    - Values that change with every run get a `[[normalize]]` rule that is as narrow
      as possible.
-5. Commit and push after each finished piece, and log it with
+5. **Test the cases once, before the review.** Change the new code in one place at a
+   time, run the module's cases, and see whether one fails. Change:
+   - each operator, and each number that the code compares or calculates with. Use a tool
+     if the language has one (*Tools that test the cases* in `docs/modernization.md`), and
+     a small script for what it leaves out.
+   - each place that cuts or rounds a value: swap the two, change the number of places, or
+     leave the step out. No tool knows where that happens, and most gaps hide there.
+
+   The cases have to notice it, not only the unit tests: those repeat what you understood.
+   A change that no case notices needs one if it alters a result for valid input. Look for
+   the input, and record it from the old code. Log it with `gates.py log "cases tested:
+   <how many changes>, <how many missed>, <why the rest don't matter>"`, or that there is no
+   tool and what you did instead. None of this stays in the repository or runs in CI.
+6. Commit and push after each finished piece, and log it with
    `gates.py log "<what is done>"`. Automatic continuation counts these entries as
    progress.
 
@@ -181,6 +194,11 @@ In this command:
      After the reviewed commit, only `gates.md`, `questions.md` and `reviews/` may
      change. You never review your own step and never edit a review. If you can't start
      another agent, ask the person to review the pull request.
+
+   **A difference that the review calls too rare to hold the step:** fix it. If it stays,
+   run `gates.py log "known difference: <when>: <old result> / <new result>"`. The last pull
+   request lists these entries, and a new one needs no new review. In the cloud, the review
+   comes after your session, so start each step with the review of the one before.
 3. `gates.py log "finished <step>: <result>"`, `gates.py set step_state=done`, commit,
    and push. Without a new entry in the log and a new `status` of its module, the step
    can't merge. Locally, also fill the status block after the push:
@@ -212,8 +230,8 @@ run the failed check again with `gh run rerun <run ID>`.
 `modernize.py check`, push, and run `finish` again. The last pull request's checks and
 reviews cover it.
 
-Then stop. **Only a person merges it.** Tell them what to look at: what you settled by
-rule, the accepted gaps, the intended differences, what wasn't ported, and the drivers.
+Then stop. **Only a person merges it.** Tell them what to look at: known differences, what
+you settled by rule, the accepted gaps, the intended differences, what wasn't ported, and the drivers.
 
 ## Ask a person
 
@@ -289,6 +307,8 @@ the session. The next one starts by itself on the pull request.
 - Make the check pass by weakening it: a wider `[[normalize]]` rule, `ignore_files`,
   a test without an assertion, or real code listed as `tests`.
 - Merge into the default branch, turn on auto-merge, or use a merge queue.
+- Give people a command that you haven't run, in a description, a README or a comment.
+  Run it exactly as it's written there, on a copy if it changes something.
 
 ## Completion report
 
