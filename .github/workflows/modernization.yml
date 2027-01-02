@@ -2,7 +2,8 @@
 # No AI runs here: tooling/ci/modernization.py reads the live state and decides.
 #
 # - Somebody with write access adds `modernize:ready` to an issue: check the
-#   issue, create its branch, and start Copilot on the first step.
+#   issue, create its branch, and start Copilot on the first step. If GitHub
+#   holds its checks for approval, say so: no workflow_run event follows then.
 # - A workflow run on one of its step pull requests ends: mark a finished step
 #   ready for review, merge a reviewed one into the modernization branch, and
 #   start the next. If a check failed, let the step's session go on. After the
@@ -48,9 +49,11 @@ jobs:
       group: modernization-issue-${{ github.event.issue.number }}
       cancel-in-progress: false
     permissions:
+      # To see whether GitHub holds the checks of Copilot's pull request, and to say so there.
+      actions: read
       contents: write
       issues: write
-      pull-requests: read
+      pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
       AGENT_TOKEN: ${{ secrets.GH_AW_AGENT_TOKEN }}

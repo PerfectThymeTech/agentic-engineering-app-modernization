@@ -43,7 +43,7 @@ class Hub:
         self.comments = {"5": {"html_url": DECISION, "user": {"login": "owner", "type": "User"}}}
         self.pulls, self.checks, self.writes, self.branches, self.started = {}, {}, [], [BRANCH], []
         self.behind, self.files, self.copilot, self.variables = 0, {}, [], {}
-        self.folders, self.tip, self.tokens = {"legacy"}, "b" * 40, {}
+        self.folders, self.tip, self.tokens, self.runs = {"legacy"}, "b" * 40, {}, []
 
     def missing(self, path):
         return subprocess.CalledProcessError(1, ["gh", "api", path], stderr="HTTP 404")
@@ -58,6 +58,10 @@ class Hub:
             return {"default_branch": "main"}
         if path == "issues/12":
             return self.issue
+        if path.startswith("actions/runs?"):
+            # Copilot's reviews start runs, too. GitHub holds those whatever the setting says.
+            assert "&event=pull_request&" in path, path
+            return {"workflow_runs": [run for run in self.runs if run["head_sha"] in path]}
         if path.startswith("actions/"):
             if self.variables == "HTTP 403" or self.variables == "HTTP 422" and "organization" in path:
                 raise subprocess.CalledProcessError(1, ["gh", "api", path], stderr=self.variables)
@@ -107,6 +111,10 @@ class Hub:
 
     def read_file(self, repo, path, ref, **_):
         return self.files.get((path, ref), "")
+
+    def run(self, number, name, conclusion="action_required", sha="c" * 40):
+        self.runs.insert(0, {"id": number, "name": name, "path": f".github/workflows/{name}.yml", "head_sha": sha,
+                             "conclusion": conclusion, "html_url": f"https://github.com/{REPO}/actions/runs/{number}"})
 
     def pull(self, number=7, base=BRANCH, head="copilot/port-tax", **more):
         self.pulls[number] = {
@@ -569,7 +577,7 @@ class MergeTest(WithHub):
                                     (modernization, "review_blocker", lambda repo, pr: self.blocker),
                                     (modernization, "judged", lambda repo, pr, run: self.wrong),
                                     (modernization, "fetch", lambda *branches: None),
-                                    (modernization, "SESSION_WAIT", 0),
+                                    (modernization, "SESSION_WAIT", 0), (modernization, "FIRST_POLL", 0),
                                     (auto_continue, "branch_runs", lambda repo, branch: self.running),
                                     (auto_continue, "pr_comments", lambda repo, number: [*self.comments, *self.hub.said()])):
             self.enterContext(patch.object(target, name, value))
@@ -788,6 +796,80 @@ class MergeTest(WithHub):
         self.assertIn("marked it ready for review", self.run_command("advance", "--number", "7")[1].lower())
         self.assertEqual(ready()[0][2]["variables"], {"id": "PR7"})
 
+    def test_checks_that_github_holds_are_said_at_once(self):
+        self.ledger("c" * 40, "tax ported", step_state="done")
+        self.hub.checks = {"SDD gates": {"conclusion": "success"}}
+        long_ago = {"updated_at": "2026-12-10T10:00:00Z"}
+        self.hub.pull(draft=True, **long_ago)
+        # An edit of the pull request started the second run of SDD gates. GitHub holds only what a push starts.
+        for number, name, conclusion in ((1, "CI", "action_required"), (2, "SDD gates", "action_required"), (3, "SDD gates", "success")):
+            self.hub.run(number, name, conclusion)
+        self.assertIn("GitHub holds its checks", self.run_command("advance", "--number", "7")[1])
+        notice, = self.hub.said()
+        for text in ("\U0001f514 @owner: this modernization", f"ccccccc until someone approves them: [CI](https://github.com/{REPO}/actions/runs/1).",
+                     "**Require approval for workflow runs**", "**Approve and run workflows**"):
+            self.assertIn(text, notice["body"])
+        self.assertNotIn("SDD gates", notice["body"])
+        # Once for each commit, also if less is held now, and also for a step that is ready or a session that still works.
+        self.hub.run(4, "Dependency review")
+        for change in ({"draft": True}, {"draft": False}):
+            self.hub.pull(**change, **long_ago)
+            with patch.object(modernization, "escalated", return_value=False):
+                self.assertIn("GitHub holds its checks", self.run_command("watch")[1])
+            self.run_command("advance", "--number", "7")
+        self.assertEqual(len(self.hub.said()), 1)
+        self.hub.pull(draft=True, updated_at=datetime.now(timezone.utc).isoformat())["head"]["sha"] = "d" * 40
+        self.ledger("d" * 40, step_state="in-progress")
+        self.hub.run(5, "CI", sha="d" * 40)
+        self.running = [{"path": auto_continue.AGENT_PATH, "id": 1, "created_at": "2026-12-10T10:00:00Z", "status": "in_progress"}]
+        self.assertIn("Copilot still works on it", self.run_command("watch")[1])
+        self.assertEqual(len(self.hub.said()), 2)
+        # It pushes once more while this run waits for its end.
+        self.hub.pull(draft=True)
+        self.ledger("e" * 40, "tax ported", step_state="done")
+        self.hub.run(6, "CI", sha="e" * 40)
+
+        def ends(repo, branch, wait):
+            self.hub.pulls[7]["head"]["sha"] = "e" * 40
+            return True
+
+        with patch.object(modernization, "session_ended", ends):
+            self.assertIn("GitHub holds its checks", self.run_command("advance", "--number", "7")[1])
+        self.assertEqual(len(self.hub.said()), 3)
+        # Somebody approved them.
+        self.hub.writes.clear()
+        self.hub.runs[0]["conclusion"] = "success"
+        self.run_command("watch")
+        self.assertEqual(self.hub.said(), [])
+
+    def test_a_new_session_shows_whether_github_holds_its_checks(self):
+        # Then no run ends, and nothing starts this script.
+        run = modernization.Run(NAME, False)
+        looks = []
+
+        def copilot(_):
+            looks.append(1)
+            if len(looks) == 2:
+                self.hub.pull(draft=True)
+            if len(looks) == 3:
+                self.hub.run(1, "CI", self.conclusion)
+
+        for self.conclusion, count in (("action_required", 1), (None, 0)):
+            looks.clear()
+            self.hub.pulls.clear()
+            self.hub.runs.clear()
+            self.hub.writes.clear()
+            with patch.object(modernization.time, "sleep", copilot):
+                self.assertEqual(modernization.proceed(REPO, run), "started Copilot for the step `print`")
+            self.assertEqual((len(looks), len(self.hub.said())), (3, count))
+        # Copilot has started, whatever happens here.
+        self.hub.pulls.clear()
+        self.assertEqual(modernization.proceed(REPO, run), "started Copilot for the step `print`")
+        with patch.object(modernization, "first_checks", side_effect=subprocess.CalledProcessError(1, "gh", stderr="HTTP 502")), \
+                redirect_stdout(StringIO()) as out:
+            self.assertEqual(modernization.proceed(REPO, run), "started Copilot for the step `print`")
+        self.assertIn("::warning::", out.getvalue())
+
     def test_a_finished_step_with_a_problem_goes_back_to_its_session(self):
         self.ledger("c" * 40, "tax ported", step_state="done")
         for draft, checks, wrong, problem in (
@@ -932,6 +1014,10 @@ class MergeTest(WithHub):
         self.assertEqual(self.hub.writes, [])
         self.hub.branches.append("modernization/012-other")
         self.assertIn("has several branches", self.run_command("start", "--issue", "12", "--local")[1])
+        self.hub.branches.pop()
+        with patch.object(modernization, "answer") as answer:
+            self.assertEqual(self.run_command("start", "--issue", "12")[0], 0)
+        self.assertTrue(answer.call_args[0][2].startswith(f"{BRANCH}: started Copilot for the step `"), answer.call_args)
         self.hub.folders = set()
         with patch.object(modernization, "answer") as answer:
             code, text = self.run_command("start", "--issue", "12")
