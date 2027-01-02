@@ -840,7 +840,8 @@ def finish(repo: str, run: Run) -> str:
 
 ## Summary
 
-{subject}: every module is ported. For the same input, the new code gives the same results as the old code.
+{subject}: every module is ported. For the same input, the new code gives the same results as the old code, except where
+this list says otherwise.
 
 ### What no check can judge
 

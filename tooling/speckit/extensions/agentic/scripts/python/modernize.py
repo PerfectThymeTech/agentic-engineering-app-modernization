@@ -29,6 +29,10 @@ measured new code or a driver.
 reaches, a file that the coverage report leaves out, or a report without branch data. Only an `[[exception]]` with a
 link to a person's decision lets such a gap pass. Whatever `check` skips or can't judge is in the summary.
 
+The new code may differ from the old in a case with a `decision`: a link to a person's, or the constitution's rule
+`kept-data`. Nobody decided about a case that a rule settles, so it doesn't count for the old code's coverage. The other
+rules let no case pass. `[[settled]]` only lists where an agent used one.
+
 `[source]` may be missing only after the migration, when the default branch (`--main`) already has the same
 modernization because a person merged it. The cases are then regression tests of the new code, `record` stores what the
 new code does, and `modules.json` no longer binds anybody.
@@ -72,13 +76,14 @@ LISTED = 20  # names in one sentence
 
 COMMANDS = {"setup", "build", "test"}
 KEYS = {
-    "": {"spec", "source", "target", "normalize", "exception", "timeout_seconds"},
+    "": {"spec", "source", "target", "normalize", "exception", "settled", "timeout_seconds"},
     "source": COMMANDS | {"path", "language", "run", "coverage"},
     "source.coverage": {"before", "run", "env", "after", "report", "format", "without_code"},
     "target": COMMANDS | {"path", "language", "lint", "run", "coverage"},
     "target.coverage": {"command", "report", "format", "files", "tests", "without_code"},
     "normalize": {"pattern", "replace", "reason"},
     "exception": {"rule", "path", "code", "reason", "decision"},
+    "settled": {"rule", "where", "reason"},
 }
 # Optional commands. Each one that isn't set is a check that didn't happen, so the summary says so.
 UNSET = {
@@ -94,6 +99,13 @@ RULES = {
     "old-code-not-measured": "no tool measures which lines or branches of the old code the cases reach",
     "branches-not-measured": "no tool measures branches for this language",
     "not-covered": "a line or branch that no test can reach",
+}
+# The constitution's four rules, in the words of the last pull request.
+SETTLED = {
+    "kept-data": "Kept data: the old code loses, mixes up or hides it for a technical reason, and the new code doesn't",
+    "beyond-a-field": "Beyond a field: the new code does what the old code does, although a document says something else",
+    "undefined-result": "Undefined result: the old one depends on chance, so the new code has its own",
+    "unused-feature": "Unused feature of the old runtime or platform: the new code doesn't have it",
 }
 # A condition in most languages: a keyword at the start of a statement or of a value, or an operator. A keyword elsewhere
 # in a line is usually a word in a comment or a text.
@@ -205,7 +217,7 @@ def new_coverage_problems(root: Path, coverage: object) -> list[str]:
 
 
 def config_problems(root: Path, config: dict) -> list[str]:
-    for key in ("normalize", "exception"):
+    for key in ("normalize", "exception", "settled"):
         if not isinstance(config.get(key, []), list) or not all(isinstance(item, dict) for item in config.get(key, [])):
             return [f"write each rule as `[[{key}]]`"]
     problems = unknown_keys(config, "", CONFIG)
@@ -250,6 +262,13 @@ def config_problems(root: Path, config: dict) -> list[str]:
               else {"path", "code"} & rule.keys()):
             problems.append(f"{label}: only `not-covered` names a `path` and the `code` of the line, and it needs both")
         problems.extend(f"{label}: {problem}" for problem in decision_problems(rule))
+    for index, rule in enumerate(config.get("settled", []), 1):
+        label = f"[[settled]] {index}"
+        problems += unknown_keys(rule, "settled", label)
+        if rule.get("rule") not in list(SETTLED):
+            problems.append(f"{label}: `rule` must be one of {', '.join(SETTLED)}")
+        if not _said(rule.get("where")) or not _said(rule.get("reason")):
+            problems.append(f"{label}: needs `where` and a `reason`")
     return problems
 
 
@@ -438,9 +457,9 @@ def module_gaps(root: Path, config: dict, plan: dict, cases: list[dict], known: 
                 for path in sorted(old - matching(root, [*named, *left_out], known))]
     problems += [f"modules.json names `{path}`, but the old code has no such file" for path in named
                  if not matching(root, [path], old)]
-    tested = {case["module"] for case in cases}
+    tested = {case["module"] for case in cases if not by_rule(case)}
     names = {module["name"] for module in plan["modules"]}
-    problems += [f"{CASES}/{name}: no module has this name" for name in sorted(tested - names)]
+    problems += [f"{CASES}/{name}: no module has this name" for name in sorted({case["module"] for case in cases} - names)]
     measured = matching(root, target["coverage"]["files"], known)
     tests = matching(root, target["coverage"].get("tests", []), known)
     for module in plan["modules"]:
@@ -450,7 +469,7 @@ def module_gaps(root: Path, config: dict, plan: dict, cases: list[dict], known: 
         if module["status"] != "done":
             continue
         if module["name"] not in tested:
-            problems.append(f"{label} is done without a single case")
+            problems.append(f"{label} is done without a single case, apart from what a rule settles")
         problems += [f"{label} is done, but `{path}` doesn't exist" for path in module["target"]
                      if not matching(root, [path], known)]
         ported = matching(root, module["target"], known)
@@ -505,10 +524,20 @@ def case_problems(case: object) -> list[str]:
         problems += [f"`{name}` must be a relative path" for name in [*files, *expect["files"]] if not _relative(name)]
     except ValueError as error:
         problems.append(str(error))
-    if "decision" in case:
-        problems += decision_problems(case["decision"]) if isinstance(case["decision"], dict) else [
-            "`decision` needs a `reason` and the link to a person's `decision`"]
+    decision = case.get("decision", {})
+    if not isinstance(decision, dict) or {"rule", "decision"} <= decision.keys():
+        problems.append("`decision` needs a `reason`, and either a `rule` or the link to a person's `decision`")
+    elif "rule" in decision:
+        problems += [] if _said(decision.get("reason")) else ["`reason` is missing"]
+        problems += [] if decision["rule"] == "kept-data" else [
+            "only `kept-data` can settle a case. What another rule settles belongs into a `[[settled]]` entry"]
+    elif "decision" in case:
+        problems += decision_problems(decision)
     return problems
+
+
+def by_rule(case: dict) -> bool:
+    return "rule" in case.get("decision", {})
 
 
 def load_cases(root: Path) -> list[dict]:
@@ -1122,6 +1151,7 @@ def compare_old(root: Path, config: dict, plan: dict, cases: list[dict], known: 
     done = {module["name"] for module in plan["modules"] if module["status"] == "done"}
     both = [case for case in cases if case["module"] in done]
     finished_only = 0 < len(both) < len(cases)
+    counted = [case for case in (both if finished_only else cases) if not by_rule(case)]
     problems: list[str] = []
     silent: list[str] = []
 
@@ -1131,18 +1161,20 @@ def compare_old(root: Path, config: dict, plan: dict, cases: list[dict], known: 
         silent.extend(said)
         return []
 
-    if measures := coverage is not None and bool(cases):
+    if measures := coverage is not None and bool(counted):
         report, failed = measure(
             root, coverage,
             lambda: execute(coverage.get("before", []), root, "the preparation of the old code's coverage"),
-            lambda: run(coverage.get("run", source["run"]), both if finished_only else cases, coverage.get("env")),
+            lambda: run(coverage.get("run", source["run"]), counted, coverage.get("env")),
             lambda: execute(coverage.get("after", []), root, "the coverage report of the old code"))
-    if finished_only or not measures:
-        run(source["run"], [case for case in cases if case not in both] if measures else cases)
+    if rest := [case for case in cases if not measures or case not in counted]:
+        run(source["run"], rest)
     decided = sum("decision" in case for case in cases)
     errors = sum(bool(case["expect"]["exit"]) for case in cases if "expect" in case)
     notes = [f"Cases that the old code has to confirm: {len(cases) - decided} of {len(cases)}. "
              f"In {errors} of them, it ends with an error."]
+    if ruled := sum(map(by_rule, cases)):
+        notes[0] += f" {ruled} settled by rule {'does' if ruled == 1 else 'do'}n't count for the coverage."
     if silent:
         notes.append(f"Cases in which the old code writes error output that isn't compared: {len(silent)}, for example "
                      f"{silent[0]}.")
@@ -1213,7 +1245,18 @@ def listing(commands: list[str], warning: str) -> str:
 def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: set[str], main: str) -> list[str]:
     """What the person who merges has to know, because no check can judge it."""
     lines = [text for (side, key), text in UNSET.items() if side in config and not config[side].get(key)]
+    settled: dict[str, dict[str, list[str]]] = {}
+    for entry in [*({**case["decision"], "where": f"`{case['id']}`"} for case in cases if by_rule(case)),
+                  *config.get("settled", [])]:
+        settled.setdefault(entry["rule"], {}).setdefault(entry["reason"], []).append(entry["where"])
+    if settled:
+        lines.insert(0, "**Settled by rule, without asking a person.** To change one, say so before the merge:" + "".join(
+            f"\n  - {SETTLED[rule]}." + "".join(f"\n    - {', '.join(where)}: {reason}" for reason, where in settled[rule].items())
+            for rule in SETTLED if rule in settled))
     source, target = config.get("source", {}), config["target"]
+    if source.get("run"):
+        lines.append(f"The old code ran with `{source['language']}`. If another version runs in production, it can behave "
+                     "differently.")
     measured = source.get("coverage", {})
     for what, commands, warning in (
             ("prepare or run the old code", [*source.get("setup", []), *source.get("build", []), source.get("run")],
@@ -1227,7 +1270,7 @@ def open_points(root: Path, config: dict, plan: dict, cases: list[dict], known: 
         where = f" (`{rule['path']}`: `{' / '.join(rule['code'].split(chr(10)))}`)" if rule["rule"] == "not-covered" else ""
         lines.append(f"Exception: {RULES[rule['rule']]}{where}. {rule['reason']} ([decision]({rule['decision']}))")
     lines += [f"Different on purpose: `{case['id']}`. {case['decision']['reason']} "
-              f"([decision]({case['decision']['decision']}))" for case in cases if "decision" in case]
+              f"([decision]({case['decision']['decision']}))" for case in cases if "decision" in case and not by_rule(case)]
     lines += [f"Not compared: what matches `{rule['pattern']}`, in {hidden_by(rule, cases)} of {len(cases)} cases. {rule['reason']}"
               for rule in config.get("normalize", [])]
     ignored: dict[str, list[str]] = {}

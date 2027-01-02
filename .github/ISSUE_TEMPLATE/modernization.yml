@@ -9,7 +9,7 @@ body:
         **Before you start:** add the old code and its tests to this repository, in a folder of their own.
 
         **To start:** add the label `modernize:ready`, or run `/speckit-agentic-modernize <issue>` in a local session.
-        The agent then works on its own and asks only what the old code leaves open.
+        The agent then works on its own and asks only when it matters.
         See [how it works](../blob/main/docs/modernization.md).
 
   - type: input
@@ -20,6 +20,13 @@ body:
       placeholder: legacy
     validations:
       required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version in production (optional)
+      description: The compiler or interpreter that runs the old code today. Another version can give other results.
+      placeholder: Python 2.7.18
 
   - type: input
     id: target
@@ -35,3 +42,10 @@ body:
     attributes:
       label: Constraints (optional)
       description: What else the agent has to know, for example what must not change, what isn't needed any more, or how the old code is built.
+
+  - type: textarea
+    id: outside
+    attributes:
+      label: Used outside of this repository (optional)
+      description: Scripts, settings or features of the old runtime that you use, but that aren't in this repository. The agent can't see them, so it would leave them out.
+      placeholder: Our job scheduler sets the variable DATA_PATH to choose the folder.

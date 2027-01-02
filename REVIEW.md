@@ -132,13 +132,21 @@ say which ones count, for every person and agent that checks them:
 A pull request into or from a branch `modernization/<NNN>-<slug>` follows
 *Modernizations* in the constitution: no clarify round, no approval and no
 convergence, so don't ask for them. `SDD gates` checks that the branch belongs to an
-issue that a person opened for it. The old code is the reference. A difference in
-behavior that no person decided is BLOCKING, and so is a question that the
-constitution reserves for a person and that an agent settled itself. *MINOR* above is
-milder about logs, measurements and missing documents. That doesn't apply here. What the
-application writes to a log is behavior, too. A wrong measurement, or a gap that nobody
-recorded, is a missing proof and also BLOCKING. What a module leaves for a later one is no
-finding.
+issue that a person opened for it. The old code is the reference. These are BLOCKING:
+
+- a difference in behavior that neither a person nor one of the constitution's four rules
+  decided;
+- a recorded rule that doesn't fit its case, and a question that the constitution
+  reserves for a person and that an agent settled itself;
+- a wrong measurement, or a gap that nobody recorded: a proof is missing.
+
+**Look for harm, not only for equality.** Where the old code loses or mixes up data for a
+technical reason, the new code shouldn't. **Too rare to hold a step:** *Normal use* above
+applies here, too. Its exception for lost data counts only if the old code keeps that data.
+
+*MINOR* above is milder about logs, measurements and missing documents. That doesn't
+apply here: what the application writes to a log is behavior, too. What a module leaves
+for a later one is no finding.
 
 ### Evidence by scope
 

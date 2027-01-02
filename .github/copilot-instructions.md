@@ -368,12 +368,16 @@ request comment started you, read it first: it usually answers questions
 - **The old code is the reference.** Its behavior decides, also where it looks
   wrong. Expected results come only from running it (`modernize.py record`). Never
   write or edit them, and never change the old code.
-- **Ask only about real gaps,** all together in one round: the old code contradicts
-  its tests or a written rule that affects results, behavior can't be tested or
-  measured, the old code can't run here, a dependency has no equivalent, or the new code
-  would behave differently or keep a security or privacy problem. Recommend what the old code does
-  today unless that does harm. Settle everything else yourself and log it. Never
-  answer one of these questions for a person.
+- **Ask only when it matters,** all together in one round: a calculation, a business
+  rule or another result for valid, ordinary input is in doubt; a documented message,
+  return code or file layout would change; a security or privacy problem would stay; a
+  dependency has no equivalent, or the old code can't run here; or the new code would
+  behave differently, or something can't be tested or measured, and none of the
+  constitution's four rules certainly applies. Recommend what the old code does today
+  unless that does harm. Settle everything else yourself and log it. Never answer one
+  of these questions for a person.
+- **Record each use of a rule** with its reason: in the case, or under `[[settled]]` in
+  `modernization.toml`. If you aren't sure that a rule applies, ask.
 - **Never weaken the check to pass it.** Every gap that it lets through needs a link to
   a person's decision or a reason in the plan, and the last pull request lists them all.
 - **You never review your own step.** GitHub's reviews do it, or a separate agent
