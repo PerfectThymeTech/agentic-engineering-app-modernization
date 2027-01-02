@@ -67,3 +67,4 @@ anywhere else.
 - 2027-01-02 — cases for values that are cut or rounded before a later rounding, for a century in lwdatx and for the limit of the support scheme. They came from changing every operator and number of the new code, one at a time. Old and new agree on all of them
 - 2027-01-02 — files that GnuCOBOL 3.1 accepts and 3.2 refuses are in spec.md and the README, with a command that repairs them. They were compared with version 3.1.2. The setup now checks the version of GnuCOBOL
 - 2027-01-02 — agent decision (rule Beyond a field): a comment in TARIFF with more than 34 characters stays a file error, status 06 — the manual names no limit for comments, GnuCOBOL 3.2 stops there, and no result depends on the text. GnuCOBOL 3.1 ignores it
+- 2027-01-02 — fixed after the review of e3ccbeb: the command that repairs files from GnuCOBOL 3.1 counts bytes and removes each CR, the table names a CR in a line, and a case covers a negative use of a period

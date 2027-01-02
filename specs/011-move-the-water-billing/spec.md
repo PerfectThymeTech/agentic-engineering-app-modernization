@@ -25,9 +25,9 @@ field by field. It isn't repeated here.
 
 **Reference.** The README asks for "GnuCOBOL 3" and installs Ubuntu's package `gnucobol3`.
 On the current Ubuntu LTS (26.04), which also runs the checks, that is GnuCOBOL 3.2. All
-results come from that version. Ubuntu 24.04 has 3.1.2. Both calculate the same, and the eight
-old tests pass with both. But 3.1.2 reads text files that 3.2 refuses, also harmless ones. See
-*Files that GnuCOBOL 3.1 still accepts*.
+results come from that version. Ubuntu 24.04 has 3.1.2. Both calculate the same with valid
+records, and the eight old tests pass with both. But 3.1.2 reads text files that 3.2 refuses,
+also harmless ones. See *Files that GnuCOBOL 3.1 still accepts*.
 
 ## Files (all programs)
 
@@ -432,26 +432,33 @@ compared with version 3.1.2:
 
 | In the file | Example | 3.1.2 | 3.2 and the new programs |
 | --- | --- | --- | --- |
-| The last line has its full length, but no line feed | PARMIN with `202403280042` and nothing after it. Also TARIFF, BILLS, DATEREQ, and TRANIN with 30 columns | Reads it | Status 06 |
+| The last line is full and has no line feed | PARMIN with `202403280042` and nothing after it. Also TARIFF, BILLS, DATEREQ, and TRANIN with 30 columns | Reads it | Status 06. They read a shorter last line |
 | Blanks after the last column | A blank after `202403280042`, or TRANIN with lines of 80 columns | Ignores them | Status 06 |
 | Text after the last column | A note after a tariff | Ignores it | Status 06 |
-| A comment in TARIFF with more than 34 characters | `* TARIFFS FROM 2024, DECIDED IN NOVEMBER` | Ignores it | Status 06 |
-| Lines end with CR LF, but the last one only with CR or with nothing | | Reads it | Status 06 if the line has its full length or ends with CR |
-| A control character, for example the end-of-file character of DOS (byte 26) | | Takes it as text | Status 09 |
-| A tab or a form feed in a column that is printed | | Writes it | Status 71 |
+| A comment in TARIFF with more than 34 bytes | `* TARIFFS FROM 2024, DECIDED IN NOVEMBER` | Ignores it | Status 06 |
+| Lines end with CR LF, but the last one only with CR or with nothing | | Reads it | Status 06 if the line is full or ends with CR |
+| A CR in the middle of a line | | Ignores it | Status 09, or 06 if the line is then too long |
+| Another control character, for example the end-of-file character of DOS (byte 26) | | Takes it as text | Status 09, or 06 after the last column |
+| A tab or a form feed in a column that is printed | | Writes it | Status 71 (FR-004) |
 
 *File layouts* says that a line feed ends each line and that blanks at its end aren't stored. So
 most of these files don't follow it. It names no limit for a comment. The new program keeps what
 the old one does with version 3.2, by the rule *Beyond a field* of the constitution: the text
 doesn't fit into its record, and no result depends on it.
 
-The message names the file. With PARMIN and TARIFF, the program stops before it writes anything.
-With the other files, it stops at the line in question, so its output isn't complete. One command
-repairs status 06. It cuts each line after the last column and adds a missing line feed:
+With PARMIN and TARIFF, `lwbill` stops before it writes anything. With the other files, the
+programs stop at the line in question, so their output isn't complete. The messages of `lwbill`
+and `lwsumm` name the file.
+
+One command repairs all files with status 06. It reads them as version 3.1.2 does: it removes
+each CR, cuts what comes after the last column, and ends the last line with a line feed.
 
 ```bash
-cut -c1-34 TARIFF > TARIFF.new    # PARMIN 12, TRANIN 30, BILLS 107, DATEREQ 29
+tr -d '\r' < TARIFF | cut -b1-34 > TARIFF.new    # PARMIN 12, TRANIN 30, BILLS 107, DATEREQ 29
 ```
+
+Keep the old file, and compare both. The command doesn't change other control characters in the
+columns of the record. Whoever knows the file has to correct them.
 
 Numbers that contain blanks or other characters can also count differently in 3.1.2 (FR-013). The
 most harmless example is a date of the last reading that consists of blanks in CUSTIN. Version
