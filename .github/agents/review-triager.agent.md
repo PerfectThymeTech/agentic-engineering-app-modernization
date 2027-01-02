@@ -101,7 +101,8 @@ finding that waits for a person, never holds back a fix that meets the rubric.
   checks.
 
 **Modernizations:** no design was approved there, so a fix may also change
-`spec.md`, `plan.md` and `modules.json`. The measure is the old code:
+`spec.md`, `plan.md` and `modules.json`, or add a `known difference: …` to the history of
+`gates.md`. The measure is the old code:
 
 - **Apply** what brings the new code closer to the old one's behavior, adds a case,
   or improves the new code without changing what it does. When several fixes are

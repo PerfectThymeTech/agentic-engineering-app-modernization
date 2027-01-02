@@ -143,6 +143,7 @@ issue that a person opened for it. The old code is the reference. These are BLOC
 **Look for harm, not only for equality.** Where the old code loses or mixes up data for a
 technical reason, the new code shouldn't. **Too rare to hold a step:** *Normal use* above
 applies here, too. Its exception for lost data counts only if the old code keeps that data.
+Name such a difference in the review's text. If it stays, the last pull request lists it.
 
 *MINOR* above is milder about logs, measurements and missing documents. That doesn't
 apply here: what the application writes to a log is behavior, too. What a module leaves

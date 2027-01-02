@@ -26,6 +26,9 @@ as before. See the [upgrade notes](docs/versioning.md#2120-to-the-modernization-
   - Questions only when it matters, all in one round. No plan approval. Four rules settle rare
     technical cases, and the last pull request lists each one. The form asks what the agent
     can't see: the version in production, and what is used outside of the repository (#19).
+  - Before the review of a module, the agent puts mistakes into the new code to see whether its
+    cases notice them. The last pull request lists differences that were too rare to hold a
+    module (#24).
 - The constitution (5.0.0) allows these exceptions on the branch of a modernization that a
   person asked for. `SDD gates` checks that with the default branch's scripts (#6, #21).
 
