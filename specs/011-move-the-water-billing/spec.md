@@ -25,8 +25,9 @@ field by field. It isn't repeated here.
 
 **Reference.** The README asks for "GnuCOBOL 3" and installs Ubuntu's package `gnucobol3`.
 On the current Ubuntu LTS (26.04), which also runs the checks, that is GnuCOBOL 3.2. All
-results come from that version. Ubuntu 24.04 has 3.1.2, which treats damaged files
-differently (see FR-003, FR-004 and FR-013). The eight old tests pass with both.
+results come from that version. Ubuntu 24.04 has 3.1.2. Both calculate the same, and the eight
+old tests pass with both. But 3.1.2 reads text files that 3.2 refuses, also harmless ones. See
+*Files that GnuCOBOL 3.1 still accepts*.
 
 ## Files (all programs)
 
@@ -422,6 +423,40 @@ These are all the situations that were found:
 | An output file is locked by another process (FR-005) | Empty it, and then stop with status 61 | Stop with status 61 and leave it as it is | Test |
 | Two runs write the same file, and the first one is at its last block (FR-005) | Let the second run write into it | Status 61 for the second run | Test |
 | A program is started with at least two closed standard streams (FR-009) | Write their messages or GnuCOBOL's warnings into one of the files | Discard what would go to a closed stream | Test |
+
+## Files that GnuCOBOL 3.1 still accepts
+
+Whoever runs the old programs with GnuCOBOL 3.1 today can have files that work there, but stop
+version 3.2 and the new programs with return code 16. Most of these files look harmless. This was
+compared with version 3.1.2:
+
+| In the file | Example | 3.1.2 | 3.2 and the new programs |
+| --- | --- | --- | --- |
+| The last line has its full length, but no line feed | PARMIN with `202403280042` and nothing after it. Also TARIFF, BILLS, DATEREQ, and TRANIN with 30 columns | Reads it | Status 06 |
+| Blanks after the last column | A blank after `202403280042`, or TRANIN with lines of 80 columns | Ignores them | Status 06 |
+| Text after the last column | A note after a tariff | Ignores it | Status 06 |
+| A comment in TARIFF with more than 34 characters | `* TARIFFS FROM 2024, DECIDED IN NOVEMBER` | Ignores it | Status 06 |
+| Lines end with CR LF, but the last one only with CR or with nothing | | Reads it | Status 06 if the line has its full length or ends with CR |
+| A control character, for example the end-of-file character of DOS (byte 26) | | Takes it as text | Status 09 |
+| A tab or a form feed in a column that is printed | | Writes it | Status 71 |
+
+*File layouts* says that a line feed ends each line and that blanks at its end aren't stored. So
+most of these files don't follow it. It names no limit for a comment. The new program keeps what
+the old one does with version 3.2, by the rule *Beyond a field* of the constitution: the text
+doesn't fit into its record, and no result depends on it.
+
+The message names the file. With PARMIN and TARIFF, the program stops before it writes anything.
+With the other files, it stops at the line in question, so its output isn't complete. One command
+repairs status 06. It cuts each line after the last column and adds a missing line feed:
+
+```bash
+cut -c1-34 TARIFF > TARIFF.new    # PARMIN 12, TRANIN 30, BILLS 107, DATEREQ 29
+```
+
+Numbers that contain blanks or other characters can also count differently in 3.1.2 (FR-013). The
+most harmless example is a date of the last reading that consists of blanks in CUSTIN. Version
+3.2 and the new program take it for zero, so the first bill starts on the day of the connection.
+Version 3.1.2 gives E21. *File layouts* asks for zeros there.
 
 ## What the new programs no longer have
 

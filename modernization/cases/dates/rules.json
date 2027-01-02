@@ -85,6 +85,23 @@
     }
   },
   {
+    "name": "differences-over-the-turn-of-a-century",
+    "why": "FR-016: at least one of these periods has another length if a rule for full centuries is missing or wrong",
+    "args": [
+      "lwdatx"
+    ],
+    "files": {
+      "DATEREQ": "DIFF 19001231 19010101 +00000\nDIFF 19000228 19000301 +00000\nDIFF 19001231 20010101 +00000\nDIFF 19991231 20000101 +00000\nDIFF 20000228 20000301 +00000\nDIFF 20001231 20010101 +00000\nDIFF 20000101 20991231 +00000\nDIFF 19000101 20991231 +00000\n"
+    },
+    "expect": {
+      "exit": 0,
+      "stdout": "",
+      "files": {
+        "DATERES": "DIFF 00 19001231 19010101 +00001\nDIFF 00 19000228 19000301 +00001\nDIFF 00 19001231 20010101 +36526\nDIFF 00 19991231 20000101 +00001\nDIFF 00 20000228 20000301 +00002\nDIFF 00 20001231 20010101 +00001\nDIFF 00 20000101 20991231 +36524\nDIFF 00 19000101 20991231 +73048\n"
+      }
+    }
+  },
+  {
     "name": "difference-of-dates-that-are-not-valid",
     "why": "FR-016: status 10 comes before 11",
     "args": [

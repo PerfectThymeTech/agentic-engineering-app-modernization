@@ -5,7 +5,12 @@ spec = "specs/011-move-the-water-billing"
 [source]
 path = "samples/cobol-water-billing"
 language = "COBOL (GnuCOBOL 3.2)"
-setup = ["sudo apt-get update", "sudo apt-get install -y gnucobol3 gcc make"]
+# Another version gives other results for some files: spec.md, "Files that GnuCOBOL 3.1 still accepts".
+setup = [
+  "sudo apt-get update",
+  "sudo apt-get install -y gnucobol3 gcc make",
+  "cobc --version | grep -F '(GnuCOBOL) 3.2.'",
+]
 # The old Makefile builds into its own folder, so it works in a copy.
 build = ["mkdir -p build && cp -r samples/cobol-water-billing build/old", "make -C build/old"]
 test = ["make -C build/old test"]

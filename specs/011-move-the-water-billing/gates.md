@@ -6,7 +6,7 @@ awaiting: agent
 understand: done
 step: billing
 step_state: done
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Modernization ledger: 011-move-the-water-billing
@@ -64,3 +64,6 @@ anywhere else.
 - 2027-01-01 — fixed after the Copilot review of the last pull request: a locked output file stays as it is, and a file that can't be read is an error (both by the standing decision), plus the tests' environment and the coverage tool for ARM64
 - 2027-01-01 — fixed after the review of 32c7928: a read error is reported only where the old programs said nothing, a closed terminal ends the file, and every status that they had stays
 - 2027-01-01 — fixed after the review of bee2256: a terminal that can't be read is an error unless it was closed, and too many tariffs stay too many
+- 2027-01-02 — cases for values that are cut or rounded before a later rounding, for a century in lwdatx and for the limit of the support scheme. They came from changing every operator and number of the new code, one at a time. Old and new agree on all of them
+- 2027-01-02 — files that GnuCOBOL 3.1 accepts and 3.2 refuses are in spec.md and the README, with a command that repairs them. They were compared with version 3.1.2. The setup now checks the version of GnuCOBOL
+- 2027-01-02 — agent decision (rule Beyond a field): a comment in TARIFF with more than 34 characters stays a file error, status 06 — the manual names no limit for comments, GnuCOBOL 3.2 stops there, and no result depends on the text. GnuCOBOL 3.1 ignores it

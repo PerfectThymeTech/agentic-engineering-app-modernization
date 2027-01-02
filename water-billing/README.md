@@ -51,6 +51,12 @@ The old tests themselves run with the new programs, too:
 BIN_DIR=target/release ../samples/cobol-water-billing/tests/run-tests.sh
 ```
 
+If you run the COBOL programs with GnuCOBOL 3.1 today, check your text files first. That version
+also reads lines that are too long or that don't end with a line feed. These programs stop there
+with status 06, like the COBOL programs with GnuCOBOL 3.2.
+[The specification](../specs/011-move-the-water-billing/spec.md#files-that-gnucobol-31-still-accepts)
+lists these files and a command that repairs them.
+
 ## Test
 
 ```bash
