@@ -398,8 +398,9 @@ def start(repo: str, number: int, local: bool) -> str:
     default = about["default_branch"]
     if about["fork"] and not local:
         raise Stop("this repository is a fork. Review triage can't run there, so nothing would fix what the reviews find. Use a "
-                   f"repository made from the template ([setup]({docs(repo, 'setup.md#use-this-baseline-in-a-new-repository')})), "
-                   f"or run `/speckit-agentic-modernize {number}` in a local session")
+                   f"repository made from the template ([setup]({docs(repo, 'setup.md#use-this-baseline-in-a-new-repository')})). "
+                   "Or turn the workflows off with `tooling/repo/enable-agentic-workflows.sh --off`, and run "
+                   f"`/speckit-agentic-modernize {number}` in a local session")
     try:
         listed = api(f"repos/{repo}/contents/{quote(old)}?ref={quote(default, safe='')}")
     except subprocess.CalledProcessError as error:
@@ -740,13 +741,11 @@ def advance(repo: str, number: int, idle: bool = False) -> str:
                 # It starts the reviews and the triage, and clears what a cancelled round left behind.
                 auto_continue.gh_text(["workflow", "run", "sdd-triage-sweep.yml", "--repo", repo, "--ref",
                                        os.environ["DEFAULT_BRANCH"], "-f", f"pr={number}"])
-            if held:
-                return HELD
             if failed := failed_round(repo, pr):
-                alarm(repo, number, run, f"[review triage]({failed}) failed, so nothing fixes what the reviews found",
-                      pr["head"]["sha"], "Open that run to see why. Once it's fixed, add the label `sdd:re-triage` to this pull request.")
+                alarm(repo, number, run, f"[review triage]({failed}) failed, so nothing fixes what the reviews found", "round",
+                      "Open that run to see why. Once it's fixed, add the label `sdd:re-triage` to this pull request.")
                 return "nothing to do: review triage failed"
-            return f"waiting: {stop}"
+            return HELD if held else f"waiting: {stop}"
         return go_on(repo, run, pr, said)
     if blocker := check_blocker({name: check for name, check in found.items() if name in CHECKS}):
         return HELD if held else f"waiting: {blocker}"
@@ -781,20 +780,21 @@ def escalated(repo: str, number: int) -> bool:
 
 
 def failed_round(repo: str, pr: dict) -> str:
-    """The link to the last round of review triage if it failed and left findings that nobody else was asked about.
-    Its end starts nothing. SDD gates, which it runs again before that, does. So its jobs count, not only its result."""
+    """The link to the last round of review triage if it failed and left findings that nobody else was asked about. The
+    round starts this script from one of its last jobs, so what counts is its jobs, not only its result."""
     import triage_sweep
 
     rounds = [run for run in triage_sweep.fetch_recent_triage_runs(repo, pr["created_at"])
               if run["conclusion"] not in ("skipped", "action_required")]
-    last = max(triage_sweep._runs_for(rounds, pr["number"]), key=lambda run: run["id"], default=None)
+    # Somebody can run an older round again.
+    last = max(triage_sweep._runs_for(rounds, pr["number"]), key=lambda run: run["run_started_at"], default=None)
     if not last:
         return ""
     jobs = api(f"repos/{repo}/actions/runs/{last['id']}/jobs?per_page=100")["jobs"]
     if not {last["conclusion"], *(job["conclusion"] for job in jobs)} & triage_sweep.FAILED_CONCLUSIONS:
         return ""
     threads, asked = open_threads(repo, pr["number"])
-    return last["html_url"] if threads > len(asked) else ""
+    return f"{last['html_url']}/attempts/{last['run_attempt']}" if threads > len(asked) else ""
 
 
 def answer_to(repo: str, pr: dict) -> int:

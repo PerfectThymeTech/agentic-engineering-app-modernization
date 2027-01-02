@@ -13,6 +13,7 @@ from contextlib import chdir, nullcontext, redirect_stdout
 from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
+from textwrap import dedent
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -202,6 +203,21 @@ class NamesTest(unittest.TestCase):
         self.assertIn("startsWith(github.event.workflow_run.head_branch, 'modernization/')", workflow)
         for name in ("SAME_REPO", "DEFAULT_BRANCH", "AGENTIC_WORKFLOWS"):
             self.assertIn(f"          {name}: ${{{{", self.read(".github/workflows/sdd-gates.yml").split("- name: Evaluate gates")[1])
+
+    def test_a_failed_triage_round_moves_only_a_modernization_on(self):
+        source = self.read(".github/workflows/sdd-review-triage.md")
+        job = source.split("\n  modernization:\n", 1)[1].split("\n---\n", 1)[0]
+        # A missing secret or an unreadable review history can end a round before its first own job.
+        self.assertIn("    needs: [pre_activation, lock, activation, agent, safe_outputs]\n", job)
+        script = dedent(job.split("        run: |\n", 1)[1])
+        for base, started in ((BRANCH, "workflow run modernization.yml --repo o/r --ref main -f pr=7\n"), ("main", "")):
+            with self.subTest(base=base), tempfile.TemporaryDirectory() as tmp:
+                gh, log = Path(tmp, "gh"), Path(tmp, "log")
+                gh.write_text(f'#!/bin/bash\n[ "$1" = pr ] && echo {base} || echo "$*" >> "{log}"\n', encoding="utf-8")
+                gh.chmod(0o755)
+                subprocess.run(["bash", "-c", script], check=True, env={
+                    **os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "PR": "7", "GITHUB_REPOSITORY": REPO, "DEFAULT_BRANCH": "main"})
+                self.assertEqual(log.read_text(encoding="utf-8") if log.exists() else "", started)
 
     def test_the_installed_script_matches_its_source(self):
         script = f"{EXTENSION}/scripts/python/modernize.py"
@@ -876,10 +892,12 @@ class MergeTest(WithHub):
         self.assertIn("::warning::", out.getvalue())
 
     def test_a_failed_triage_round_is_said_at_once(self):
-        def a_round(number, conclusion, pull=7, **jobs):
+        def a_round(number, conclusion, pull=7, attempt=1, **jobs):
             self.hub.jobs[number] = jobs
-            self.rounds.insert(0, {"id": number, "display_title": f"SDD review triage: PR #{pull}", "conclusion": conclusion,
-                                   "html_url": f"https://github.com/{REPO}/actions/runs/{number}"})
+            self.rounds[:] = [run for run in self.rounds if run["id"] != number] + [
+                {"id": number, "display_title": f"SDD review triage: PR #{pull}", "conclusion": conclusion, "run_attempt": attempt,
+                 "run_started_at": f"2026-12-10T10:00:{len(self.hub.jobs) + attempt:02}Z",
+                 "html_url": f"https://github.com/{REPO}/actions/runs/{number}"}]
 
         def said(threads, *command):
             with patch.object(modernization, "open_threads", return_value=threads):
@@ -895,18 +913,29 @@ class MergeTest(WithHub):
         for command in ((), (), ("watch",)):
             self.assertIn("review triage failed", said((2, ["T1"]), *command))
         notice, = self.hub.said()
-        for text in ("\U0001f514 @owner: this modernization", f"[review triage](https://github.com/{REPO}/actions/runs/1) failed",
+        for text in ("\U0001f514 @owner: this modernization", f"[review triage](https://github.com/{REPO}/actions/runs/1/attempts/1) failed",
                      "add the label `sdd:re-triage`"):
             self.assertIn(text, notice["body"])
+        # A push changes nothing about it.
+        self.hub.pulls[7]["head"]["sha"] = "d" * 40
+        self.assertIn("review triage failed", said((2, [])))
+        self.assertEqual(len(self.hub.said()), 1)
         # The next round can still do it. If not, that's news.
         a_round(4, None, lock="success", agent=None)
         self.assertIn("waiting: #7 can't be merged", said((2, [])))
         self.assertEqual(len(self.hub.said()), 1)
-        self.rounds[0]["conclusion"] = "startup_failure"
+        a_round(4, "startup_failure")
         self.assertIn("review triage failed", said((2, [])))
-        self.assertIn("/runs/4) failed", self.hub.said()[1]["body"])
-        a_round(5, "success", lock="success", agent="success")
-        self.assertIn("waiting: #7 can't be merged", said((2, [])))
+        self.assertIn("/runs/4/attempts/1) failed", self.hub.said()[1]["body"])
+        # So is the older round if somebody runs it again. And checks that GitHub holds have their own notice.
+        a_round(1, None, attempt=9, pre_activation="failure")
+        self.hub.run(9, "CI", sha="d" * 40)
+        self.assertIn("review triage failed", said((2, [])))
+        self.assertEqual(sorted(["/runs/1/attempts/9) failed" in notice["body"] for notice in self.hub.said()]), [False] * 3 + [True])
+        self.assertIn("GitHub holds the checks", self.hub.said()[2]["body"])
+        a_round(5, "success", attempt=9, lock="success", agent="success")
+        self.assertIn("GitHub holds its checks", said((2, [])))
+        self.assertEqual(len(self.hub.said()), 4)
 
     def test_a_finished_step_with_a_problem_goes_back_to_its_session(self):
         self.ledger("c" * 40, "tax ported", step_state="done")
@@ -1062,7 +1091,7 @@ class MergeTest(WithHub):
             with patch.object(modernization, "answer") as answer:
                 self.assertEqual(self.run_command("start", "--issue", "12")[0], 1)
             for text in ("this repository is a fork", "docs/setup.md#use-this-baseline-in-a-new-repository",
-                         "or run `/speckit-agentic-modernize 12` in a local session"):
+                         "enable-agentic-workflows.sh --off`, and run `/speckit-agentic-modernize 12` in a local session"):
                 self.assertIn(text, answer.call_args[0][2])
             self.assertEqual(self.hub.writes, [])
             self.assertEqual(self.run_command("start", "--issue", "12", "--local")[0], 0)
