@@ -10,8 +10,9 @@ same input goes into the old and the new code, and the results must be equal.
 
 ## Quick start
 
-1. **Create your repository** from this template
-   ([setup](setup.md#use-this-baseline-in-a-new-repository)) and add the old code with
+1. **Create your repository** with **Use this template**
+   ([setup](setup.md#use-this-baseline-in-a-new-repository)). Don't fork it: in a fork, a
+   modernization works only in a local session. Then add the old code with
    its tests to the default branch, in a folder of its own, for example `legacy/`.
    Check with `git status --ignored legacy` that `.gitignore` leaves nothing out that
    belongs to it, such as a folder named `build/`.
@@ -458,6 +459,7 @@ below, for example as the data that the screen gets. For the rest, the agent ask
 | *The modernization didn't start* | The comment says why. Fix it, and add `modernize:ready` again |
 | Nothing happens any more | Open the newest pull request into `modernization/<NNN>-<slug>`. If it waits for nothing, run **Actions → Modernization → Run workflow** with its number. If none is open, add `modernize:ready` to the issue |
 | *GitHub holds the checks of …*, or **Approve and run workflows** in the merge box | Turn off [*Require approval for workflow runs*](setup.md#manual-steps). Then select **Approve and run workflows** once for what is already held |
+| *Review triage failed*, and the run says *Refusing PR checkout in forked repository* | Your repository is a fork, and review triage can't run there. [Use one from the template](setup.md#use-this-baseline-in-a-new-repository), or go on in a local session |
 | A session stopped and no new one starts | Comment `@copilot continue` on the pull request. After 8 sessions for one pull request, or one without progress, it waits for you |
 | *This needs the GitHub CLI 2.48 or later* | The package of your system can be older. Install it from [cli.github.com](https://cli.github.com) |
 | A module is done but doesn't merge | The run of **Modernization** says what it waits for. After three reviews of a kind, add `sdd:re-review`, or re-request the one from Copilot |

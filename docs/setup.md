@@ -7,6 +7,13 @@ reference: open a section when a step or a notification sends you there.
 
 1. **Create the repository** with **Use this template** on the template's
    page, and check that the Copilot cloud agent is enabled for it.
+   **Don't fork it.** In a fork, the agentic workflows refuse a pull request
+   when another workflow started them. So review triage and repeated
+   spec-conformance reviews fail, nobody fixes what the reviews find, and a
+   modernization doesn't start on GitHub. Local sessions work: leave the
+   automation off there (skip step 4). If you already have a fork, GitHub can
+   [detach it](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/detaching-a-fork),
+   but that deletes its issues and pull requests.
 2. **Apply the settings** from a checkout, and do what the script prints:
 
    ```bash

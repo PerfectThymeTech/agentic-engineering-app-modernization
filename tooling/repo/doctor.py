@@ -575,14 +575,15 @@ class Doctor:
                         *args, live=True)
 
     def github_metadata(self, repo):
-        query = "{owner: (.owner.type? // null), default_branch: .default_branch}"
+        query = "{owner: (.owner.type? // null), default_branch: .default_branch, fork: .fork}"
         data = policy_json(self.github_get(repo, "", query))
         if not isinstance(data, dict):
-            return None, None
+            return None, None, None
         owner = data.get("owner")
         branch = data.get("default_branch")
+        fork = data.get("fork")
         return (owner if owner in ("User", "Organization") else None,
-                branch if valid_branch(branch) else None)
+                branch if valid_branch(branch) else None, fork if isinstance(fork, bool) else None)
 
     def effective_checks(self, repo, branch):
         if not valid_branch(branch):
@@ -634,7 +635,7 @@ class Doctor:
             return self.github_get(repo, endpoint, query)
 
         local = get("/actions/secrets", ".secrets[].name")
-        owner, branch = self.github_metadata(repo)
+        owner, branch, fork = self.github_metadata(repo)
         shared = get("/actions/organization-secrets", ".secrets[].name") if owner == "Organization" else (
             "" if owner == "User" else None)
 
@@ -644,6 +645,8 @@ class Doctor:
                 return True
             return None if local is None or shared is None else False
 
+        self.check(None if fork is None else not fork, "repository isn't a fork",
+                   "review triage can't run in a fork; use a repository made with 'Use this template' (docs/setup.md)")
         fix = "check Actions repository and shared organization secrets as an admin"
         self.check(listed("COPILOT_GITHUB_TOKEN"), "COPILOT_GITHUB_TOKEN name only", fix)
         self.check(listed("GH_AW_AGENT_TOKEN"), "GH_AW_AGENT_TOKEN name only", fix)

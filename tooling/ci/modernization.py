@@ -13,7 +13,7 @@ same questions again.
 Commands:
   start --issue N [--local]     Check the issue and create the branch. Then start a Copilot session for the next step,
                                 or with --local only name the branch. If GitHub holds the session's checks for
-                                approval, tell a person.
+                                approval, tell a person. In a fork, only --local works.
   advance (--number N | --sha SHA)
                                 Mark a finished step ready, merge a reviewed one, and start what comes next. If a check
                                 failed, let the step's session go on. Whatever stops this is said to a person.
@@ -385,9 +385,21 @@ def slug(title: str) -> str:
     return "-".join(words[:4])[:40].strip("-") or "app"
 
 
+def docs(repo: str, page: str) -> str:
+    """An absolute link. A relative one in a comment starts at the page of the comment."""
+    import notify
+
+    return f"{notify.docs_base(repo)}docs/{page}"
+
+
 def start(repo: str, number: int, local: bool) -> str:
     issue = request_of(repo, number)
-    default, old = api(f"repos/{repo}")["default_branch"], old_code(issue["body"])
+    about, old = api(f"repos/{repo}"), old_code(issue["body"])
+    default = about["default_branch"]
+    if about["fork"] and not local:
+        raise Stop("this repository is a fork. Review triage can't run there, so nothing would fix what the reviews find. Use a "
+                   f"repository made from the template ([setup]({docs(repo, 'setup.md#use-this-baseline-in-a-new-repository')})), "
+                   f"or run `/speckit-agentic-modernize {number}` in a local session")
     try:
         listed = api(f"repos/{repo}/contents/{quote(old)}?ref={quote(default, safe='')}")
     except subprocess.CalledProcessError as error:
@@ -481,7 +493,7 @@ def tell_held(repo: str, pr: dict, run: Run) -> bool:
     if held and sha not in {asked.get("head") for asked in notify.earlier(auto_continue.pr_comments(repo, pr["number"]), "held")}:
         alarm(repo, pr["number"], run, f"GitHub holds the checks of {sha[:7]} until someone approves them: {', '.join(held)}", sha,
               "1. Turn off **Require approval for workflow runs** under *Settings → Copilot → Cloud agent* "
-              f"([setup]({notify.docs_base(repo)}docs/setup.md#manual-steps)). Otherwise, GitHub holds the checks of every push by "
+              f"([setup]({docs(repo, 'setup.md#manual-steps')})). Otherwise, GitHub holds the checks of every push by "
               "Copilot.\n2. Select **Approve and run workflows** in the merge box of this pull request. Then it goes on by "
               f"itself.\n\n{notify.marker('held', head=sha)}")
     return bool(held)
@@ -728,7 +740,13 @@ def advance(repo: str, number: int, idle: bool = False) -> str:
                 # It starts the reviews and the triage, and clears what a cancelled round left behind.
                 auto_continue.gh_text(["workflow", "run", "sdd-triage-sweep.yml", "--repo", repo, "--ref",
                                        os.environ["DEFAULT_BRANCH"], "-f", f"pr={number}"])
-            return HELD if held else f"waiting: {stop}"
+            if held:
+                return HELD
+            if failed := failed_round(repo, pr):
+                alarm(repo, number, run, f"[review triage]({failed}) failed, so nothing fixes what the reviews found",
+                      pr["head"]["sha"], "Open that run to see why. Once it's fixed, add the label `sdd:re-triage` to this pull request.")
+                return "nothing to do: review triage failed"
+            return f"waiting: {stop}"
         return go_on(repo, run, pr, said)
     if blocker := check_blocker({name: check for name, check in found.items() if name in CHECKS}):
         return HELD if held else f"waiting: {blocker}"
@@ -750,12 +768,33 @@ def repair(repo: str, pr: dict, problem: str) -> str:
     return f"waiting: {said}" if action == "skip" else said
 
 
-def escalated(repo: str, number: int) -> bool:
-    """Whether a review thread waits for a person. That has its own notice."""
+def open_threads(repo: str, number: int) -> tuple[int, list[str]]:
+    """How many review threads block the merge, and which of them wait for a person."""
     import triage_sweep
 
-    return bool(triage_sweep.review_thread_counts(triage_sweep.fetch_threads(repo, number),
-                                                  triage_sweep.decision_checker(repo))[1])
+    return triage_sweep.review_thread_counts(triage_sweep.fetch_threads(repo, number), triage_sweep.decision_checker(repo))
+
+
+def escalated(repo: str, number: int) -> bool:
+    """Whether a review thread waits for a person. That has its own notice."""
+    return bool(open_threads(repo, number)[1])
+
+
+def failed_round(repo: str, pr: dict) -> str:
+    """The link to the last round of review triage if it failed and left findings that nobody else was asked about.
+    Its end starts nothing. SDD gates, which it runs again before that, does. So its jobs count, not only its result."""
+    import triage_sweep
+
+    rounds = [run for run in triage_sweep.fetch_recent_triage_runs(repo, pr["created_at"])
+              if run["conclusion"] not in ("skipped", "action_required")]
+    last = max(triage_sweep._runs_for(rounds, pr["number"]), key=lambda run: run["id"], default=None)
+    if not last:
+        return ""
+    jobs = api(f"repos/{repo}/actions/runs/{last['id']}/jobs?per_page=100")["jobs"]
+    if not {last["conclusion"], *(job["conclusion"] for job in jobs)} & triage_sweep.FAILED_CONCLUSIONS:
+        return ""
+    threads, asked = open_threads(repo, pr["number"])
+    return last["html_url"] if threads > len(asked) else ""
 
 
 def answer_to(repo: str, pr: dict) -> int:
@@ -933,7 +972,7 @@ def told(error: Exception) -> str:
     """The reason in one line, also when `gh` or `git` failed."""
     import notify
 
-    return notify.one_line((getattr(error, "stderr", "") or "").strip() or str(error)).rstrip(".")
+    return notify.one_line((getattr(error, "stderr", "") or "").strip() or str(error), 500).rstrip(".")
 
 
 def alarm(repo: str, number: int, run: Run | None, reason: str, commit: str, how: str = "") -> None:

@@ -21,6 +21,7 @@ import auto_continue  # noqa: E402
 import modernization  # noqa: E402
 import sdd_gates  # noqa: E402
 import status_block  # noqa: E402
+import triage_sweep  # noqa: E402
 
 EXTENSION = "extensions/agentic"
 NAME = "012-billing"
@@ -44,6 +45,7 @@ class Hub:
         self.pulls, self.checks, self.writes, self.branches, self.started = {}, {}, [], [BRANCH], []
         self.behind, self.files, self.copilot, self.variables = 0, {}, [], {}
         self.folders, self.tip, self.tokens, self.runs = {"legacy"}, "b" * 40, {}, []
+        self.fork, self.jobs = False, {}
 
     def missing(self, path):
         return subprocess.CalledProcessError(1, ["gh", "api", path], stderr="HTTP 404")
@@ -55,9 +57,11 @@ class Hub:
             self.tokens[path] = token
             return {"assignees": self.copilot, "number": 99, "node_id": "PR99"}
         if path == "":
-            return {"default_branch": "main"}
+            return {"default_branch": "main", "fork": self.fork}
         if path == "issues/12":
             return self.issue
+        if match := re.fullmatch(r"actions/runs/(\d+)/jobs\?per_page=100", path):
+            return {"jobs": [{"name": name, "conclusion": result} for name, result in self.jobs.get(int(match[1]), {}).items()]}
         if path.startswith("actions/runs?"):
             # Copilot's reviews start runs, too. GitHub holds those whatever the setting says.
             assert "&event=pull_request&" in path, path
@@ -119,7 +123,7 @@ class Hub:
     def pull(self, number=7, base=BRANCH, head="copilot/port-tax", **more):
         self.pulls[number] = {
             "number": number, "state": "open", "draft": False, "title": "feat(billing): Port tax", "body": "Refs #12",
-            "labels": [], "node_id": f"PR{number}", "base": {"ref": base, "sha": "b" * 40, "repo": {"default_branch": "main"}},
+            "labels": [], "node_id": f"PR{number}", "created_at": "2026-12-10T08:00:00Z", "base": {"ref": base, "sha": "b" * 40, "repo": {"default_branch": "main"}},
             "head": {"ref": head, "sha": "c" * 40, "repo": {"full_name": REPO}}, **more}
         return self.pulls[number]
 
@@ -572,12 +576,13 @@ class MergeTest(WithHub):
     def setUp(self):
         super().setUp()
         self.hub.checks = {name: {"conclusion": "success"} for name in ("SDD gates", "Project checks", "Dependency review")}
-        self.running, self.blocker, self.wrong, self.comments = [], "", [], []
+        self.running, self.blocker, self.wrong, self.comments, self.rounds = [], "", [], [], []
         for target, name, value in ((modernization, "cli_version", lambda: "gh version 2.90.0 (2027-01-01)"),
                                     (modernization, "review_blocker", lambda repo, pr: self.blocker),
                                     (modernization, "judged", lambda repo, pr, run: self.wrong),
                                     (modernization, "fetch", lambda *branches: None),
                                     (modernization, "SESSION_WAIT", 0), (modernization, "FIRST_POLL", 0),
+                                    (triage_sweep, "fetch_recent_triage_runs", lambda repo, since: self.rounds),
                                     (auto_continue, "branch_runs", lambda repo, branch: self.running),
                                     (auto_continue, "pr_comments", lambda repo, number: [*self.comments, *self.hub.said()])):
             self.enterContext(patch.object(target, name, value))
@@ -870,6 +875,39 @@ class MergeTest(WithHub):
             self.assertEqual(modernization.proceed(REPO, run), "started Copilot for the step `print`")
         self.assertIn("::warning::", out.getvalue())
 
+    def test_a_failed_triage_round_is_said_at_once(self):
+        def a_round(number, conclusion, pull=7, **jobs):
+            self.hub.jobs[number] = jobs
+            self.rounds.insert(0, {"id": number, "display_title": f"SDD review triage: PR #{pull}", "conclusion": conclusion,
+                                   "html_url": f"https://github.com/{REPO}/actions/runs/{number}"})
+
+        def said(threads, *command):
+            with patch.object(modernization, "open_threads", return_value=threads):
+                return self.run_command(*(command or ("advance", "--number", "7")))[1]
+
+        self.hub.pull(labels=[{"name": "sdd:spec-changes-requested"}], updated_at="2026-12-10T10:00:00Z")
+        a_round(1, None, lock="success", agent="failure", finish=None)  # SDD gates runs again before the round's last job.
+        a_round(2, "skipped")  # Any label starts such a run.
+        a_round(3, "failure", pull=8, agent="failure")
+        for threads in ((0, []), (1, ["T1"])):  # Nothing is open, or only what a person was already asked.
+            self.assertIn("waiting: #7 can't be merged: it has the label", said(threads))
+        self.assertEqual(self.hub.said(), [])
+        for command in ((), (), ("watch",)):
+            self.assertIn("review triage failed", said((2, ["T1"]), *command))
+        notice, = self.hub.said()
+        for text in ("\U0001f514 @owner: this modernization", f"[review triage](https://github.com/{REPO}/actions/runs/1) failed",
+                     "add the label `sdd:re-triage`"):
+            self.assertIn(text, notice["body"])
+        # The next round can still do it. If not, that's news.
+        a_round(4, None, lock="success", agent=None)
+        self.assertIn("waiting: #7 can't be merged", said((2, [])))
+        self.assertEqual(len(self.hub.said()), 1)
+        self.rounds[0]["conclusion"] = "startup_failure"
+        self.assertIn("review triage failed", said((2, [])))
+        self.assertIn("/runs/4) failed", self.hub.said()[1]["body"])
+        a_round(5, "success", lock="success", agent="success")
+        self.assertIn("waiting: #7 can't be merged", said((2, [])))
+
     def test_a_finished_step_with_a_problem_goes_back_to_its_session(self):
         self.ledger("c" * 40, "tax ported", step_state="done")
         for draft, checks, wrong, problem in (
@@ -1018,6 +1056,16 @@ class MergeTest(WithHub):
         with patch.object(modernization, "answer") as answer:
             self.assertEqual(self.run_command("start", "--issue", "12")[0], 0)
         self.assertTrue(answer.call_args[0][2].startswith(f"{BRANCH}: started Copilot for the step `"), answer.call_args)
+        # gh-aw refuses review triage in a fork, so nothing would fix what the reviews find. A local session needs neither.
+        self.hub.writes.clear()
+        with patch.object(self.hub, "fork", True):
+            with patch.object(modernization, "answer") as answer:
+                self.assertEqual(self.run_command("start", "--issue", "12")[0], 1)
+            for text in ("this repository is a fork", "docs/setup.md#use-this-baseline-in-a-new-repository",
+                         "or run `/speckit-agentic-modernize 12` in a local session"):
+                self.assertIn(text, answer.call_args[0][2])
+            self.assertEqual(self.hub.writes, [])
+            self.assertEqual(self.run_command("start", "--issue", "12", "--local")[0], 0)
         self.hub.folders = set()
         with patch.object(modernization, "answer") as answer:
             code, text = self.run_command("start", "--issue", "12")

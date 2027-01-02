@@ -31,6 +31,9 @@ as before. See the [upgrade notes](docs/versioning.md#2120-to-the-modernization-
     module (#24).
   - If GitHub holds Copilot's checks for approval, a comment says so right after the start, and
     how to turn that off (#31).
+  - If a round of review triage fails, a person hears it at once. In a fork, every round fails,
+    so a modernization doesn't start there on GitHub. The setup script, the preflight and the
+    intake of features say it, too (#33).
 - The constitution (5.0.0) allows these exceptions on the branch of a modernization that a
   person asked for. `SDD gates` checks that with the default branch's scripts (#6, #21).
 
