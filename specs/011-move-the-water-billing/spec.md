@@ -438,7 +438,7 @@ compared with version 3.1.2:
 | A comment in TARIFF with more than 34 bytes | `* TARIFFS FROM 2024, DECIDED IN NOVEMBER` | Ignores it | Status 06 |
 | Lines end with CR LF, but the last one only with CR or with nothing | | Reads it | Status 06 if the line is full or ends with CR |
 | A CR in the middle of a line | | Ignores it | Status 09, or 06 if the line is then too long |
-| Another control character, for example the end-of-file character of DOS (byte 26) | | Takes it as text | Status 09, or 06 after the last column |
+| Another control character, for example the end-of-file character of DOS (byte 26) | | Takes it as text | Status 09, or 06 if the line is too long |
 | A tab or a form feed in a column that is printed | | Writes it | Status 71 (FR-004) |
 
 *File layouts* says that a line feed ends each line and that blanks at its end aren't stored. So
@@ -450,15 +450,16 @@ With PARMIN and TARIFF, `lwbill` stops before it writes anything. With the other
 programs stop at the line in question, so their output isn't complete. The messages of `lwbill`
 and `lwsumm` name the file.
 
-One command repairs all files with status 06. It reads them as version 3.1.2 does: it removes
-each CR, cuts what comes after the last column, and ends the last line with a line feed.
+One command repairs the length of the lines and their ends, and so most files with status 06. It
+reads them as version 3.1.2 does with its default settings: it removes each CR, cuts what comes
+after the last column, and ends the last line with a line feed.
 
 ```bash
 tr -d '\r' < TARIFF | cut -b1-34 > TARIFF.new    # PARMIN 12, TRANIN 30, BILLS 107, DATEREQ 29
 ```
 
-Keep the old file, and compare both. The command doesn't change other control characters in the
-columns of the record. Whoever knows the file has to correct them.
+Keep the old file, and compare both. Other control characters in the columns of the record stay,
+and then give status 09. Whoever knows the file has to correct them.
 
 Numbers that contain blanks or other characters can also count differently in 3.1.2 (FR-013). The
 most harmless example is a date of the last reading that consists of blanks in CUSTIN. Version
